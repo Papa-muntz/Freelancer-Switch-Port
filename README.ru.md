@@ -1,93 +1,93 @@
-# Freelancer Decomp
+# Freelancer — порт на Nintendo Switch
 
-Восстановленная реверс-инжинирингом реализация игрового клиента **Freelancer** (2003) и его
-движковых DLL, собираемая из исходников современной Visual Studio. Каждый модуль, который
-загружает игра, собирается из `src/`; retail-бинарники игры не загружаются, кроме двух сторонних
-DLL, перечисленных ниже.
+English version: [README.md](README.md)
 
-Нужна собственная копия Freelancer: игровых данных (`DATA`) в репозитории нет.
+Нативный C++17 порт [FreelancerDecomp](https://github.com/FreelancerDecomp/Freelancer-Decomp) (**Freelancer** 1.1, 2003) для **Nintendo Switch** (`.nro`, AArch64 LP64, `devkitA64` / `libnx`).
 
-English: [README.md](README.md). Документация: [docs/ru/README.md](docs/ru/README.md).
+> **Важно:** для запуска нужна собственная копия *Freelancer*. Оригинальные игровые данные (`DATA/`) и локализованные ресурсные DLL в репозиторий **не** входят.
 
-## Сборка и запуск
+## Текущий статус (WIP — Single-Player)
 
-1. **Склонировать** репозиторий.
-2. **Добавить данные игры:** скопировать папку `DATA` установленного Freelancer (или мода) в
-   корень репозитория, рядом с `src`, так чтобы `DATA\` и `DATA_EXTRA\` лежали рядом.
-3. **Добавить DirectX 8.1 SDK:** скачать
-   [DirectX 8.1 SDK (Final)](https://archive.org/details/dx81sdk_full), установить или распаковать
-   его и скопировать папки `include` и `lib` в папку `dx8` в корне репозитория (должны существовать
-   `dx8\include\d3d8.h` и `dx8\lib\d3d8.lib`). Используются только заголовки и библиотеки; другое
-   место можно указать через `/p:Dx8SdkDir=<путь>`.
-4. **Собрать конфигурацию Release** решения `src\Freelancer.sln` (`Release|Win32`) в Visual Studio
-   или из Developer Command Prompt:
+- **Работает:**
+  - Нативный запуск на Nintendo Switch (`freelancer.nro`)
+  - 3D главное меню через OpenGL ES 2.0 (`RPSDL`)
+  - Локализованный текст интерфейса через встроенный парсер PE `.rsrc`
+  - Управление с Joy-Con / Pro Controller и тачскрина 1:1 (`SwitchInput` + очередь Win32-сообщений)
+  - Звук и потоковое декодирование MP3 (`dsound_sdl` + `dr_mp3`)
+  - Статическая интеграция `Server`, `Content`, `flmaterials`, `alchemy` и `Deformable2`
+- **В работе:**
+  - Рукопожатие клиента и сервера при запуске «Новой игры»
+  - Отображение надписей в меню «Загрузить игру»
+  - Доработка fixed-function эффектов GLES2, сжатия текстур DXT и производительности
+  - Оптимизация VFS и потокобезопасности
 
-   ```
-   msbuild src\Freelancer.sln -t:Build -p:Configuration=Release -p:Platform=Win32
-   ```
+Подробный список задач и архитектурные решения описаны в [docs/ROADMAP.md](docs/ROADMAP.md) и [docs/DECISIONS.md](docs/DECISIONS.md).
 
-Результат попадает в `bin\`, где уже лежат файлы конфигурации (`DACOM.INI`, `freelancer.ini`,
-`FLConfigDatabase.txt`, `NewPlayer.fl`, `MPNewCharacter.fl`). Запускать `bin\freelancer.exe`
-**из папки `bin`** (пути к библиотекам и данным отсчитываются от неё).
+## Архитектура
 
-### Требования
+- `src/compat/` — слой совместимости Win32/POSIX/Switch, регистронезависимая VFS (`sdmc:` с fallback на `romfs:/`), парсер PE `.rsrc`, `IDirectSound` поверх SDL2 (`dsound_sdl.cpp` + `dr_mp3`)
+- `src/RPSDL/` — реализация `IRenderPipeline` поверх `SDL2` + `OpenGL ES 2.0` (`RPSDL.cpp`, `TexDecode.cpp`)
+- `src/InputSDL/` — поддержка Joy-Con / Pro Controller / тачскрина (`SwitchInput`) и обёртка `IDirectInput8A`
+- `src/freelancer/main_port.cpp` — точка входа Switch, статическая регистрация модулей DACOM (`Init_*()`), инициализация `RomFS` и логирования
+- Прямая внутрипроцессная интеграция `Server` ↔ `Client` для одиночной игры (в обход `rpclocal.dll`)
 
-- Visual Studio 2022 (platform toolset v143) с нагрузкой *Разработка классических приложений на
-  C++*, компонентом *C++ MFC для последних средств сборки v143 (x86 и x64)* (нужен `FLServer`) и
-  Windows 10/11 SDK. Всё собирается 32-битным (`Win32`).
-- Для Debug-сборок (`bin_debug\`) нужен ещё Python 3 в `PATH`: шаг после сборки копирует
-  конфигурацию из `bin\`.
+## Управление
 
-### Необязательные возможности
+- **Тачскрин:** курсор 1:1 в меню
+- **Меню:** левый стик / крестовина для навигации, `B` / `+` — `Esc`, `L` / `R` — прокрутка
+- **В полёте:**
+  | Кнопка / стик | Действие |
+  |---|---|
+  | Левый стик | Курс (Pitch / Yaw) |
+  | Правый стик | Газ (`W`/`S`) / стрейф (`A`/`D`) |
+  | `ZR` | Огонь (`RMB`) |
+  | `ZL` | `Q` |
+  | `A` | `Tab` |
+  | `B` | `X` |
+  | `X` | Круиз (`Shift+W`) |
+  | `Y` | Захват / стыковка (Tractor / Dock) |
+  | `L` / `R` | `F` / `G` |
+  | `L3` | Переключение свободного курсора |
+  | `R3` | `R` |
+  | `D-Pad` | Выбор цели / тяга |
+  | `-` | `F6` |
+  | `+` | `Esc` |
 
-Возможности, которых нет в оригинале, включаются свойствами сборки в
-`src/Freelancer.Diagnostics.props` (они же — на странице свойств VS *Freelancer diagnostics*) или
-`/p:<Имя>=0|1` в командной строке MSBuild:
+## Сборка для Nintendo Switch
 
-| Свойство | По умолчанию | Что делает |
-|---|---|---|
-| `FreelancerWidescreenSupport` | 1 | Широкоформатные режимы экрана (Hor+) и раскладка HUD |
-| `FreelancerWalkMode` | 1 | Ходьба Трентом по помещениям баз ([docs/ru/walk_mode.md](docs/ru/walk_mode.md)) |
-| `FreelancerRp9` | 0 | `RP9.dll` — рендер на Direct3D 9 с объёмными туманностями ([docs/ru/re/rp9.md](docs/ru/re/rp9.md)); нужен [DirectX SDK (June 2010)](https://www.microsoft.com/en-us/download/details.aspx?id=6812) и `DirectX9` в `bin\DACOM.INI` |
-| `FreelancerBetaLabel` | 0 | Надпись «Beta» в углу экрана |
-| `FreelancerEnableTickProfile` | 0 | Экранный профайлер кадра |
+### Зависимости
 
-## Структура репозитория
+- **devkitPro** (`devkitA64`, `libnx`, `switch-sdl2`, `switch-mesa`, `switch-glad` / `libdrm_nouveau` через `dkp-pacman`)
+- **CMake** ≥ 3.16
+- **Ninja**
 
+### Команды сборки
+
+```bash
+cmake -B build_switch -DCMAKE_TOOLCHAIN_FILE=switch.cmake -G Ninja
+cmake --build build_switch -j
 ```
-src\          решение Visual Studio (Freelancer.sln) — весь исходный код
-bin\          результат Release-сборки + файлы конфигурации
-DATA_EXTRA\   собственные данные порта (шейдеры RP9, volumetric.ini) рядом с DATA игры
-EBUEula.dll   retail-диалог лицензии, грузится как ..\EBUEula.dll вместе с ..\EULA.rtf (как в оригинале)
-EXE\          gundll.dll — retail-клиент GUN (список серверов мультиплеера), грузится как ..\exe\gundll.dll
-docs\         документация (английская; русский перевод — в docs\ru)
+
+Либо через `Makefile`:
+
+```bash
+make build
 ```
 
-`EBUEula.dll` и `gundll.dll` — единственные retail-бинарники, которые порт использует без
-изменений: это сторонние компоненты оригинальной игры, они не переписывались.
+Готовый файл создаётся по пути `build_switch/freelancer.nro`.
 
-## Лицензия
+## Запуск на Nintendo Switch
 
-Исходный код Freelancer Decomp передан в общественное достояние по лицензии
-[The Unlicense](LICENSE). Это не распространяется на сторонний код и файлы в репозитории:
-вендорные библиотеки в `src\` (`src\zlib\vendor`, `src\qhull\vendor`) остаются под своими
-лицензиями, а retail-файлы (`EBUEula.dll`, `EULA.RTF`, `EXE\gundll.dll`) и данные игры
-принадлежат их правообладателям.
+1. Скопируйте `build_switch/freelancer.nro` в `sdmc:/switch/freelancer/freelancer.nro`.
+2. Скопируйте папку `DATA/` из вашей копии игры в `sdmc:/switch/freelancer/DATA/`.
+3. *(Опционально)* Скопируйте локализованные ресурсные DLL (`resources.dll`, `InfoCards.dll`, `MiscText.dll`, `NameResources.dll`, `EquipResources.dll`, `OfferBribeResources.dll`, `MiscTextInfo2.dll`) в `sdmc:/switch/freelancer/EXE/`.
+4. Запускайте через **Title Override** (рекомендуется для полного доступа к RAM).
 
-## Поддержать проект
+- **Сохранения:** `sdmc:/switch/freelancer/saves/`
+- **Логи:** `sdmc:/switch/freelancer/fl_switch.log`
 
-Если хотите поддержать работу над Freelancer Decomp, буду рад донату:
+## Лицензия и благодарности
 
-| Валюта (сеть) | Адрес |
-|---|---|
-| USDT (BEP20) | `0x3bedb75137d850b8f24a42f488459a6a94489105` |
-| USDT (TRC20) | `TZA2s2A7m8rCuXgDsMJs7XhyoZmX7BBc6j` |
-| Bitcoin (BTC) | `1JooBx2a86hNhqdU7uYiKAfxaHVHBqD1wV` |
-| ETH (ERC20) | `0x3bedb75137d850b8f24a42f488459a6a94489105` |
-
-Отправляйте только указанную в строке валюту и только через указанную рядом сеть.
-
-## Контакты
-
-- Discord: `@Giperion`
-- Email: [gipdereline@gmail.com](mailto:gipdereline@gmail.com)
+- Основано на [FreelancerDecomp/Freelancer-Decomp](https://github.com/FreelancerDecomp/Freelancer-Decomp) (лицензия [The Unlicense](LICENSE)).
+- Сторонние библиотеки (`dr_mp3`, `qhull` и др.) остаются под своими лицензиями.
+- Оригинальные игровые ресурсы *Freelancer* принадлежат их правообладателям.
