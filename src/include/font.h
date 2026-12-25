@@ -59,4 +59,6 @@ public:
     virtual int GetCharWidths(wchar_t const* Text, int Len, int* OutWidths) = 0;
 };
 
+#ifndef FL_PORT
 static_assert(sizeof(void*) == 4, "IFont is 32-bit exe");
+#endif

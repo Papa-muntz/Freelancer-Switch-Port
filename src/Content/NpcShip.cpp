@@ -34,6 +34,7 @@ namespace
     // FUN_06f34100's read: the dword at a fixed byte offset of the directive, the offset
     // chosen by its GetType() code alone (no cast in retail). MissionObjList.h pins every
     // class's member at these offsets with static_asserts.
+#ifndef FL_PORT
     unsigned int ReadDirectiveDword(FObjListDirective const* Directive, size_t Offset)
     {
         unsigned int Value;
@@ -41,6 +42,7 @@ namespace
                sizeof(Value));
         return Value;
     }
+#endif
 
     // Message 0x100e (ship_in_sights_event) to SpaceSupport.
     struct FNpcShipSightMsg
@@ -850,12 +852,37 @@ void FContentNpcShip::OnCommLineDone()
     {
         FObjListDirective* First = Directives.Items.front();
         int DirectiveType = First->GetType();
+#ifdef FL_PORT
+        if (DirectiveType == 3)
+            Msg.Field_0x04 = static_cast<unsigned int>(static_cast<FObjListGotoShip const*>(First)->Field_0x17c);
+        else if (DirectiveType == 4)
+            Msg.Field_0x04 = static_cast<unsigned int>(static_cast<FObjListGotoSpline const*>(First)->Field_0x17c);
+        else if (DirectiveType == 5)
+        {
+            if (auto const* GotoVec = dynamic_cast<FObjListGotoVec const*>(First))
+                Msg.Field_0x04 = static_cast<unsigned int>(GotoVec->Field_0x17c);
+            else if (auto const* Guide = dynamic_cast<FObjListGuide const*>(First))
+                memcpy(&Msg.Field_0x04, &Guide->Op.GotoParams.Field_64, sizeof(Msg.Field_0x04));
+            else if (auto const* GuideShip = dynamic_cast<FObjListGuideShip const*>(First))
+                memcpy(&Msg.Field_0x04, &GuideShip->Op.GotoParams.Field_64, sizeof(Msg.Field_0x04));
+        }
+        else if (DirectiveType == 7)
+            Msg.Field_0x04 = static_cast<unsigned int>(static_cast<FObjListFollow const*>(First)->Field_0x10c);
+        else if (DirectiveType == 8 || DirectiveType == 9)
+        {
+            if (auto const* Guide = dynamic_cast<FObjListGuide const*>(First))
+                Msg.Field_0x04 = static_cast<unsigned int>(Guide->Field_0x1c8);
+            else if (auto const* GuideShip = dynamic_cast<FObjListGuideShip const*>(First))
+                Msg.Field_0x04 = static_cast<unsigned int>(GuideShip->Field_0x1c8);
+        }
+#else
         if (DirectiveType == 3 || DirectiveType == 4 || DirectiveType == 5)
             Msg.Field_0x04 = ReadDirectiveDword(First, 0x17c);
         else if (DirectiveType == 7)
             Msg.Field_0x04 = ReadDirectiveDword(First, 0x10c);
         else if (DirectiveType == 8 || DirectiveType == 9)
             Msg.Field_0x04 = ReadDirectiveDword(First, 0x1c8);
+#endif
     }
     unsigned int Controller = ControllerId;
     pub::Controller::_SendMessage(Controller, pub::Controller::EMessage::Msg0x1006, &Msg);

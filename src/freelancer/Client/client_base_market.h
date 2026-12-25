@@ -38,7 +38,9 @@ struct FClientMarketGood
     unsigned Field24;
 };
 
+#ifndef FL_PORT
 static_assert(sizeof(FClientMarketGood) == 0x28, "the client market value is 0x28 bytes");
+#endif
 
 typedef std::map<unsigned, FClientMarketGood> FClientMarket;
 

@@ -43,8 +43,12 @@ namespace
         Archetype::Root* Archetype;
     };
 
+#ifndef FL_PORT
     static_assert(offsetof(FPlayerShipView, FlagsAt4c) == 0x4c, "CEqObj+0x4c class flags");
+#endif
+#ifndef FL_PORT
     static_assert(offsetof(FPlayerShipView, Archetype) == 0x88, "CObject+0x88 archetype");
+#endif
 
     // Archetype::CliShip companion — cockpit ini path at retail +0x60.
     struct FCliShipCompanionView
@@ -54,8 +58,10 @@ namespace
         char* CockpitIniPath;
     };
 
+#ifndef FL_PORT
     static_assert(offsetof(FCliShipCompanionView, CockpitIniPath) == 0x60,
                   "CliShip+0x60 cockpit ini path");
+#endif
 
     // player_spawn.cpp's fallback when it has no manager object; never bound.
     static FCockpitMeshHolder GCockpitMeshHolder;

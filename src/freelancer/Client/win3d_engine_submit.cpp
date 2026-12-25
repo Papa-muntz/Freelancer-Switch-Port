@@ -384,7 +384,9 @@ bool Win3DRayHitsAabbHalfExtents(float const HalfExtents[3], float const Matrix3
 
     // The listing hands Matrix3x4 itself to the engine: nine rotation floats then the
     // translation, which is FTransform's layout.
+#ifndef FL_PORT
     static_assert(sizeof(FTransform) == 12 * sizeof(float), "FTransform is the 3x4 transform");
+#endif
     FVector Out;
     G_RayBoxMathEngine->InverseTransform(Out, *reinterpret_cast<FTransform const*>(Matrix3x4),
                                          *reinterpret_cast<FVector const*>(RayDir));

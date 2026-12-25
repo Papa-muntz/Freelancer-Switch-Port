@@ -110,11 +110,27 @@ private:
     NnStaticControl& operator=(NnStaticControl const&) = delete;
 };
 
+#ifndef FL_PORT
 static_assert(offsetof(NnStaticControl, CurRoll) == 0x32c, "StaticControl +0x32c");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(NnStaticControl, StartYpr) == 0x338, "StaticControl +0x338");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(NnStaticControl, bNoMeshRender) == 0x344, "StaticControl +0x344");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(NnStaticControl, bZClear) == 0x34c, "StaticControl +0x34c");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(NnStaticControl, Camera) == 0x350, "StaticControl +0x350");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(NnStaticControl, MeshColour) == 0x410, "StaticControl +0x410");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(NnStaticControl, ForceRadius) == 0x418, "StaticControl +0x418");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(NnStaticControl, RotationSpeed) == 0x41c, "StaticControl +0x41c");
+#endif

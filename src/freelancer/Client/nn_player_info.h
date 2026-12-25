@@ -56,7 +56,9 @@ struct FNnPlayerStatsBlock
     int NextLevelRequirement;   // +0x2c -- ids 0x61f; 0x7fffffff = max level, <= 0 = mission
     int ReputationCount;        // +0x30 -- entries of the second table
 };
+#ifndef FL_PORT
 static_assert(sizeof(FNnPlayerStatsBlock) == 0x34, "player-stats block head is 0x34 bytes");
+#endif
 
 // One entry of the block's first table: kills per ship archetype.
 struct FNnPlayerStatsShipKills
@@ -64,7 +66,9 @@ struct FNnPlayerStatsShipKills
     unsigned ShipArchId; // +0x00 -- Archetype::GetShip
     int Count;           // +0x04
 };
+#ifndef FL_PORT
 static_assert(sizeof(FNnPlayerStatsShipKills) == 8, "ship-kill entry is 8 bytes");
+#endif
 
 struct FPlayerStatsRepEntry; // nn_dealer.h
 
@@ -97,7 +101,7 @@ public:
     void Draw() override;
     // slot 23 LAB_00475430 (RET 0xc) -- 0xef02 removes the window from its parent and deletes it
     // (every child first); anything else is WinControl's Slot23.
-    bool Slot23(unsigned Msg, unsigned A, unsigned B) override;
+    bool Slot23(unsigned Msg, uintptr_t A, uintptr_t B) override;
     // slot 42 LAB_004a80e0 (RET 0xc) -- 0x3e from the scroll: FirstRow = B. 0x26: the close
     // button closes the NeuroNet screen; the infocard's close button restores the statistics;
     // a faction frame opens that faction's infocard. Everything else returns 0.
@@ -142,18 +146,42 @@ private:
 
 // Retail's offsets up to the vector; the port's std::vector is not retail's 12 bytes (no retail
 // ABI), so the fields after it and the class size are not asserted.
+#ifndef FL_PORT
 static_assert(offsetof(NnPlayerInfo, CloseButton) == 0x32c, "NN_PlayerInfo +0x32c");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(NnPlayerInfo, PlayerStatsTitle) == 0x330, "NN_PlayerInfo +0x330");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(NnPlayerInfo, FactionFrames) == 0x334, "NN_PlayerInfo +0x334");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(NnPlayerInfo, FactionNames) == 0x34c, "NN_PlayerInfo +0x34c");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(NnPlayerInfo, UnfriendlyBars) == 0x364, "NN_PlayerInfo +0x364");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(NnPlayerInfo, FriendlyBars) == 0x37c, "NN_PlayerInfo +0x37c");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(NnPlayerInfo, Scroll) == 0x394, "NN_PlayerInfo +0x394");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(NnPlayerInfo, StatValues) == 0x398, "NN_PlayerInfo +0x398");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(NnPlayerInfo, StatHeadings) == 0x3cc, "NN_PlayerInfo +0x3cc");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(NnPlayerInfo, FactionInfoCard) == 0x400, "NN_PlayerInfo +0x400");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(NnPlayerInfo, CloseInfocardText) == 0x408, "NN_PlayerInfo +0x408");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(NnPlayerInfo, Field_0x40c) == 0x40c, "NN_PlayerInfo +0x40c");
+#endif
 
 // WINFACTORY<NN_PlayerInfo> (DAT_00672180). Its one slot FUN_004a9100 is not the generic
 // WINFACTORY<T>::Create: the ctor takes the payload's low byte.

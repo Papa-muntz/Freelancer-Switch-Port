@@ -218,13 +218,15 @@ static int VMeshGroupRemove(FVmeshGroup* Group, FVmeshData* Data);
 // FUN_06c2d480: DestroyVb(&group->VertexBuffer).
 void VMeshGroupDestroyVb(FVmeshGroup* Group)
 {
-    G_VertexBuffer->DestroyVb(&Group->VertexBuffer);
+    if (G_VertexBuffer != nullptr && Group->VertexBuffer != nullptr)
+        G_VertexBuffer->DestroyVb(&Group->VertexBuffer);
 }
 
 // FUN_06c2d490: DestroyIb(&group->IndexBuffer).
 void VMeshGroupDestroyIb(FVmeshGroup* Group)
 {
-    G_IndexBuffer->DestroyIb(&Group->IndexBuffer);
+    if (G_IndexBuffer != nullptr && Group->IndexBuffer != nullptr)
+        G_IndexBuffer->DestroyIb(&Group->IndexBuffer);
 }
 
 // FUN_06c2d460: Fvf = 0, then both buffers.
@@ -487,7 +489,7 @@ FVmeshData* VMeshDataLoad(IFileSystem* File, const char* Name)
     int bRead = 0;
     FFileSystemDesc Desc;
     FileDescInit(&Desc, "VMeshData", "FileSystem");
-    const int Handle = File->OpenByDesc(&Desc);
+    const intptr_t Handle = File->OpenByDesc(&Desc);
     if (Handle != -1)
     {
         const unsigned long LeafSize = File->GetSize((unsigned long)Handle, 0);
@@ -633,7 +635,7 @@ void* DACOM_API FVMeshLibrary::Load(void* FileArg, int LodFilter)
         return List;
 
     WIN32_FIND_DATAA FindData;
-    const int Find = File->FindFirst("*.*", &FindData);
+    const intptr_t Find = File->FindFirst("*.*", &FindData);
     if (Find != -1)
     {
         IFileSystem* Child = nullptr;
@@ -753,7 +755,7 @@ struct FVMeshAggDesc
 GENRESULT DACOM_API VMeshLibraryFactoryCreate(FDacomFactory* This, AGGDESC* Desc, void** Out)
 {
     FVMeshAggDesc* Extended = (FVMeshAggDesc*)Desc;
-    if (Extended->Size != 0x14 || std::strcmp(Extended->Name, This->Name) != 0)
+    if ((Extended->Size != 0x14 && Extended->Size != sizeof(*Extended)) || std::strcmp(Extended->Name, This->Name) != 0)
     {
         *Out = nullptr;
         return GR_INTERFACE_UNSUPPORTED;

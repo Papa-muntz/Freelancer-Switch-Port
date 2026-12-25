@@ -126,10 +126,18 @@ public:
     HRESULT ConnectResult = 0;      // formerly Field1C; connect-complete result
 };
 
+#ifndef FL_PORT
 static_assert(sizeof(DPNHANDLE) == 4 && sizeof(HRESULT) == 4, "DirectPlay message words");
+#endif
+#ifndef FL_PORT
 static_assert(sizeof(CDPMessage) == 0x20, "CDPMessage footprint");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(CDPMessage, ReceiveBufferHandle) == 0x10, "receive-buffer handle");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(CDPMessage, ConnectResult) == 0x1c, "connect result");
+#endif
 
 // Synchronized message queue with a manual-reset nonempty event.
 class DALIB_NET_BASE_API CDPMsgList

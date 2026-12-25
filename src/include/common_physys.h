@@ -36,7 +36,9 @@ public:
     float z;
 };
 
+#ifndef FL_PORT
 static_assert(sizeof(Quaternion) == 0x10, "Quaternion 4 floats");
+#endif
 
 namespace PhyArch
 {
@@ -162,10 +164,18 @@ namespace PhySys
         Vector Inertia;              // +0x28  Root+0x2c..+0x34
     };
 
+#ifndef FL_PORT
     static_assert(sizeof(CreateParms) == 0x34, "PhySys::CreateParms 13 dwords");
+#endif
+#ifndef FL_PORT
     static_assert(offsetof(CreateParms, bEnableCollisions) == 0x1d, "CreateParms+0x1d");
+#endif
+#ifndef FL_PORT
     static_assert(offsetof(CreateParms, bHasInertia) == 0x26, "CreateParms+0x26");
+#endif
+#ifndef FL_PORT
     static_assert(offsetof(CreateParms, Inertia) == 0x28, "CreateParms+0x28");
+#endif
 
     // ---- DetachParms ----
     // Detach (.text:06284910) passes Parms through unchanged to FUN_062847e0 (0x0628496b).
@@ -191,11 +201,21 @@ namespace PhySys
         unsigned char Pad1d[3];
         Vector Inertia;              // +0x20
     };
+#ifndef FL_PORT
     static_assert(sizeof(DetachParms) == 0x2c, "PhySys::DetachParms 0x2c");
+#endif
+#ifndef FL_PORT
     static_assert(offsetof(DetachParms, Name) == 0x10, "DetachParms+0x10");
+#endif
+#ifndef FL_PORT
     static_assert(offsetof(DetachParms, Mass) == 0x18, "DetachParms+0x18");
+#endif
+#ifndef FL_PORT
     static_assert(offsetof(DetachParms, bHasInertia) == 0x1c, "DetachParms+0x1c");
+#endif
+#ifndef FL_PORT
     static_assert(offsetof(DetachParms, Inertia) == 0x20, "DetachParms+0x20");
+#endif
 
     // ---- CObjectCB ----
     // The phantom intruder callback that PhantomParms+0x40 carries. RTTI ".?AUCObjectCB@PhySys@@"
@@ -249,7 +269,9 @@ namespace PhySys
         CObjectCB* Listener;        // +0x40  phantom enter/leave listener (see CObjectCB above)
     };
 
+#ifndef FL_PORT
     static_assert(sizeof(PhantomParms) == 0x44, "PhySys::PhantomParms is 0x44 bytes");
+#endif
 
     // ---- RayHit ----
     // FindRayCollisions / FindRayIntersect output.
@@ -265,7 +287,9 @@ namespace PhySys
         unsigned PartId;           // +0x1c
     };
 
+#ifndef FL_PORT
     static_assert(sizeof(RayHit) == 0x20, "PhySys::RayHit sizeof 0x20");
+#endif
 
     // ---- CollisionEvent ----
     // GetCollisions output range [Begin, End) -- the std::vector at world+0x20
@@ -299,7 +323,9 @@ namespace PhySys
         Vector RelativeVelocity;   // +0x28
     };
 
+#ifndef FL_PORT
     static_assert(sizeof(CollisionEvent) == 0x34, "PhySys::CollisionEvent sizeof 0x34");
+#endif
 
     // ---- IVP_Time ----
     // There is no PhySys::IVP_Time. Retail's export ?GetCurrentTime@PhySys@@YA?AVIVP_Time@@I@Z
@@ -398,7 +424,9 @@ namespace PhySys
     };
 #pragma warning(pop)
 
+#ifndef FL_PORT
     static_assert(sizeof(Controller) == 0x10, "PhySys::Controller 0x10 with pad");
+#endif
 
     // ---- PhyCollisionStateManager ----
     // Manages per-object collision enable/disable via IVP mindist callbacks.
@@ -444,7 +472,9 @@ namespace PhySys
     };
 #pragma warning(pop)
 
+#ifndef FL_PORT
     static_assert(sizeof(PhyCollisionStateManager) == 0x14, "PhyCollisionStateManager 0x14");
+#endif
 
     // ---- Startup / Shutdown ----
     COMMON_API void __cdecl Startup(unsigned SystemId);

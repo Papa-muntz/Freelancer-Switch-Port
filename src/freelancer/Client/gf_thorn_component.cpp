@@ -19,23 +19,6 @@ namespace
 {
     char const* const GScriptBaseFile = "E:\\FL\\Scratch\\Source\\Client\\Gf\\ScriptBase.cpp";
 
-    // The QueryInterface table at 0x005cca20: {IID, facet offset}, null-terminated. An offset
-    // with the high bit set would name a field holding the facet pointer (LAB_004500d0
-    // 0x00450141 JNS); none of retail's nine entries uses it.
-    struct FThornFacetEntry
-    {
-        char const* Iid;
-        unsigned long Offset;
-    };
-
-    FThornFacetEntry const G_ThornFacetTable[] = {
-        {Iids::CompoundControl, 0x00},     {Iids::SoundControl, 0x04},
-        {Iids::IKControl, 0x08},           {Iids::GeoTransformControl, 0x0c},
-        {Iids::CameraControl, 0x10},       {Iids::D3DLightControl, 0x14},
-        {Iids::PSysControl, 0x18},         {Iids::FogControl, 0x1c},
-        {Iids::ReverbControl, 0x20},       {nullptr, 0},
-    };
-
     long InstanceHandle(void* Instance)
     {
         return static_cast<long>(reinterpret_cast<intptr_t>(Instance));
@@ -71,19 +54,28 @@ FThornComponent::~FThornComponent()
 // LAB_004500d0 (RET 0xc).
 GENRESULT DACOM_API FThornComponent::QueryInterface(const char* Iid, void** Out)
 {
-    unsigned char* Base = reinterpret_cast<unsigned char*>(static_cast<ICompoundControl*>(this));
-    int Index = 0;
-    for (; G_ThornFacetTable[Index].Iid != nullptr; ++Index)
-    {
-        if (std::strcmp(G_ThornFacetTable[Index].Iid, Iid) != 0)
-            continue;
+    IDAComponent* Facet = nullptr;
+    if (std::strcmp(Iids::CompoundControl, Iid) == 0)
+        Facet = static_cast<ICompoundControl*>(this);
+    else if (std::strcmp(Iids::SoundControl, Iid) == 0)
+        Facet = static_cast<ISoundControl*>(this);
+    else if (std::strcmp(Iids::IKControl, Iid) == 0)
+        Facet = static_cast<IIKControl*>(this);
+    else if (std::strcmp(Iids::GeoTransformControl, Iid) == 0)
+        Facet = static_cast<IGeoTransformControl*>(this);
+    else if (std::strcmp(Iids::CameraControl, Iid) == 0)
+        Facet = static_cast<ICameraControl*>(this);
+    else if (std::strcmp(Iids::D3DLightControl, Iid) == 0)
+        Facet = static_cast<ID3DLightControl*>(this);
+    else if (std::strcmp(Iids::PSysControl, Iid) == 0)
+        Facet = static_cast<IPSysControl*>(this);
+    else if (std::strcmp(Iids::FogControl, Iid) == 0)
+        Facet = static_cast<IFogControl*>(this);
+    else if (std::strcmp(Iids::ReverbControl, Iid) == 0)
+        Facet = static_cast<IReverbControl*>(this);
 
-        unsigned long const Offset = G_ThornFacetTable[Index].Offset;
-        IDAComponent* Facet = nullptr;
-        if ((Offset & 0x80000000u) != 0)
-            Facet = *reinterpret_cast<IDAComponent**>(Base + (Offset & 0x7fffffffu));
-        else
-            Facet = reinterpret_cast<IDAComponent*>(Base + Offset);
+    if (Facet != nullptr)
+    {
         Facet->AddRef();
         *Out = Facet;
         return GR_OK;

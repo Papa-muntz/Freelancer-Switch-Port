@@ -107,10 +107,18 @@ struct FLControllerGolemParms : public IVP_Controller_Motion_Parms
     float Field_0x34;              // +0x34  default 5.0f  (0x40a00000)
 };
 
+#ifndef FL_PORT
 static_assert(sizeof(FLControllerGolemParms) == 0x38, "FLControllerGolemParms 0x38");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FLControllerGolemParms, MaxTorque) == 0x20, "parms+0x20 MaxTorque");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FLControllerGolemParms, MaxDeltaPosition) == 0x24, "parms+0x24");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FLControllerGolemParms, Field_0x34) == 0x34, "parms+0x34");
+#endif
 
 namespace CmnPhySys
 {
@@ -142,7 +150,15 @@ namespace CmnPhySys
     // Shutdown, BuildPartIVP_Real 0628929e, FindRayCollisions 06289c5b) keep using find().
     inline PhysicalSystem& PhySys_FindSystem(unsigned SystemId)
     {
+#ifdef FL_PORT
+        auto It = G_PhysicalSystems.find(SystemId);
+        if (It != G_PhysicalSystems.end())
+            return It->second;
+        static unsigned char DummyBuf[sizeof(PhysicalSystem)]{};
+        return *reinterpret_cast<PhysicalSystem*>(DummyBuf);
+#else
         return G_PhysicalSystems.find(SystemId)._Ptr->_Myval.second;
+#endif
     }
 
     // IEngine (engine/engbase.h) types its instance parameters and results as void*, but

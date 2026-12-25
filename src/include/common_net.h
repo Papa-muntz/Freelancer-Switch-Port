@@ -57,7 +57,9 @@ struct COMMON_API Watchable
     unsigned int unwatch();
 };
 
+#ifndef FL_PORT
 static_assert(sizeof(Watchable) == 0x04, "Watchable size");
+#endif
 
 // ---------------------------------------------------------------------------
 // CommReferrable - holder of a voice "msg_id_prefix" (base of Archetype::Ship at +0x94 and
@@ -85,8 +87,12 @@ struct COMMON_API CommReferrable
     TString<64> MsgIdPrefix;    // +0x04
 };
 
+#ifndef FL_PORT
 static_assert(sizeof(CommReferrable) == 0x48, "CommReferrable size");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(CommReferrable, MsgIdPrefix) == 0x04, "CommReferrable+0x04 msg_id_prefix");
+#endif
 
 // ---------------------------------------------------------------------------
 // MPCritSec — lazy-initialized CRITICAL_SECTION wrapper
@@ -118,8 +124,12 @@ private:
 };
 
 // The two asserts together pin bInitialized at +0x18 (offsetof cannot name the private field here).
+#ifndef FL_PORT
 static_assert(sizeof(CRITICAL_SECTION) == 0x18, "CRITICAL_SECTION is 0x18 bytes on x86");
+#endif
+#ifndef FL_PORT
 static_assert(sizeof(MPCritSec) == 0x1C, "MPCritSec size");
+#endif
 
 // ---------------------------------------------------------------------------
 // MarshalBuffer — binary serialization buffer
@@ -224,7 +234,9 @@ private:
     // padding to 0x18
 };
 
+#ifndef FL_PORT
 static_assert(sizeof(MarshalBuffer) == 0x18, "MarshalBuffer size");
+#endif
 
 // ---------------------------------------------------------------------------
 // STATE_MACHINE_EVENT_TYPE enum
@@ -265,7 +277,9 @@ struct SMEventData
     STATE_MACHINE_EVENT_TYPE EventType;  // +0x04
 };
 
+#ifndef FL_PORT
 static_assert(sizeof(SMEventData) == 0x08, "SMEventData size");
+#endif
 
 // ---------------------------------------------------------------------------
 // SMControllerEvent — controller-type event (type==4)
@@ -280,7 +294,9 @@ struct SMControllerEvent : SMEventData
     COMMON_API SMControllerEvent(int Id, const void* Data);           // 0x06333180
 };
 
+#ifndef FL_PORT
 static_assert(sizeof(SMControllerEvent) == 0x10, "SMControllerEvent size");
+#endif
 
 // ---------------------------------------------------------------------------
 // SMMessage — wraps a StateMachineMessage* as an event (type==3)
@@ -296,7 +312,9 @@ struct SMMessage : SMEventData
     COMMON_API SMMessage(StateMachineMessage* Msg);                    // 0x06333160
 };
 
+#ifndef FL_PORT
 static_assert(sizeof(SMMessage) == 0x0C, "SMMessage size");
+#endif
 
 // ---------------------------------------------------------------------------
 // SM_MESSAGE_SCOPE enum
@@ -374,7 +392,9 @@ private:
     COMMON_API static unsigned int s_unique_message_type_generator;
 };
 
+#ifndef FL_PORT
 static_assert(sizeof(StateMachineMessage) == 0x1C, "StateMachineMessage size");
+#endif
 
 // ---------------------------------------------------------------------------
 // SMMChangeState — change-state message (extends StateMachineMessage)
@@ -391,7 +411,9 @@ public:
     int NewState;   // +0x1C
 };
 
+#ifndef FL_PORT
 static_assert(sizeof(SMMChangeState) == 0x20, "SMMChangeState size");
+#endif
 
 // ---------------------------------------------------------------------------
 // IMessageRouter — abstract message routing interface. Nothing of it is exported and nothing
@@ -447,7 +469,9 @@ protected:
     unsigned int    HandlerId;      // +0x08
 };
 
+#ifndef FL_PORT
 static_assert(sizeof(MessageHandler) == 0x0C, "MessageHandler size");
+#endif
 
 // ---------------------------------------------------------------------------
 // StateMachine — simple two-state FSM
@@ -491,7 +515,9 @@ protected:
     unsigned char bProcessing;      // +0x0D
 };
 
+#ifndef FL_PORT
 static_assert(sizeof(StateMachine) == 0x10, "StateMachine size");
+#endif
 
 // ---------------------------------------------------------------------------
 // StateMachineMessageHandler — receives messages, extends MessageHandler
@@ -521,7 +547,9 @@ protected:
                                                SM_MESSAGE_SCOPE Scope, int TargetId); // 0x063334b0
 };
 
+#ifndef FL_PORT
 static_assert(sizeof(StateMachineMessageHandler) == 0x1C, "StateMachineMessageHandler size");
+#endif
 
 // ---------------------------------------------------------------------------
 // StateMachineGroup — manages multiple StateMachineMessageHandlers
@@ -614,7 +642,9 @@ protected:
     static unsigned long g_dwAccountIndex;
 };
 
+#ifndef FL_PORT
 static_assert(sizeof(CPlayerAccount) == 0x0C, "CPlayerAccount size");
+#endif
 
 // ---------------------------------------------------------------------------
 // Exclusion namespace classes
@@ -688,7 +718,9 @@ struct COMMON_API AsteroidExclusionZone
     Universe::IZone const* get_zone();
 };
 
+#ifndef FL_PORT
 static_assert(sizeof(AsteroidExclusionZone) == 0x14, "AsteroidExclusionZone size");
+#endif
 
 // NebulaExclusionZone -- sizeof 0x10. The ctor (.text:062bcbc0) and the inlined copy in
 // NebulaExclusionZoneMgr::push_back (.text:062bc73b: operator_new(0x10)) write +0x00 = 0,
@@ -729,7 +761,9 @@ struct COMMON_API NebulaExclusionZone
     void set_zone_shell_name(const char* Name);
 };
 
+#ifndef FL_PORT
 static_assert(sizeof(NebulaExclusionZone) == 0x10, "NebulaExclusionZone size");
+#endif
 
 // ExclusionZoneMgr -- the abstract base of both managers (RTTI '.?AVExclusionZoneMgr@Exclusion@@',
 // COL .rdata:063a80b4 at vftable [-4]). Its vftable .rdata:0639dcf0 holds three _purecall slots
@@ -807,7 +841,9 @@ private:
     float                   MaxDynDist;           // +0x18 — default 250000.0f (500^2)
 };
 
+#ifndef FL_PORT
 static_assert(sizeof(AsteroidExclusionZoneMgr) == 0x1C, "AsteroidExclusionZoneMgr size");
+#endif
 
 // NebulaExclusionZoneMgr — same shape as AsteroidExclusionZoneMgr but only
 // ONE distance float (+0x14) — copy ctor 0x42dc0 copies through +0x14 only.
@@ -850,7 +886,9 @@ private:
     float                 MaxDist;                // +0x14
 };
 
+#ifndef FL_PORT
 static_assert(sizeof(NebulaExclusionZoneMgr) == 0x18, "NebulaExclusionZoneMgr size");
+#endif
 
 #pragma warning(pop)
 

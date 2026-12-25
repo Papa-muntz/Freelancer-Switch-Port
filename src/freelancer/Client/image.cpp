@@ -27,7 +27,9 @@
 #include <new>
 #include <string>
 
+#ifndef FL_PORT
 static_assert(sizeof(void*) != 4 || offsetof(Image, BigImage) == 0x14, "Image +0x14 BigImage");
+#endif
 
 namespace
 {
@@ -87,7 +89,7 @@ namespace
                 Fs->AddRef();
             // 0x0056554f..0x00565557. Mapping (+0x08) is left unwritten: Open stores it before
             // anything reads it, and Close reads it only behind a valid Handle.
-            Handle = 0xffffffffu;
+            Handle = static_cast<unsigned long>(-1);
             Size = 0;
             View = 0;
         }
@@ -109,7 +111,7 @@ namespace
         int Open(char const* Path, unsigned long Field30)
         {
             FFileSystemDesc Desc;
-            memset(&Desc, 0, 0x34);
+            memset(&Desc, 0, sizeof(Desc));
             Desc.Size = 0x34;
             Desc.ComponentName = "FileSystem";
             Desc.Path = Path;
@@ -119,11 +121,11 @@ namespace
             Desc.Flags = 0x8000080u;
             Desc.Field30 = Field30;
             Handle = static_cast<unsigned long>(Fs->OpenByDesc(&Desc)); // slot 31 (+0x7c)
-            if (Handle == 0xffffffffu)
+            if (Handle == static_cast<unsigned long>(-1))
                 return -8;
             Size = Fs->GetSize(Handle, 0); // +0x28
             Mapping = static_cast<unsigned long>(Fs->CreateMapping(Handle, 0, 2, 0, 0, 0));
-            if (Mapping == 0xffffffffu)
+            if (Mapping == static_cast<unsigned long>(-1))
                 return -6;
             View = static_cast<unsigned long>(Fs->MapFileView(Mapping, 4, 0, 0, 0));
             if (View != 0)
@@ -134,9 +136,9 @@ namespace
         // FUN_005659b0.
         void Close()
         {
-            if (Handle != 0xffffffffu)
+            if (Handle != static_cast<unsigned long>(-1))
             {
-                if (Mapping != 0xffffffffu)
+                if (Mapping != static_cast<unsigned long>(-1))
                 {
                     if (View != 0)
                     {
@@ -144,9 +146,10 @@ namespace
                         View = 0;
                     }
                     Fs->CloseFile(Mapping); // +0x10
+                    Mapping = static_cast<unsigned long>(-1);
                 }
                 Fs->CloseFile(Handle);
-                Handle = 0xffffffffu;
+                Handle = static_cast<unsigned long>(-1);
             }
             if (Fs != nullptr)
             {
@@ -347,7 +350,7 @@ bool Image::LoadTga(char const* Path)
     // 0x005654bf..0x00565536: a "FileSystem" (desc size 0x34) rooted at TgaPath under
     // DALib::Data.
     FFileSystemDesc Desc;
-    memset(&Desc, 0, 0x34);
+    memset(&Desc, 0, sizeof(Desc));
     Desc.Size = 0x34;
     Desc.ComponentName = "FileSystem";
     Desc.Path = GetIntroConfigState()->TgaPath.Text;
@@ -412,6 +415,7 @@ bool Image::LoadTga(char const* Path)
                     Pixels = Header + Header[0] + 0x12;
 
                 FBigImageDesc ImageDesc;
+                memset(&ImageDesc, 0, sizeof(ImageDesc));
                 ImageDesc.Size = 0x2c;
                 ImageDesc.Name = "BigImage";
                 ImageDesc.Pipeline = DALib::Pipeline;

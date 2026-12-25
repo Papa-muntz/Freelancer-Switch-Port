@@ -67,11 +67,19 @@ public:
     void Close();
 };
 
+#ifndef FL_PORT
 static_assert(sizeof(NnNetworkOperation) == 0x340,
               "retail NN_NetworkOperation is 0x340 bytes (operator_new 00474688)");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(NnNetworkOperation, ResultFn) == 0x330, "NN_NetworkOperation +0x330");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(NnNetworkOperation, bCursorDrawFlag) == 0x338, "NN_NetworkOperation +0x338");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(NnNetworkOperation, ExitText) == 0x33c, "NN_NetworkOperation +0x33c");
+#endif
 
 // FUN_00473ad0 (cdecl) -- unless one is registered, build an NN_NetworkOperation, centre it
 // (SetProperty 0x42 with {0,0,0}), set its text to Ids (SetProperty 0x1e) and capture the mouse.

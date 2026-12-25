@@ -335,7 +335,9 @@ namespace
         float Radius;
     };
 
+#ifndef FL_PORT
     static_assert(sizeof(FArchGroupChildSphere) == 0x10, "CArchGroup child-sphere element stride 0x10");
+#endif
 }
 
 void CArchGroup::GetBoundingSphere(float& OutRadius, Vector& OutCenter) const

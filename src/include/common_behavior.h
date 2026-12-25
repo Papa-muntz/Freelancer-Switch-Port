@@ -971,30 +971,78 @@ public:
     Vector Offset290;               // +0x290
     int Field29c;                   // +0x29c: Slot4 zeroes it; no reader found in this class
 };
+#ifndef FL_PORT
 static_assert(offsetof(BaseFollowerBehavior, TypeId) == 0x04, "BaseFollowerBehavior::TypeId offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(BaseFollowerBehavior, ModeSelector0xc) == 0x0c, "BaseFollowerBehavior::ModeSelector0xc offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(BaseFollowerBehavior, UpdateResult) == 0x10, "BaseFollowerBehavior::UpdateResult offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(BaseFollowerBehavior, OwnerContext) == 0x14, "BaseFollowerBehavior::OwnerContext offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(BaseFollowerBehavior, DeltaTime) == 0x1c, "BaseFollowerBehavior::DeltaTime offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(BaseFollowerBehavior, BehaviorMgrPtr) == 0x20, "BaseFollowerBehavior::BehaviorMgrPtr offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(BaseFollowerBehavior, NavHelper) == 0x24, "BaseFollowerBehavior::NavHelper offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(BaseFollowerBehavior, Flags28) == 0x28, "BaseFollowerBehavior::Flags28 offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(BaseFollowerBehavior, Flag29) == 0x29, "BaseFollowerBehavior::Flag29 offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(BaseFollowerBehavior, LeadWatcher) == 0x2c, "BaseFollowerBehavior::LeadWatcher offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(BaseFollowerBehavior, MatchThrottle) == 0x34, "BaseFollowerBehavior::MatchThrottle offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(BaseFollowerBehavior, Face) == 0x90, "BaseFollowerBehavior::Face offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(BaseFollowerBehavior, Move) == 0x150, "BaseFollowerBehavior::Move offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(BaseFollowerBehavior, BreakAway) == 0x1c8, "BaseFollowerBehavior::BreakAway offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(BaseFollowerBehavior, Afterburner) == 0x264, "BaseFollowerBehavior::Afterburner offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(BaseFollowerBehavior, DockDelegate) == 0x278, "BaseFollowerBehavior::DockDelegate offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(BaseFollowerBehavior, GotoDelegate) == 0x27c, "BaseFollowerBehavior::GotoDelegate offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(BaseFollowerBehavior, Flag280) == 0x280, "BaseFollowerBehavior::Flag280 offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(BaseFollowerBehavior, Flag285) == 0x285, "BaseFollowerBehavior::Flag285 offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(BaseFollowerBehavior, Field288) == 0x288, "BaseFollowerBehavior::Field288 offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(BaseFollowerBehavior, Flag28c) == 0x28c, "BaseFollowerBehavior::Flag28c offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(BaseFollowerBehavior, Offset290) == 0x290, "BaseFollowerBehavior::Offset290 offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(BaseFollowerBehavior, Field29c) == 0x29c, "BaseFollowerBehavior::Field29c offset");
+#endif
+#ifndef FL_PORT
 static_assert(sizeof(BaseFollowerBehavior) == 0x2a0, "BaseFollowerBehavior size (base slot 4 writes +0x29c)");
+#endif
 
 // ============================================================================
 // FormationBehavior -- RTTI ".?AVFormationBehavior@@" (COL 0639fb60 -> 063a8fb8), behavior
@@ -1053,11 +1101,21 @@ public:
     Vector FaceAxis2ac;              // +0x2ac
 };
 
+#ifndef FL_PORT
 static_assert(offsetof(FormationBehavior, StandoffDistance2a0) == 0x2a0, "FormationBehavior::StandoffDistance2a0 offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FormationBehavior, CruiseStandoffDistance2a4) == 0x2a4, "FormationBehavior::CruiseStandoffDistance2a4 offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FormationBehavior, bDirectionSet2a8) == 0x2a8, "FormationBehavior::bDirectionSet2a8 offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FormationBehavior, FaceAxis2ac) == 0x2ac, "FormationBehavior::FaceAxis2ac offset");
+#endif
+#ifndef FL_PORT
 static_assert(sizeof(FormationBehavior) == 0x2b8, "FormationBehavior size == retail operator_new argument at .text:062d1b67");
+#endif
 
 // ============================================================================
 // FUN_062ec520 (Common.dll.txt 251690-251755), "is WantedId one of the ids in the owner's own

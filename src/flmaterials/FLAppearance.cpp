@@ -41,8 +41,12 @@ namespace
     float G_Slot6Second[3] = {1.0f, 1.0f, 1.0f};
     unsigned char G_Slot6Flag = 0;
 
-    // LAB_066fc980: native private unique-key map owns construction and CRT teardown.
-    std::map<int, void*> G_IdValues;
+    // LAB_066fc980: Construct-On-First-Use map for static init order safety.
+    std::map<int, void*>& FlmIdValues()
+    {
+        static std::map<int, void*> Instance;
+        return Instance;
+    }
 
     // Slot 11/12 flags: initialized DATA bytes are 1; BSS flag bytes stay zero.
     unsigned char G_Slot11FlagA = 1; // DAT_0670406C
@@ -338,7 +342,9 @@ namespace
         unsigned long RefCount_;
     };
 
+#ifndef FL_PORT
     static_assert(sizeof(FCameraBlob) == 0x88, "retail camera object is 0x88");
+#endif
 
     void CopyVec3(float* Dest, const float* Source)
     {
@@ -692,7 +698,7 @@ namespace
         if (Id == -1)
             return (GENRESULT)-1;
         // LAB_066fdf20: unique insert with initial null value, then assign caller value.
-        G_IdValues[Id] = Value;
+        FlmIdValues()[Id] = Value;
         return GR_OK;
     }
 
@@ -700,8 +706,9 @@ namespace
     {
         if (Id == -1)
             return (GENRESULT)-1;
-        std::map<int, void*>::const_iterator Found = G_IdValues.find(Id);
-        if (Found == G_IdValues.end())
+        std::map<int, void*>& IdValues = FlmIdValues();
+        std::map<int, void*>::const_iterator Found = IdValues.find(Id);
+        if (Found == IdValues.end())
             return (GENRESULT)-1;
         *Out = Found->second;
         return GR_OK;
@@ -711,7 +718,7 @@ namespace
     {
         if (Key == -1)
             return (GENRESULT)-1;
-        G_IdValues.erase(Key);
+        FlmIdValues().erase(Key);
         return GR_OK;
     }
 
@@ -1210,8 +1217,9 @@ bool FlmLookupIdValue(int Id, void** Out)
 {
     if (Id == -1)
         return false;
-    std::map<int, void*>::const_iterator Found = G_IdValues.find(Id);
-    if (Found == G_IdValues.end())
+    std::map<int, void*>& IdValues = FlmIdValues();
+    std::map<int, void*>::const_iterator Found = IdValues.find(Id);
+    if (Found == IdValues.end())
         return false;
     *Out = Found->second;
     return true;

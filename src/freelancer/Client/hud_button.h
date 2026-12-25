@@ -77,10 +77,18 @@ struct WinButton : public WinObject
     unsigned char PadF1[3];
 };
 
+#ifndef FL_PORT
 static_assert(sizeof(WinButton) == 0xf4, "retail WinButton is 0xf4 bytes");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(WinButton, RestPose) == 0xac, "WinButton +0xac rest pose");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(WinButton, bHover) == 0xdc, "WinButton +0xdc hover");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(WinButton, SpinSpeed) == 0xe4, "WinButton +0xe4 spin speed");
+#endif
 
 // FUN_0059f200 (cdecl Holder, Out) -- the instance's projected screen rectangle as four floats
 // (left, top, right, bottom): IEngine::GetInstanceExtent (+0x88) gives the bounding sphere
@@ -107,9 +115,15 @@ struct HUD_Button : public WinButton, public HUDItem
     int CommandId;               // +0x150 the command the action maps to
 };
 
+#ifndef FL_PORT
 static_assert(offsetof(HUD_Button, Action) == 0x12c, "HUD_Button +0x12c action");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(HUD_Button, CommandId) == 0x150, "HUD_Button +0x150 command");
+#endif
+#ifndef FL_PORT
 static_assert(sizeof(HUD_Button) == 0x154, "retail HUD_Button is 0x154 bytes");
+#endif
 
 // FUN_004c8ca0 / FUN_004c8d40 -- UHUD_Button::HUDFACTORY, the static object DAT_006733b0 built
 // by the XC entry LAB_004c8320 ("Button") and torn down by LAB_004c8340.

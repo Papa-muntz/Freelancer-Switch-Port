@@ -6,6 +6,8 @@
 
 #pragma once
 
+#include <stdint.h>
+
 // Retail Win3D (`E:\FL\Scratch\Source\Client\Interface\Win3D.cpp`, RTTI .?AUWin3D@@) -- the
 // root of every client GUI object: WinControl, TextWin, WinObject, ListBox, UIPage::MasterWin,
 // TypeSelect, UITable, UIWinDeform, HUD_Receiver.
@@ -68,7 +70,7 @@ struct Win3D : public LinkTree<Win3D>
     // slot 5 (+0x14) LAB_004b5020 -- copy three dwords to +0x60
     virtual void SetPosition(float const* NewPosition);
     // slot 6 (+0x18) LAB_0043d8e0 -- MOV AL,1 / RET 4
-    virtual bool Slot6(unsigned A);
+    virtual bool Slot6(uintptr_t A);
     // slot 7 (+0x1c) FUN_004b5040 -- copy nine dwords to +0x3c
     virtual void SetOrientation(float const* NewOrientation);
     // slot 8 (+0x20) LAB_00595f70 -- slot 7 (Transform), then slot 5 (Transform + 9)
@@ -101,7 +103,7 @@ struct Win3D : public LinkTree<Win3D>
     // slot 22 (+0x58) LAB_0043d8a0 -- false. FUN_0059d140 event 2 passes record +0x10/+0x14.
     virtual bool Slot22(unsigned A, unsigned B);
     // slot 23 (+0x5c) LAB_004b50e0 -- XOR AL,AL / RET 0xc. Broadcast by FUN_0059df40.
-    virtual bool Slot23(unsigned Msg, unsigned A, unsigned B);
+    virtual bool Slot23(unsigned Msg, uintptr_t A, uintptr_t B);
     // slot 24 (+0x60) LAB_0043d900 -- slot 24 on every child
     virtual void Slot24(unsigned A);
     // slots 25 / 26 (+0x64 / +0x68) LAB_0043d930 -- FLD 1.0f (DAT_005c75dc)
@@ -134,19 +136,45 @@ private:
     Win3D& operator=(Win3D const&) = delete;
 };
 
+#ifndef FL_PORT
 static_assert(sizeof(Win3D) == 0x7c, "retail Win3D is 0x7c bytes");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(Win3D, Parent) == 0x04, "Win3D +0x04 parent");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(Win3D, NextSibling) == 0x08, "Win3D +0x08 next sibling");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(Win3D, ChildHead) == 0x0c, "Win3D +0x0c first child");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(Win3D, ClassName) == 0x10, "Win3D +0x10 class name");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(Win3D, Name) == 0x18, "Win3D +0x18 name");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(Win3D, CaptureNext) == 0x38, "Win3D +0x38 capture link");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(Win3D, Orientation) == 0x3c, "Win3D +0x3c orientation");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(Win3D, Position) == 0x60, "Win3D +0x60 position");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(Win3D, Flags) == 0x6c, "Win3D +0x6c flags");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(Win3D, DrawLayer) == 0x70, "Win3D +0x70 draw layer");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(Win3D, HitPriority) == 0x74, "Win3D +0x74 hit priority");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(Win3D, DrawSubLayer) == 0x78, "Win3D +0x78 sub-layer");
+#endif
 
 // Flag bits of Win3D::Flags (+0x6c).
 enum EWin3DFlags : unsigned char
@@ -204,7 +232,7 @@ Win3D* Win3DPick(float const* Ray);
 // FUN_0059de50 -- the same pick restricted to Capture and its descendants.
 Win3D* Win3DPickWithin(Win3D* Capture, float const* Ray);
 // FUN_0059df40 -- slot 23 on every registered object until one returns true.
-bool Win3DBroadcast(unsigned Msg, unsigned A, unsigned B);
+bool Win3DBroadcast(unsigned Msg, uintptr_t A, uintptr_t B);
 // FUN_0059df80 -- change the hover object (slot 16 on the old one, 15 and 14 on the new one).
 void Win3DSetHover(Win3D* Object);
 // FUN_0059e080 -- per-frame update of every registered root (see win3d.cpp).

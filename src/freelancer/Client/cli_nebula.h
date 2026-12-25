@@ -28,7 +28,9 @@ struct FNebulaClouds
     unsigned char Raw[0x12c];
 };
 
+#ifndef FL_PORT
 static_assert(sizeof(FNebulaClouds) == 0x12c, "Clouds component 0x12c");
+#endif
 
 // DAT_00679860 -- SpaceTerrainRenderComp.cpp's lazily filled I3DMathEngine (FUN_005b73e0 on
 // first use). Readers: FUN_0054c8b0 (0x0054cb06, the band rings in cli_asteroid.cpp),
@@ -74,10 +76,18 @@ struct FNebulaCloudsListStorage
     FNebulaCloudsListNode* Sentinel;
     unsigned Count;
 };
+#ifndef FL_PORT
 static_assert(sizeof(FNebulaEffectCompanion) == 0x10, "Nebula companion size");
+#endif
+#ifndef FL_PORT
 static_assert(sizeof(FNebulaCloudsListStorage) == 0xc, "Nebula clouds list size");
+#endif
+#ifndef FL_PORT
 static_assert(sizeof(FShapeDB) < 0x18, "ShapeDB fits reserved storage");
+#endif
+#ifndef FL_PORT
 static_assert(sizeof(FNebulaZoneShellMap) < 0x14, "zone shell map fits reserved storage");
+#endif
 
 struct INebula
 {
@@ -135,7 +145,9 @@ struct FNebulaEffect : INebula
     ~FNebulaEffect() override;
 
     FShapeDB Shapes;                                 // +0x04
+#ifndef FL_PORT
     unsigned char ShapePadding[0x18 - sizeof(FShapeDB)];
+#endif
     float FrameDelta;                                // +0x1c
     Universe::IZone* Zone;                            // +0x20
     unsigned Field24;                                // +0x24 TODO: exclusion state
@@ -145,7 +157,9 @@ struct FNebulaEffect : INebula
     unsigned Field30;                                // +0x30 TODO: exclusion state
     Exclusion::NebulaExclusionZoneMgr* ExclusionMgr;  // +0x34
     FNebulaZoneShellMap ZoneShells;                  // +0x38
+#ifndef FL_PORT
     unsigned char MapPadding[0x14 - sizeof(FNebulaZoneShellMap)];
+#endif
     unsigned char Pad4C[0x98];                       // +0x4c
     FNebulaEffectCompanion Companion;                // +0xe4
     FNebulaCloudsListStorage Clouds;                  // +0xf4
@@ -158,17 +172,39 @@ struct FNebulaEffect : INebula
 };
 #pragma pack(pop)
 
+#ifndef FL_PORT
 static_assert(sizeof(FNebulaEffect) == 0x2d0, "Nebula 0x2d0");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FNebulaEffect, Shapes) == 0x04, "Shapes +0x04");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FNebulaEffect, FrameDelta) == 0x1c, "FrameDelta +0x1c");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FNebulaEffect, Companion) == 0xe4, "Companion +0xe4");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FNebulaEffect, Clouds) == 0xf4, "Clouds list +0xf4");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FNebulaEffect, Zone) == 0x20, "Zone +0x20");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FNebulaEffect, ExclusionMgr) == 0x34, "ExclusionMgr +0x34");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FNebulaEffect, ZoneShells) == 0x38, "zone_shell map +0x38");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FNebulaEffect, Clouds) + offsetof(FNebulaCloudsListStorage, Sentinel) == 0xf8, "CloudsList +0xf8");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FNebulaEffect, FogDistance) == 0x298, "FogDistance +0x298");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FNebulaEffect, FlagLoaded) == 0x2c0, "FlagLoaded +0x2c0");
+#endif
 
 FNebulaEffect* NebulaConstruct(FNebulaEffect* This);
 FNebulaEffect* NebulaCreate();

@@ -11,7 +11,14 @@
 #include "soundstreamer.h"
 #include "system.h"
 
+#if defined(_WIN32)
 #include <io.h>
+#else
+#include <unistd.h>
+#ifndef _access
+#define _access access
+#endif
+#endif
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -141,7 +148,7 @@ bool __cdecl DALib::Startup(HWND Hwnd, const char* IniPath)
     bool bResult = true; // .text:065c1253 byte [ESP+0x17] = 1
     ISystemContainer* Container = nullptr;
     {
-        FNamedAggDesc Desc = {0x14, "SystemContainer", nullptr, nullptr, nullptr};
+        FNamedAggDesc Desc = {sizeof(FNamedAggDesc), "SystemContainer", nullptr, nullptr, nullptr};
         IDAComponent* System = nullptr;
         if (Dacom->CreateInstance((AGGDESC*)(&Desc), (void**)(&System)) ==
             GR_OK)
@@ -203,7 +210,7 @@ bool __cdecl DALib::Startup(HWND Hwnd, const char* IniPath)
                 Sound->GetDirectSound(&DirectSound);
 
             FStreamerInitDesc Desc = {};
-            Desc.Size = 0x18;
+            Desc.Size = sizeof(FStreamerInitDesc);
             Desc.DirectSound = DirectSound;
             Desc.Window = Hwnd;
             if (Streamer->InitializeDevice(&Desc) == 0)
@@ -223,7 +230,7 @@ bool __cdecl DALib::Startup(HWND Hwnd, const char* IniPath)
     // .text:065c14a4-1553: CreateInstance writes DALib::Engine itself; on success the engine
     // loads its components from the container (NULL when the container failed) and is queried.
     {
-        FNamedAggDesc Desc = {8, "Engine", nullptr, nullptr, nullptr};
+        FNamedAggDesc Desc = {sizeof(AGGDESC), "Engine", nullptr, nullptr, nullptr};
         if (Dacom->CreateInstance((AGGDESC*)(&Desc), (void**)(&Engine)) ==
             GR_OK)
         {
@@ -239,7 +246,7 @@ bool __cdecl DALib::Startup(HWND Hwnd, const char* IniPath)
 
     // .text:065c1555-1590: no Alchemy check -- a NULL Alchemy is passed through.
     {
-        FNamedAggDesc Desc = {8, "FxEffectLibrary", nullptr, nullptr, nullptr};
+        FNamedAggDesc Desc = {sizeof(AGGDESC), "FxEffectLibrary", nullptr, nullptr, nullptr};
         if (Dacom->CreateInstance((AGGDESC*)(&Desc),
                                   (void**)(&FxEffectLibrary)) == GR_OK)
         {
@@ -258,7 +265,7 @@ bool __cdecl DALib::Startup(HWND Hwnd, const char* IniPath)
 void __cdecl DALib::OpenData(const char* DataPath)
 {
     FFileSystemAggDesc Desc = {};
-    Desc.Size = 0x34;
+    Desc.Size = sizeof(FFileSystemAggDesc);
     Desc.ComponentName = "FileSystem";
     Desc.BackendName = "DOS";
     Desc.DataPath = DataPath;
@@ -356,6 +363,9 @@ void __cdecl DALib::Shutdown(HWND /*Hwnd*/)
 
 // Retail .text:065c5d40 DllMain: on DLL_PROCESS_ATTACH (reason 1) stash the module handle in
 // .data:065ca2ac and opt out of thread notifications; every reason returns 1.
+#if defined(FL_PORT)
+#define DllMain DllMain_dalib
+#endif
 BOOL WINAPI DllMain(HMODULE Module, DWORD Reason, LPVOID)
 {
     if (Reason == DLL_PROCESS_ATTACH)

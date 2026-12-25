@@ -10,6 +10,7 @@
 #include "engine/engbase.h"
 
 #include <cmath>
+#include <cstdint>
 #include <cstdlib>
 #include <cstdio>
 #include <cstring>
@@ -1113,6 +1114,7 @@ static const float kAtmosphereOne = 1.0f;
 static const float kAtmosphereHalf = 0.5f;
 static const unsigned long kAtmosphereEpsBits = 0x33D6BF95;
 
+#if defined(_M_IX86) || (defined(_WIN32) && !defined(FL_PORT))
 static_assert(offsetof(FMaterial, Pipeline) == 0x04, "Pipeline +4");
 static_assert(offsetof(FMaterial, TexLib) == 0x08, "TexLib +8");
 static_assert(offsetof(FMaterial, VBMgr) == 0x0C, "VBMgr +C");
@@ -1131,6 +1133,7 @@ static_assert(offsetof(FMaterial, bAlphatest) == 0x65, "alphatest +65");
 static_assert(offsetof(FMaterial, MatAnim) == 0x68, "MatAnim +68");
 static_assert(offsetof(FMaterial, Inner) == 0x70, "inner QI +70");
 static_assert(offsetof(FMaterial, bAtmosphereReady) == 0x74, "Atmosphere +74");
+#endif
 
 void FMaterial::ConfigureAggregation(FMaterialAggregateDesc* Desc)
 {
@@ -1230,26 +1233,30 @@ namespace
     {
         FFileSystemDesc Desc;
         InitializeShadingFileDesc(&Desc, Name);
-        const int Handle = FileSystem->OpenByDesc((FFileSystemDesc*)(&Desc));
+        const intptr_t Handle = FileSystem->OpenByDesc((FFileSystemDesc*)(&Desc));
         if (Handle == -1)
             return GR_GENERIC;
-        unsigned long ReadValue;
-        unsigned long BytesRead;
+        uint32_t ReadValue = 0;
+        unsigned long BytesRead = 0;
         const int ReadResult = FileSystem->Read(Handle, &ReadValue, sizeof(ReadValue), &BytesRead, 0);
         const bool bSuccess = ReadResult != 0 && BytesRead == sizeof(ReadValue);
         if (bSuccess)
         {
             if (bFloat)
             {
+#if defined(_M_IX86)
                 __asm
                 {
                     fld dword ptr ReadValue
                     mov eax, Output
                     fstp dword ptr [eax]
                 }
+#else
+                *Output = static_cast<unsigned long>(ReadValue);
+#endif
             }
             else
-                *Output = ReadValue;
+                *Output = static_cast<unsigned long>(ReadValue);
         }
         FileSystem->CloseFile(Handle);
         return bSuccess ? GR_OK : GR_GENERIC;
@@ -1264,7 +1271,7 @@ namespace
     {
         FFileSystemDesc Desc;
         InitializeShadingFileDesc(&Desc, Name);
-        const int Handle = FileSystem->OpenByDesc((FFileSystemDesc*)(&Desc));
+        const intptr_t Handle = FileSystem->OpenByDesc((FFileSystemDesc*)(&Desc));
         if (Handle == -1)
             return GR_GENERIC;
         if (OutCount != nullptr)
@@ -1291,19 +1298,22 @@ namespace
     {
         FFileSystemDesc Desc;
         InitializeShadingFileDesc(&Desc, Name);
-        const int Handle = FileSystem->OpenByDesc((FFileSystemDesc*)(&Desc));
+        const intptr_t Handle = FileSystem->OpenByDesc((FFileSystemDesc*)(&Desc));
         if (Handle == -1)
             return GR_GENERIC;
         if (Size == 0)
             Size = FileSystem->GetSize(Handle, 0);
-        char* Storage = new (std::nothrow) char[Size];
+        char* Storage = new (std::nothrow) char[Size + 1];
         bool bSuccess = false;
         if (Storage != nullptr)
         {
+            Storage[Size] = '\0';
             *Out = Storage;
-            unsigned long BytesRead;
+            unsigned long BytesRead = 0;
             const int ReadResult = FileSystem->Read(Handle, Storage, Size, &BytesRead, 0);
             bSuccess = ReadResult != 0 && BytesRead == Size;
+            if (bSuccess)
+                Storage[BytesRead] = '\0';
         }
         FileSystem->CloseFile(Handle);
         return bSuccess ? GR_OK : GR_GENERIC;
@@ -1335,9 +1345,19 @@ GENRESULT FMaterial::LoadDeclaredSchema(IFileSystem* FileSystem)
             break;
         case 3:
         case 4:
+        {
+            uint32_t Vec[4] = {0, 0, 0, 0};
             Result = ReadSinglePassVector(FileSystem, Record.Name, Value.Type == 3 ? 3 : 4,
-                                          &Value.Payload0, nullptr);
+                                          Vec, nullptr);
+            if (Result >= 0)
+            {
+                Value.Payload0 = Vec[0];
+                Value.Payload1 = Vec[1];
+                Value.Payload2 = Vec[2];
+                Value.Payload3 = Vec[3];
+            }
             break;
+        }
         case 5:
         case 7:
         {
@@ -1397,7 +1417,7 @@ namespace
         Desc.Implementation = "UTF";
         Desc.Access = 0xC0000000;
         Desc.Creation = 2;
-        const int Handle = FileSystem->OpenByDesc(&Desc);
+        const intptr_t Handle = FileSystem->OpenByDesc(&Desc);
         if (Handle == -1)
             return (GENRESULT)0x80004005UL;
         unsigned long BytesWritten;
@@ -1434,12 +1454,29 @@ GENRESULT DACOM_API FMaterial::SaveProperties(void* FileSystem)
         switch (Value.Type)
         {
         case 4:
-            Value.Payload3 = Target[3];
-            [[fallthrough]];
+        {
+            const uint32_t* Words32 = (const uint32_t*)Target;
+            Value.Payload3 = Words32[3];
+            Value.Payload2 = Words32[2];
+            Value.Payload1 = Words32[1];
+            Value.Payload0 = Words32[0];
+            break;
+        }
         case 3:
-            Value.Payload2 = Target[2];
-            Value.Payload1 = Target[1];
-            [[fallthrough]];
+        {
+            const uint32_t* Words32 = (const uint32_t*)Target;
+            Value.Payload2 = Words32[2];
+            Value.Payload1 = Words32[1];
+            Value.Payload0 = Words32[0];
+            break;
+        }
+        case 2:
+        {
+            uint32_t Val32 = 0;
+            std::memcpy(&Val32, Target, 4);
+            Value.Payload0 = Val32;
+            break;
+        }
         default:
             Value.Payload0 = Target[0];
             break;
@@ -1454,13 +1491,23 @@ GENRESULT DACOM_API FMaterial::SaveProperties(void* FileSystem)
         {
         case 1:
         case 2:
-            WriteResult = WriteMaterialPropertyBytes(Files, Record.Name, &Value.Payload0, 4);
+        {
+            uint32_t Val32 = static_cast<uint32_t>(Value.Payload0);
+            WriteResult = WriteMaterialPropertyBytes(Files, Record.Name, &Val32, 4);
             break;
+        }
         case 3:
         case 4:
-            WriteResult = WriteMaterialPropertyBytes(Files, Record.Name, &Value.Payload0,
+        {
+            uint32_t Vec[4] = {
+                static_cast<uint32_t>(Value.Payload0),
+                static_cast<uint32_t>(Value.Payload1),
+                static_cast<uint32_t>(Value.Payload2),
+                static_cast<uint32_t>(Value.Payload3)};
+            WriteResult = WriteMaterialPropertyBytes(Files, Record.Name, Vec,
                                                      Value.Type == 3 ? 12 : 16);
             break;
+        }
         case 5:
         case 7:
         {
@@ -1485,7 +1532,8 @@ GENRESULT DACOM_API FMaterial::SaveProperties(void* FileSystem)
                 // Retail 196c..1979 jumps to 1936: U also writes the V bits.
                 Packed = (Packed & ~0xCUL) | ((Value.Payload0 << 2) & 0xCUL);
             }
-            WriteResult = WriteMaterialPropertyBytes(Files, Record.Name, &Packed, 4);
+            uint32_t Packed32 = static_cast<uint32_t>(Packed);
+            WriteResult = WriteMaterialPropertyBytes(Files, Record.Name, &Packed32, 4);
             break;
         }
         default:
@@ -2653,20 +2701,35 @@ GENRESULT DACOM_API FMaterial::GetParameterValue(unsigned long Index, void* InOu
     switch (Result->Type)
     {
     case 1:
-    case 2:
     case 8:
     case 9:
     case 10:
         Result->Payload0 = *(unsigned long*)Target;
         break;
-    case 4:
-        Result->Payload3 = ((unsigned long*)Target)[3];
-        [[fallthrough]];
-    case 3:
-        Result->Payload2 = ((unsigned long*)Target)[2];
-        Result->Payload1 = ((unsigned long*)Target)[1];
-        Result->Payload0 = ((unsigned long*)Target)[0];
+    case 2:
+    {
+        uint32_t Val32 = 0;
+        std::memcpy(&Val32, Target, 4);
+        Result->Payload0 = Val32;
         break;
+    }
+    case 4:
+    {
+        const uint32_t* Words32 = (const uint32_t*)Target;
+        Result->Payload3 = Words32[3];
+        Result->Payload2 = Words32[2];
+        Result->Payload1 = Words32[1];
+        Result->Payload0 = Words32[0];
+        break;
+    }
+    case 3:
+    {
+        const uint32_t* Words32 = (const uint32_t*)Target;
+        Result->Payload2 = Words32[2];
+        Result->Payload1 = Words32[1];
+        Result->Payload0 = Words32[0];
+        break;
+    }
     case 5:
     case 7:
     {
@@ -2880,14 +2943,26 @@ GENRESULT __thiscall FMaterial::StoreParameterValue(unsigned long Index, void* E
         switch (Typed->Type)
         {
         case 4:
-            Words[3] = Typed->Payload3;
+        {
+            uint32_t* Words32 = (uint32_t*)Target;
+            Words32[3] = static_cast<uint32_t>(Typed->Payload3);
             [[fallthrough]];
+        }
         case 3:
-            Words[2] = Typed->Payload2;
-            Words[1] = Typed->Payload1;
-            [[fallthrough]];
-        case 1:
+        {
+            uint32_t* Words32 = (uint32_t*)Target;
+            Words32[2] = static_cast<uint32_t>(Typed->Payload2);
+            Words32[1] = static_cast<uint32_t>(Typed->Payload1);
+            Words32[0] = static_cast<uint32_t>(Typed->Payload0);
+            break;
+        }
         case 2:
+        {
+            uint32_t Val32 = static_cast<uint32_t>(Typed->Payload0);
+            std::memcpy(Target, &Val32, 4);
+            break;
+        }
+        case 1:
         case 8:
         case 9:
         case 10:
@@ -3395,11 +3470,13 @@ IMaterial* FBatchedMaterial::InnerMaterial() const
     return Inner;
 }
 
+#if defined(_M_IX86) || (defined(_WIN32) && !defined(FL_PORT))
 static_assert(offsetof(FBatchedMaterial, Batched) == 0x04, "IBatchedMaterial +4");
 static_assert(offsetof(FBatchedMaterial, Field8) == 0x08, "Field8 +8");
 static_assert(offsetof(FBatchedMaterial, InnerController) == 0x0C, "retained controller +C");
 static_assert(offsetof(FBatchedMaterial, Inner) == 0x10, "inner IMaterial +10");
 static_assert(offsetof(FBatchedMaterial, Batcher) == 0x14, "batcher +14");
+#endif
 
 FBatchedMaterial* FBatchedController::OwnerFromThis()
 {
@@ -3512,7 +3589,10 @@ GENRESULT DACOM_API FBatchedMaterial::LoadFromFileSystem(void* FileSystem)
 {
     if (Inner == nullptr)
         return GR_GENERIC;
-    if (!ReadNamedBytes(FileSystem, "Bin", &Field8, sizeof(Field8)))
+    uint32_t BinVal = 0;
+    if (ReadNamedBytes(FileSystem, "Bin", &BinVal, sizeof(BinVal)))
+        Field8 = static_cast<unsigned long>(BinVal);
+    else
         Field8 = 0xFFFFFFFF;
     return Inner->LoadFromFileSystem(FileSystem);
 }
@@ -3521,7 +3601,8 @@ GENRESULT DACOM_API FBatchedMaterial::SaveProperties(void* FileSystem)
 {
     if (Inner == nullptr)
         return GR_GENERIC;
-    if (!WriteNamedBytes(FileSystem, "Bin", &Field8, sizeof(Field8)))
+    uint32_t BinVal = static_cast<uint32_t>(Field8);
+    if (!WriteNamedBytes(FileSystem, "Bin", &BinVal, sizeof(BinVal)))
         Field8 = 0xFFFFFFFF;
     return Inner->SaveProperties(FileSystem);
 }

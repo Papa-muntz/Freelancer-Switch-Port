@@ -138,44 +138,126 @@ public:
     float CatchUpRange244;          // +0x244, ctor 1500.0f; handed to MatchThrottle2Idea
 };
 
+#ifndef FL_PORT
 static_assert(offsetof(TrailBehavior, TypeId) == 0x04, "TrailBehavior::TypeId offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(TrailBehavior, ModeSelector0xc) == 0x0c, "TrailBehavior::ModeSelector0xc offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(TrailBehavior, UpdateResult10) == 0x10, "TrailBehavior::UpdateResult10 offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(TrailBehavior, OwnerContext) == 0x14, "TrailBehavior::OwnerContext offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(TrailBehavior, DeltaTime) == 0x1c, "TrailBehavior::DeltaTime offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(TrailBehavior, BehaviorMgrPtr) == 0x20, "TrailBehavior::BehaviorMgrPtr offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(TrailBehavior, NavHelper) == 0x24, "TrailBehavior::NavHelper offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(TrailBehavior, Flags28) == 0x28, "TrailBehavior::Flags28 offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(TrailBehavior, Flag29) == 0x29, "TrailBehavior::Flag29 offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(TrailBehavior, MatchThrottle) == 0x2c, "TrailBehavior::MatchThrottle offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(TrailBehavior, Face) == 0x88, "TrailBehavior::Face offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(TrailBehavior, Move) == 0x148, "TrailBehavior::Move offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(TrailBehavior, Afterburner) == 0x1c0, "TrailBehavior::Afterburner offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(TrailBehavior, DirectiveTarget) == 0x1d4, "TrailBehavior::DirectiveTarget offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(TrailBehavior, LeaderId1dc) == 0x1dc, "TrailBehavior::LeaderId1dc offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(TrailBehavior, bHasDirectiveTarget1e0) == 0x1e0, "TrailBehavior::bHasDirectiveTarget1e0 offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(TrailBehavior, TrailOffset1e4) == 0x1e4, "TrailBehavior::TrailOffset1e4 offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(TrailBehavior, TrailDistance1e8) == 0x1e8, "TrailBehavior::TrailDistance1e8 offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(TrailBehavior, bLagging1ec) == 0x1ec, "TrailBehavior::bLagging1ec offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(TrailBehavior, FacingCos1f0) == 0x1f0, "TrailBehavior::FacingCos1f0 offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(TrailBehavior, LagTimer1f4) == 0x1f4, "TrailBehavior::LagTimer1f4 offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(TrailBehavior, AxisTimer1f8) == 0x1f8, "TrailBehavior::AxisTimer1f8 offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(TrailBehavior, LagTime1fc) == 0x1fc, "TrailBehavior::LagTime1fc offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(TrailBehavior, AxisPause200) == 0x200, "TrailBehavior::AxisPause200 offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(TrailBehavior, AxisTime204) == 0x204, "TrailBehavior::AxisTime204 offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(TrailBehavior, AxisZ208) == 0x208, "TrailBehavior::AxisZ208 offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(TrailBehavior, bAfterburner20c) == 0x20c, "TrailBehavior::bAfterburner20c offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(TrailBehavior, Scale210) == 0x210, "TrailBehavior::Scale210 offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(TrailBehavior, bAxisArmed214) == 0x214, "TrailBehavior::bAxisArmed214 offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(TrailBehavior, SightTimer218) == 0x218, "TrailBehavior::SightTimer218 offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(TrailBehavior, SightTime21c) == 0x21c, "TrailBehavior::SightTime21c offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(TrailBehavior, TrailExtent220) == 0x220, "TrailBehavior::TrailExtent220 offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(TrailBehavior, Field224) == 0x224, "TrailBehavior::Field224 offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(TrailBehavior, Field228) == 0x228, "TrailBehavior::Field228 offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(TrailBehavior, bDirectionSet22c) == 0x22c, "TrailBehavior::bDirectionSet22c offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(TrailBehavior, DirectionX230) == 0x230, "TrailBehavior::DirectionX230 offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(TrailBehavior, DirectionZ238) == 0x238, "TrailBehavior::DirectionZ238 offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(TrailBehavior, bMatchThrottle23c) == 0x23c, "TrailBehavior::bMatchThrottle23c offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(TrailBehavior, Field240) == 0x240, "TrailBehavior::Field240 offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(TrailBehavior, CatchUpRange244) == 0x244, "TrailBehavior::CatchUpRange244 offset");
+#endif
+#ifndef FL_PORT
 static_assert(sizeof(TrailBehavior) == 0x248, "TrailBehavior size must match retail 0x248");
+#endif

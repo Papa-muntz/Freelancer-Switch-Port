@@ -132,27 +132,75 @@ public:
     float ConeCos2bc;            // +0x2bc. Ctor 0x3f34fdf4.
 };
 
+#ifndef FL_PORT
 static_assert(offsetof(EvadeBehavior, TypeId) == 0x04, "EvadeBehavior::TypeId offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(EvadeBehavior, ModeSelector0xc) == 0x0c, "EvadeBehavior::ModeSelector0xc offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(EvadeBehavior, UpdateResult10) == 0x10, "EvadeBehavior::UpdateResult10 offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(EvadeBehavior, OwnerContext) == 0x14, "EvadeBehavior::OwnerContext offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(EvadeBehavior, DeltaTime) == 0x1c, "EvadeBehavior::DeltaTime offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(EvadeBehavior, BehaviorMgrPtr) == 0x20, "EvadeBehavior::BehaviorMgrPtr offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(EvadeBehavior, NavHelper) == 0x24, "EvadeBehavior::NavHelper offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(EvadeBehavior, Flags28) == 0x28, "EvadeBehavior::Flags28 offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(EvadeBehavior, Flag29) == 0x29, "EvadeBehavior::Flag29 offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(EvadeBehavior, Mode2c) == 0x2c, "EvadeBehavior::Mode2c offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(EvadeBehavior, Dodge) == 0x30, "EvadeBehavior::Dodge offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(EvadeBehavior, BreakAway) == 0x110, "EvadeBehavior::BreakAway offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(EvadeBehavior, DodgeMissile) == 0x1ac, "EvadeBehavior::DodgeMissile offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(EvadeBehavior, Face) == 0x1cc, "EvadeBehavior::Face offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(EvadeBehavior, Afterburner) == 0x28c, "EvadeBehavior::Afterburner offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(EvadeBehavior, Watcher2a0) == 0x2a0, "EvadeBehavior::Watcher2a0 offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(EvadeBehavior, DodgeTime2a8) == 0x2a8, "EvadeBehavior::DodgeTime2a8 offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(EvadeBehavior, BreakTime2ac) == 0x2ac, "EvadeBehavior::BreakTime2ac offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(EvadeBehavior, Elapsed2b0) == 0x2b0, "EvadeBehavior::Elapsed2b0 offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(EvadeBehavior, Flag2b4) == 0x2b4, "EvadeBehavior::Flag2b4 offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(EvadeBehavior, Flag2b7) == 0x2b7, "EvadeBehavior::Flag2b7 offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(EvadeBehavior, ConeCos2b8) == 0x2b8, "EvadeBehavior::ConeCos2b8 offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(EvadeBehavior, ConeCos2bc) == 0x2bc, "EvadeBehavior::ConeCos2bc offset");
+#endif
+#ifndef FL_PORT
 static_assert(sizeof(EvadeBehavior) == 0x2c0, "EvadeBehavior size must match retail 0x2c0");
+#endif

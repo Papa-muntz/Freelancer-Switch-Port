@@ -422,9 +422,15 @@ static void io_date (void) {
   char Buffer[256];
   char *Format = luaL_opt_string(1, "%c");
   struct tm *LocalTime;
+#ifdef FL_PORT
+  time_t Time;
+  time(&Time);
+  LocalTime = localtime(&Time);
+#else
   __time32_t Time;
   _time32(&Time);
   LocalTime = _localtime32(&Time);
+#endif
   if (strftime(Buffer, sizeof(Buffer), Format, LocalTime))
     lua_pushstring(Buffer);
   else

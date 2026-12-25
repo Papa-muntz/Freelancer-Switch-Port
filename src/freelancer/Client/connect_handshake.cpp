@@ -18,6 +18,9 @@
 #include "nn_blocking_dialog.h"   // FUN_00474520 / FUN_00474590
 #include "nn_network_operation.h" // FUN_00473ad0 / FUN_00473b60 / FUN_00473be0
 #include "win3d.h"                // Win3DUpdateAll / Win3DDrawAll
+#ifdef FL_PORT
+#include <cstdio>
+#endif
 
 // Retail .data:0067ea50 -- the DirectPlay connect HRESULT HandleConnectError records; zeroed
 // and polled by WaitForServerResponse.
@@ -40,6 +43,12 @@ int WaitForServerResponse(unsigned char* bResponse, float MpTimeout, float SpTim
     int Result = 1;
     G_ConnectResult = 0;
     float const StartTime = static_cast<float>(Timing::read()); // FSTP float
+#ifdef FL_PORT
+    bool bLoggedSlowWait = false;
+    std::fprintf(stderr, "[Handshake] WaitForServerResponse enter flag=%p val=%u sp=%d mpT=%.1f spT=%.1f\n",
+                 static_cast<void*>(bResponse), static_cast<unsigned>(*bResponse),
+                 SinglePlayer() ? 1 : 0, MpTimeout, SpTimeout);
+#endif
 
     if (!SinglePlayer())
     {
@@ -53,8 +62,20 @@ int WaitForServerResponse(unsigned char* bResponse, float MpTimeout, float SpTim
         G_Server->Update(); // +0x2c
         double const Elapsed = Timing::read() - static_cast<double>(StartTime);
         double const Timeout = static_cast<double>(SinglePlayer() ? SpTimeout : MpTimeout);
+#ifdef FL_PORT
+        if (!bLoggedSlowWait && Elapsed > 3.0)
+        {
+            bLoggedSlowWait = true;
+            std::fprintf(stderr, "[Handshake] WaitForServerResponse slow flag=%p elapsed=%.2f sp=%d\n",
+                         static_cast<void*>(bResponse), Elapsed, SinglePlayer() ? 1 : 0);
+        }
+#endif
         if (Timeout < Elapsed)
         {
+#ifdef FL_PORT
+            std::fprintf(stderr, "[Handshake] WaitForServerResponse TIMEOUT flag=%p elapsed=%.2f sp=%d\n",
+                         static_cast<void*>(bResponse), Elapsed, SinglePlayer() ? 1 : 0);
+#endif
             break;
         }
     }
@@ -151,5 +172,11 @@ int WaitForServerResponse(unsigned char* bResponse, float MpTimeout, float SpTim
     }
 
     G_bWaitingForServer = false;
+#ifdef FL_PORT
+    std::fprintf(stderr, "[Handshake] WaitForServerResponse exit flag=%p val=%u res=%d disc=%d err=0x%lx elapsed=%.2f\n",
+                 static_cast<void*>(bResponse), static_cast<unsigned>(*bResponse),
+                 Result, G_bServerDisconnected ? 1 : 0, G_ConnectResult,
+                 Timing::read() - static_cast<double>(StartTime));
+#endif
     return Result;
 }

@@ -41,7 +41,9 @@ struct FUiWidgetEntry
     FUiWidgetEntry** NestedChildren;
 };
 
+#ifndef FL_PORT
 static_assert(sizeof(void*) != 4 || sizeof(FUiWidgetEntry) == 0x20, "FUiWidgetEntry is 0x20");
+#endif
 
 // UIStaticText / UITextEdit payload — operator_new(0x0C)
 struct FUiPayloadText

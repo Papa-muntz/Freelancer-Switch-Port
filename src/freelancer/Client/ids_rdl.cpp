@@ -9,7 +9,9 @@
 #include "ids_rdl.h"
 #include "ids_strings.h"
 
+#include <cstdint>
 #include <stdlib.h>
+#include <string>
 
 namespace
 {
@@ -239,7 +241,7 @@ namespace
     const int kRdlResourceType = 23;
     const int kStringTableResourceType = 6;
 
-    const wchar_t* LockRdlResource(HMODULE Module, unsigned int LowId, unsigned int& OutCount)
+    const uint16_t* LockRdlResource(HMODULE Module, unsigned int LowId, unsigned int& OutCount)
     {
         HRSRC const Info = FindResourceExA(Module, MAKEINTRESOURCEA(kRdlResourceType),
                                            MAKEINTRESOURCEA(LowId), 0);
@@ -250,13 +252,13 @@ namespace
         HGLOBAL const Data = LoadResource(Module, Info);
         if (Data == nullptr)
             return nullptr;
-        const wchar_t* Cursor = static_cast<const wchar_t*>(LockResource(Data));
+        const uint16_t* Cursor = static_cast<const uint16_t*>(LockResource(Data));
         if (Cursor == nullptr)
             return nullptr;
 
         // 0x0057daf5: the count is in characters, and a leading BOM is not part of the text.
         OutCount = Bytes / 2;
-        if (OutCount != 0 && *reinterpret_cast<const unsigned short*>(Cursor) == 0xfeff)
+        if (OutCount != 0 && Cursor[0] == 0xfeffu)
         {
             OutCount -= 1;
             Cursor += 1;
@@ -264,8 +266,8 @@ namespace
         return Cursor;
     }
 
-    const wchar_t* LockStringTableEntry(HMODULE Module, unsigned int LowId,
-                                        unsigned int& OutCount)
+    const uint16_t* LockStringTableEntry(HMODULE Module, unsigned int LowId,
+                                         unsigned int& OutCount)
     {
         // 0x0057dac9: the same block/entry arithmetic GetIdsStringW uses.
         const unsigned int BlockIndex = (LowId >> 4) + 1;
@@ -278,7 +280,7 @@ namespace
         HGLOBAL const Data = LoadResource(Module, Info);
         if (Data == nullptr)
             return nullptr;
-        const unsigned short* Cursor = static_cast<const unsigned short*>(LockResource(Data));
+        const uint16_t* Cursor = static_cast<const uint16_t*>(LockResource(Data));
         if (Cursor == nullptr)
             return nullptr;
 
@@ -286,7 +288,7 @@ namespace
             Cursor = Cursor + Cursor[0] + 1;
 
         OutCount = Cursor[0];
-        return reinterpret_cast<const wchar_t*>(Cursor + 1);
+        return Cursor + 1;
     }
 }
 
@@ -299,18 +301,32 @@ bool LoadIdsIntoRdl(unsigned int Ids, RenderDisplayList& Rdl)
     const unsigned int LowId = Ids & 0xffffu;
 
     unsigned int Count = 0;
-    const wchar_t* Text = LockRdlResource(Module, LowId, Count);
-    if (Text == nullptr)
-        Text = LockStringTableEntry(Module, LowId, Count);
-    if (Text == nullptr)
+    const uint16_t* RawUtf16 = LockRdlResource(Module, LowId, Count);
+    if (RawUtf16 == nullptr)
+        RawUtf16 = LockStringTableEntry(Module, LowId, Count);
+    if (RawUtf16 == nullptr)
         return false;
 
     // FUN_0057da40 @ LAB_0057db16: XMLReader::read_buffer(Rdl, text, count*2); on failure
     // FUN_0057db50 (AppendTextAsRdl). Ordinary IDS strings are not XML and take the split
     // path in retail too; RDLX / HTML infocard resources succeed on the XML branch.
     XMLReader Reader;
-    if (!Reader.read_buffer(Rdl, reinterpret_cast<const char*>(Text), Count * 2u))
-        AppendTextAsRdl(Text, Count, Rdl, true);
+    if (!Reader.read_buffer(Rdl, reinterpret_cast<const char*>(RawUtf16), Count * 2u))
+    {
+        if constexpr (sizeof(wchar_t) == 2)
+        {
+            AppendTextAsRdl(reinterpret_cast<const wchar_t*>(RawUtf16), Count, Rdl, true);
+        }
+        else
+        {
+            std::wstring Wide;
+            Wide.resize(Count);
+            for (unsigned int i = 0; i < Count; ++i)
+                Wide[i] = static_cast<wchar_t>(RawUtf16[i]);
+            // Pass bUseTextPtr = false so TextNode owns its converted copy (no dangling pointer).
+            AppendTextAsRdl(Wide.data(), Count, Rdl, false);
+        }
+    }
     return true;
 }
 

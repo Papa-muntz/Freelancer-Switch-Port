@@ -27,7 +27,9 @@
 #include <cstdlib>
 #include <cstring>
 
+#ifndef FL_PORT
 static_assert(sizeof(Action_Explode) == 0x28, "Action_Explode is IAction::operator new(0x28)");
+#endif
 
 namespace
 {

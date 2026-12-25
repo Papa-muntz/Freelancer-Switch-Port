@@ -466,7 +466,7 @@ StkId luaV_execute (Closure *cl, TProtoFunc *tf, StkId base) {
         ttype(S->top-1) = res ? LUA_T_NUMBER : LUA_T_NIL;
         /* Retail 06f4d9be/06f4d9c4 stores integer words, without x87.
            A floating literal lets LTCG hoist waiting FLD1 into dispatch. */
-        const unsigned __int64 NumberOneBits = 0x3ff0000000000000ui64;
+        const unsigned long long NumberOneBits = 0x3ff0000000000000ULL;
         memcpy(&nvalue(S->top-1), &NumberOneBits, sizeof(NumberOneBits));
         break;
       }
@@ -509,6 +509,7 @@ StkId luaV_execute (Closure *cl, TProtoFunc *tf, StkId base) {
             real *LeftNumber = &nvalue(l);
             /* Retail loads right before FSUBR. Optimized C loads/quietens left
                first and changes NaN payloads and unmasked invalid state. */
+#if defined(__i386__) || defined(_M_IX86)
             __asm {
               mov eax, RightNumber
               mov ecx, LeftNumber
@@ -516,6 +517,9 @@ StkId luaV_execute (Closure *cl, TProtoFunc *tf, StkId base) {
               fsubr qword ptr [ecx]
               fstp qword ptr [ecx]
             }
+#else
+            *LeftNumber -= *RightNumber;
+#endif
           --S->top;
         }
         break;
@@ -543,6 +547,7 @@ StkId luaV_execute (Closure *cl, TProtoFunc *tf, StkId base) {
             real *LeftNumber = &nvalue(l);
             /* Same right-load requirement as retail 06f4db47; C/volatile C
                retain the demonstrated optimized operand-order mismatch. */
+#if defined(__i386__) || defined(_M_IX86)
             __asm {
               mov eax, RightNumber
               mov ecx, LeftNumber
@@ -550,6 +555,9 @@ StkId luaV_execute (Closure *cl, TProtoFunc *tf, StkId base) {
               fdivr qword ptr [ecx]
               fstp qword ptr [ecx]
             }
+#else
+            *LeftNumber /= *RightNumber;
+#endif
           --S->top;
         }
         break;
@@ -587,7 +595,7 @@ StkId luaV_execute (Closure *cl, TProtoFunc *tf, StkId base) {
            (ttype(S->top-1) == LUA_T_NIL) ? LUA_T_NUMBER : LUA_T_NIL;
         /* Retail 06f4d9be/06f4d9c4 stores integer words, without x87.
            A floating literal lets LTCG hoist waiting FLD1 into dispatch. */
-        const unsigned __int64 NumberOneBits = 0x3ff0000000000000ui64;
+        const unsigned long long NumberOneBits = 0x3ff0000000000000ULL;
         memcpy(&nvalue(S->top-1), &NumberOneBits, sizeof(NumberOneBits));
         break;
       }

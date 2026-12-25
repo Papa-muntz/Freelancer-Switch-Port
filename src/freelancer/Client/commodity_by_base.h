@@ -129,8 +129,16 @@ private:
     NnCommodityByBase& operator=(NnCommodityByBase const&) = delete;
 };
 
+#ifndef FL_PORT
 static_assert(sizeof(NnCommodityByBase) == 0x424,
               "retail NN_CommodityByBase is 0x424 bytes (operator_new 0x004707a8)");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(NnCommodityByBase, ArchId) == 0x330, "NN_CommodityByBase +0x330");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(NnCommodityByBase, Scroll) == 0x348, "NN_CommodityByBase +0x348");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(NnCommodityByBase, Rows) == 0x354, "NN_CommodityByBase +0x354");
+#endif

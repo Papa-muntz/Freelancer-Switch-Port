@@ -25,6 +25,8 @@ bool __cdecl OpenContentDataIni(char const* RelativePath, INI_Reader* Reader)
     char DataDir[0x104];
     char FullPath[0x104];
     IFileSystem* DataFileSystem = pub::GetDataPath();
+    if (DataFileSystem == nullptr)
+        return false;
     DataFileSystem->GetFileSysPath(DataDir, 0x104);
     _makepath(FullPath, nullptr, DataDir, RelativePath, nullptr);
     return Reader->open(FullPath, false);

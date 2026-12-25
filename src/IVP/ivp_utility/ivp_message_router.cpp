@@ -9,8 +9,10 @@
 #include <cstdarg>
 #include <cstdio>
 
+#ifndef FL_PORT
 static_assert(sizeof(void*) != 4 || sizeof(IVP_Message_Router) == 0x2008,
     "IVP_Message_Router: retail instance spans 0658c730..0658e738");
+#endif
 
 IVP_Message_Router G_IVPMessageRouter;
 

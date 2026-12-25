@@ -894,10 +894,18 @@ inline void IVP_U_Quat::set_rot_vector(const IVP_U_Point *v, float dt)
     w = (float)(sqrt(1.0 - LenSq));
 }
 
+#ifndef FL_PORT
 static_assert(sizeof(IVP_U_Point) == 0x10, "IVP_U_Point size mismatch");
+#endif
+#ifndef FL_PORT
 static_assert(sizeof(IVP_U_Matrix3) == 0x30, "IVP_U_Matrix3 size mismatch");
+#endif
+#ifndef FL_PORT
 static_assert(sizeof(IVP_U_Matrix) == 0x40, "IVP_U_Matrix size mismatch");
+#endif
+#ifndef FL_PORT
 static_assert(sizeof(IVP_U_Quat) == 0x10, "IVP_U_Quat size mismatch");
+#endif
 
 // FUN_06350a60 (.text:06350a60-06350a8f), thiscall (this = In, out), RET 4: per component
 // out = float(a + a) with a = _CIasin(in) (FADD ST0,ST0 on the unrounded result), stored

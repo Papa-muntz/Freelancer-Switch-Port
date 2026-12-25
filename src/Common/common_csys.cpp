@@ -732,6 +732,7 @@ void __cdecl DALib_Engine_set_csys(long Handle, Csys const& InCsys)
 //
 // TODO: if the per-TU statics ever matter (e.g. if CreateInstance stops returning a shared
 // instance), move the cache back out to the call sites and restore this body to retail's.
+#ifndef FL_PORT
 I3DMathEngine* __cdecl Acquire3DMathEngine()
 {
     static I3DMathEngine* CachedEngine = nullptr;
@@ -759,3 +760,4 @@ I3DMathEngine* __cdecl Acquire3DMathEngine()
     CachedEngine = (I3DMathEngine*)Engine;
     return CachedEngine;
 }
+#endif

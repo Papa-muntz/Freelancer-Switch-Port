@@ -118,11 +118,21 @@ private:
     WireStaticControl& operator=(WireStaticControl const&) = delete;
 };
 
+#ifndef FL_PORT
 static_assert(offsetof(WireStaticControl, WireOrientation) == 0x32c, "WireStaticControl +0x32c");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(WireStaticControl, WireCenter) == 0x350, "WireStaticControl +0x350");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(WireStaticControl, WireState) == 0x35c, "WireStaticControl +0x35c");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(WireStaticControl, BlinkTimer) == 0x360, "WireStaticControl +0x360");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(WireStaticControl, ToolTipAux) == 0x364, "WireStaticControl +0x364");
+#endif
 
 class WireButtonControl : public WireStaticControl
 {

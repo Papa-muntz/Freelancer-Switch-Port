@@ -14,6 +14,7 @@
 #include "font_string.h"
 
 #include <stddef.h>
+#include <stdint.h>
 
 struct FToolTipHoverInfo;
 
@@ -45,7 +46,7 @@ struct FToolTipHoverInfo
     FToolTipHoverInfo(FToolTipHoverInfo const&) = delete;
     FToolTipHoverInfo& operator=(FToolTipHoverInfo const&) = delete;
 
-    int Ids;                     // +0x00  LabelIds
+    intptr_t Ids;                // +0x00  LabelIds
     int IdsAlt;                  // +0x04  IDS used by FUN_004bd880 (via +0xf8)
     wchar_t* CaptionW;           // +0x08  null → resolve via IdsAlt
     unsigned CaptionCapacity;    // +0x0c  wchar count of +0x08 (FUN_00413df0 grows it)
@@ -58,11 +59,21 @@ struct FToolTipHoverInfo
     unsigned char bLive;         // +0x60
 };
 
+#ifndef FL_PORT
 static_assert(offsetof(FToolTipHoverInfo, AuxField) == 0x44, "hover +0x44");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FToolTipHoverInfo, WorldPos) == 0x48, "hover +0x48");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FToolTipHoverInfo, bLive) == 0x60, "hover +0x60");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FToolTipHoverInfo, Text) == 0x10, "hover +0x10 Font::String");
+#endif
+#ifndef FL_PORT
 static_assert(sizeof(FToolTipHoverInfo) == 0x64, "BaseRichTextWin +0x40c..+0x470");
+#endif
 
 // FUN_004be370 -- guarded forward to the ToolTip singleton's UpdateFromHover.
 void NnToolTipFeedHover(FToolTipHoverInfo const* Info);

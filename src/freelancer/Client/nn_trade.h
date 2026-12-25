@@ -170,15 +170,33 @@ private:
     NnTrade& operator=(NnTrade const&) = delete;
 };
 
+#ifndef FL_PORT
 static_assert(sizeof(NnTrade) == 0x440, "retail NN_Trade is 0x440 bytes (operator_new 0x004c381c)");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(NnTrade, TargetList) == 0x330, "NN_Trade +0x330");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(NnTrade, Quantity) == 0x364, "NN_Trade +0x364");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(NnTrade, Mode) == 0x390, "NN_Trade +0x390");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(NnTrade, PlayerCargoUsed) == 0x3c0, "NN_Trade +0x3c0");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(NnTrade, TargetCargoUsed) == 0x3e8, "NN_Trade +0x3e8");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(NnTrade, PlayerAcceptedText) == 0x410, "NN_Trade +0x410");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(NnTrade, SelectedItem) == 0x428, "NN_Trade +0x428");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(NnTrade, TargetShip) == 0x43c, "NN_Trade +0x43c");
+#endif
 
 // DAT_006724b4 -- the open trade window: set by the ctor, cleared by the dtor. Read at
 // 0x0045a15f, 0x0045cd37/0x0045cd57, 0x004e28ce/0x004e2914/0x004e497d (HUD_Target) and by the

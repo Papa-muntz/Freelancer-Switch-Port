@@ -66,7 +66,9 @@ namespace
     I3DMathEngine* G_GateTunnelMath = nullptr;
 
     // The draw-side face of the csys transform the tunnel keeps at +0x230 (same 0x30 layout).
+#ifndef FL_PORT
     static_assert(sizeof(Transform) == sizeof(FTransform), "Transform and FTransform share 0x30");
+#endif
     FTransform const* AsFTransform(Transform const* Xform)
     {
         return reinterpret_cast<FTransform const*>(Xform);

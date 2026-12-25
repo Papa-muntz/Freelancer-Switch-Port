@@ -79,7 +79,7 @@ static IFileSystem* AsFileSystem(void* File)
     return (IFileSystem*)File;
 }
 
-int FileOpenNode(void* File, const char* Name)
+intptr_t FileOpenNode(void* File, const char* Name)
 {
     if (File == nullptr || Name == nullptr)
         return 0;
@@ -89,12 +89,12 @@ int FileOpenNode(void* File, const char* Name)
 // Retail closes every handle it opened with vt+0x10 directly (e.g. FUN_06c249d0 after
 // its vt+0x7c open). There is no "handle 0 means leave the node" rule and no null test:
 // ReadFile's handle 0 names the current file, and an open never returns it.
-int FileClose(void* File, int Handle)
+int FileClose(void* File, intptr_t Handle)
 {
     return AsFileSystem(File)->CloseFile((unsigned long)Handle); // +0x10
 }
 
-int FileRead(void* File, int Handle, void* Buffer, unsigned long Size, unsigned long* ReadOut)
+int FileRead(void* File, intptr_t Handle, void* Buffer, unsigned long Size, unsigned long* ReadOut)
 {
     if (File == nullptr)
         return -1;
@@ -102,7 +102,7 @@ int FileRead(void* File, int Handle, void* Buffer, unsigned long Size, unsigned 
                                     ReadOut, 0); // +0x14
 }
 
-unsigned long FileGetSize(void* File, int Handle)
+unsigned long FileGetSize(void* File, intptr_t Handle)
 {
     if (File == nullptr)
         return 0;
@@ -117,7 +117,7 @@ int FileGetCurrentPath(void* File, char* Out, unsigned long MaxChars)
     return AsFileSystem(File)->GetCurrentPath(MaxChars, Out); // +0x5C
 }
 
-int FileOpenByName(void* File, const char* ChildName)
+intptr_t FileOpenByName(void* File, const char* ChildName)
 {
     if (File == nullptr || ChildName == nullptr)
         return -1;
@@ -139,7 +139,7 @@ int FileOpenByName(void* File, const char* ChildName)
     };
     FOpenDesc Desc;
     std::memset(&Desc, 0, sizeof(Desc));
-    Desc.Size = 0x34;
+    Desc.Size = sizeof(FOpenDesc);
     Desc.ComponentName = "FileSystem";
     Desc.DataPath = ChildName;
     Desc.Field10 = 0x80000000;
@@ -280,7 +280,7 @@ float* TransformPoint3(float* Dest3, const float* Matrix12, const float* Vec3)
 GENRESULT DACOM_API PluginFactoryCreate(FDacomFactory* This, AGGDESC* Desc, void** Out)
 {
     FRenderPluginDesc* Extended = (FRenderPluginDesc*)Desc;
-    if (Extended->Size != 0x10 || std::strcmp(Extended->Name, This->Name) != 0)
+    if ((Extended->Size != 0x10 && Extended->Size != sizeof(*Extended)) || std::strcmp(Extended->Name, This->Name) != 0)
     {
         *Out = nullptr;
         return GR_INTERFACE_UNSUPPORTED;
@@ -399,6 +399,9 @@ namespace
     }
 }
 
+#if defined(FL_PORT)
+#define DllMain DllMain_rendcomp
+#endif
 BOOL APIENTRY DllMain(HMODULE Module, DWORD Reason, LPVOID /*Reserved*/)
 {
     if (Reason == DLL_PROCESS_ATTACH)
@@ -412,4 +415,9 @@ BOOL APIENTRY DllMain(HMODULE Module, DWORD Reason, LPVOID /*Reserved*/)
         RegisterVMesh();
     }
     return TRUE;
+}
+
+extern "C" void Init_rendcomp()
+{
+    DllMain(nullptr, DLL_PROCESS_ATTACH, nullptr);
 }

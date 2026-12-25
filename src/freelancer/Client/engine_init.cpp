@@ -43,6 +43,9 @@
 #include "menu_universe_base.h"
 #include "mission_briefing.h"
 #include "nn_preferences.h"
+#ifdef __SWITCH__
+#include <unistd.h>
+#endif
 #include "perf_options.h"
 #include "space_camera.h"
 #include "win3d.h"                // Win3DStartupManager (FUN_0059d5a0)
@@ -51,6 +54,12 @@
 #include "render_ex.h"            // RenderEx::Startup (port-only Direct3D 9 extensions)
 #endif
 #include "render/IRenderPipeline.h"
+#ifdef FL_PORT
+#include "SwitchInput.h"
+#endif
+#ifdef __SWITCH__
+#include <switch.h>
+#endif
 
 #include <float.h>
 #include <stdarg.h>
@@ -81,6 +90,14 @@ namespace
     // exit code is not stored.
     bool PumpInitMessages()
     {
+#ifdef FL_PORT
+        if (!flinput::SwitchInput::Instance().PollEvents(1.0f / 60.0f))
+            return false;
+#ifdef __SWITCH__
+        if (!appletMainLoop())
+            return false;
+#endif
+#endif
         // FUN_0041ef20 drains the DirectInput mouse queue first (0x005b134a, 0x005b152d, ...).
         MouseDispatchEvents();
         MSG Msg;
@@ -104,13 +121,28 @@ namespace
     // No data members; InitializeEngine keeps one on the stack for DataConfig::startup.
     struct DataConfigPump : public DataConfig::ProgressCB
     {
+#ifdef FL_PORT
+        int StepCount = 0;
+#endif
         // LAB_005b1fe0 (.text:005b1fe0-005b2096), thiscall, RET 4: the value string is not
         // read. The same loop as PumpInitMessages (MouseDispatchEvents FUN_0041ef20, then
         // Peek / Get / IMEFocus::IgnoreHotKey / FUN_00577850 / Translate / Dispatch); WM_QUIT
         // returns 1 (0x005b208b), an empty queue 0 (0x005b2080).
         int Slot00(char const* ValueString) override
         {
+#ifdef FL_PORT
+            ++StepCount;
+            float const Ratio = StepCount < 96 ? (static_cast<float>(StepCount) / 96.0f) : 1.0f;
+            float const Progress = 0.06f + Ratio * 0.58f; // 6% -> 64%
+            char StatusBuf[160];
+            if (ValueString != nullptr && ValueString[0] != '\0')
+                std::snprintf(StatusBuf, sizeof(StatusBuf), "Loading data: %s", ValueString);
+            else
+                std::snprintf(StatusBuf, sizeof(StatusBuf), "Loading game data (%d)...", StepCount);
+            LoadingScreenSetStatus(StatusBuf, Progress, false);
+#else
             (void)ValueString;
+#endif
             return PumpInitMessages() ? 0 : 1;
         }
     };
@@ -130,6 +162,7 @@ namespace
         while (ShowCursor(TRUE) < 0)
         {
         }
+        std::fprintf(stderr, "[EngineFatalError] MessageIds=0x%x\n", MessageIds);
         MessageBoxW(g_client.window, Message, Caption, 0x10030);
         exit(1);
     }
@@ -593,6 +626,10 @@ bool RenderMgrCreateBuffers(HWND Hwnd, const DisplaySettings* Mode, DisplaySetti
         ApplyGameWindowLayout(Hwnd, Out->fullscreen != 0, static_cast<unsigned>(Out->width),
                               static_cast<unsigned>(Out->height));
 
+#ifdef FL_PORT
+    flinput::SwitchInput::Instance().SetWindowSize(Out->width, Out->height);
+#endif
+
     // 0x00424b41: restore the FPU precision the renderer wants if the device changed it.
     const unsigned int Control = _control87(0, 0);
     G_FpuPrecisionFound = ((Control & 0x30000) == 0x20000) ? 0x18 : 0x35;
@@ -671,11 +708,28 @@ void ShutdownRenderMgr(bool bRestoreWindowedMode)
     G_bRenderMgrShuttingDown = false;
 }
 
+#ifdef __SWITCH__
+static void BootLogFlush()
+{
+    fsync(fileno(stderr));
+}
+#else
+static void BootLogFlush() {}
+#endif
+
 // FUN_005b1300 -- Client/main.cpp InitializeEngine, cdecl(FClientCommandLine*).
 bool InitializeEngine(const FClientCommandLine* CommandLine)
 {
+#ifdef FL_PORT
+    std::fprintf(stderr, "[Boot] InitializeEngine: DALib::Startup...\n");
+    BootLogFlush();
+#endif
     if (!DALib::Startup(g_client.window, nullptr))
         return false;
+#ifdef FL_PORT
+    std::fprintf(stderr, "[Boot] InitializeEngine: DALib::OpenData(%s)...\n", g_display.data_path.c_str());
+    BootLogFlush();
+#endif
     DALib::OpenData(g_display.data_path.c_str());
     if (!PumpInitMessages())
         return false;
@@ -755,10 +809,12 @@ bool InitializeEngine(const FClientCommandLine* CommandLine)
     Mode.buffer_count = 2;
     Mode.border = 1;
     Mode.fullscreen = 1;
+#ifndef FL_PORT
     static_assert(offsetof(DisplaySettings, height) == offsetof(DisplaySettings, width) + 4 &&
                       offsetof(DisplaySettings, color_bpp) == offsetof(DisplaySettings, width) + 8 &&
                       offsetof(DisplaySettings, depth_bpp) == offsetof(DisplaySettings, width) + 12,
                   "FPerfDisplaySettings mirrors mode +0x08..+0x14");
+#endif
     const bool bPerfOptionsCurrent =
         LoadPerfOptions("PerfOptions.ini", reinterpret_cast<FPerfDisplaySettings*>(&Mode.width));
 
@@ -808,18 +864,47 @@ bool InitializeEngine(const FClientCommandLine* CommandLine)
     }
 
     ApplyDisplayCmdlineOverrides(&Mode, CommandLine);
+#ifdef FL_PORT
+    std::fprintf(stderr, "[Boot] InitializeEngine: SelectInitialRenderMode...\n");
+    BootLogFlush();
+#endif
     if (!SelectInitialRenderMode(g_client.window, &Mode, Mode.fullscreen))
         ShowEngineFatalError(0xc9);
+#ifdef FL_PORT
+    std::fprintf(stderr, "[Boot] InitializeEngine: RenderMode OK (%dx%d), Alchemy=%p...\n",
+                 g_display.width, g_display.height, static_cast<void*>(DALib::Alchemy));
+    BootLogFlush();
+    LoadingScreenRegister();
+    LoadingScreenSetClear(1);
+    LoadingScreenSetStatus("Initializing graphics & display...", 0.02f, true);
+#endif
 
     if (!bPerfOptionsCurrent)
     {
+#ifdef FL_PORT
+        std::fprintf(stderr, "[Boot] InitializeEngine: SeedGraphicsDefaults...\n");
+        BootLogFlush();
+#endif
         NnPreferences::SeedGraphicsDefaults(); // FUN_004a9380 (result not read, 0x005b1876)
+#ifdef FL_PORT
+        std::fprintf(stderr, "[Boot] InitializeEngine: ApplyChangedPerfOptions...\n");
+        BootLogFlush();
+#endif
         ApplyChangedPerfOptions(); // FUN_005b40f0
     }
     // 0x005b1885: FUN_005b3ec0 writes [Display] from the options object (DAT_00679bc8..bd4).
+#ifdef FL_PORT
+    std::fprintf(stderr, "[Boot] InitializeEngine: SavePerfOptions...\n");
+    BootLogFlush();
+#endif
     SavePerfOptions("PerfOptions.ini");
-    DALib::Alchemy->CreateVertexBuffer(); // +0x34, no null check (retail)
+    if (DALib::Alchemy != nullptr)
+        DALib::Alchemy->CreateVertexBuffer(); // +0x34
 
+#ifdef FL_PORT
+    std::fprintf(stderr, "[Boot] InitializeEngine: PlayStartupMovies...\n");
+    BootLogFlush();
+#endif
     if (!PlayStartupMovies())
         return false;
 
@@ -844,16 +929,33 @@ bool InitializeEngine(const FClientCommandLine* CommandLine)
 
     // 0x005b1a06..0x005b1a11: the loading screen DAT_0067c3b8 is registered with Common.dll,
     // gets the same picture as its Image, and runs once.
+#ifdef FL_PORT
+    std::fprintf(stderr, "[Boot] InitializeEngine: LoadingScreenStart...\n");
+    BootLogFlush();
+#endif
     LoadingScreenRegister();              // FUN_00579180
     LoadingScreenSetImage(SplashPath);    // FUN_00579220
+#ifdef FL_PORT
+    LoadingScreenSetStatus("Loading Freelancer engine...", 0.05f, true);
+#else
     LoadingScreenStart();                 // FUN_00579290
+#endif
 
     // 0x005b1a16..0x005b1ab9: a stack Image (vptr 0x005e2718, +0x14 = 0) shows the picture for
     // two frames, then drops its BigImage. The object itself lives to the end of the function
     // (dtor FUN_00565010 at 0x005b1c07 / 0x005b1fd1).
     Image Splash;
+#ifdef FL_PORT
+    std::fprintf(stderr, "[Boot] InitializeEngine: Win3DSetViewport/ClearColor...\n");
+    BootLogFlush();
+#endif
     Win3DSetViewport(nullptr, kMainCppPath, 0x3a4);   // FUN_00422610(0, main.cpp, 0x3a4)
     Win3DSetPipelineClearColor(0.0f, 0.0f, 0.0f, 1.0f); // FUN_004214d0
+#ifdef FL_PORT
+    std::fprintf(stderr, "[Boot] InitializeEngine: Splash.Load(%s)...\n", SplashPath);
+    BootLogFlush();
+    LoadingScreenSetStatus("Preparing game databases...", 0.06f, true);
+#else
     if (Splash.Load(SplashPath))                        // FUN_00565430
     {
         if (BeginClientRenderFrame()) // FUN_00424f30
@@ -872,6 +974,7 @@ bool InitializeEngine(const FClientCommandLine* CommandLine)
         }
     }
     Splash.Release(); // FUN_005650d0
+#endif
 
     RefreshLoadingProgress();
     if (!PumpInitMessages())
@@ -889,6 +992,10 @@ bool InitializeEngine(const FClientCommandLine* CommandLine)
     // 0x005b1baa..0x005b1bc1: a stack DataConfigPump (vptr 0x005e6ab8 stored at [ESP+0x2c])
     // pumps messages for every [Data] value DataConfig::startup reads.
     DataConfigPump Pump;
+#ifdef FL_PORT
+    std::fprintf(stderr, "[Boot] InitializeEngine: DataConfig::startup...\n");
+    BootLogFlush();
+#endif
     const int ConfigResult = DataConfig::startup(g_display.ini_path.c_str(),
                                                  &Archetype::GCliObjFactory, &Pump);
     if (ConfigResult == 1)
@@ -908,7 +1015,17 @@ bool InitializeEngine(const FClientCommandLine* CommandLine)
     ChatRegisterTextStyles();
     // 0x005b1ca5..0x005b1caf: FUN_005b0c30(DAT_00679d04) -- freelancer.ini's client [Data]
     // keys, its [Resources] DLLs and audio\SoundCFG.ini; the result is not read.
+#ifdef FL_PORT
+    std::fprintf(stderr, "[Boot] InitializeEngine: LoadClientIniData...\n");
+    BootLogFlush();
+    LoadingScreenSetStatus("Loading client configuration...", 0.65f, true);
+#endif
     LoadClientIniData(g_display.ini_path.c_str());
+#ifdef FL_PORT
+    std::fprintf(stderr, "[Boot] InitializeEngine: LoadClientIniData OK, Win3DStartupManager...\n");
+    BootLogFlush();
+    LoadingScreenSetStatus("Initializing 3D UI & audio tables...", 0.86f, true);
+#endif
     if (!PumpInitMessages())
         return false;
 
@@ -923,6 +1040,11 @@ bool InitializeEngine(const FClientCommandLine* CommandLine)
     if (!PumpInitMessages())
         return false;
 
+#ifdef FL_PORT
+    std::fprintf(stderr, "[Boot] InitializeEngine: PreInit states...\n");
+    BootLogFlush();
+    LoadingScreenSetStatus("Initializing menu & space environments...", 0.89f, true);
+#endif
     // Slot 8 (+0x20, PreInit) of the four client state singletons, a message pump after the
     // first two. IntroFocus's and SpaceApp's are 0x00401e90, a bare RET.
     GetIntroFocusState()->PreInit(); // 0x005b1e04..0x005b1e0d: FUN_00575430 slot 8
@@ -934,17 +1056,49 @@ bool InitializeEngine(const FClientCommandLine* CommandLine)
     // 0x005b1f47..0x005b1f50: FUN_00437420 slot 8 (LAB_00437270) -> FUN_00558850: FUN_004393b0
     // (the location maps), FUN_004354e0 (the gf\CharacterInfo.cpp script database), JMP
     // FUN_004355e0 (the "preload =" scripts), then GF +0x04 = +0x05 = 0.
+#ifdef FL_PORT
+    std::fprintf(stderr, "[Boot] InitializeEngine: GetGameflowState()->PreInit...\n");
+    BootLogFlush();
+    LoadingScreenSetStatus("Preloading base locations & character scripts...", 0.92f, true);
+#endif
     GetGameflowState()->PreInit();
+#ifdef FL_PORT
+    std::fprintf(stderr, "[Boot] InitializeEngine: GetMissionBriefingState()->PreInit...\n");
+    BootLogFlush();
+    LoadingScreenSetStatus("Initializing mission briefing system...", 0.94f, true);
+#endif
     GetMissionBriefingState()->PreInit(); // 0x005b1f53..0x005b1f5c: FUN_0043d560 slot 8 -> LAB_0043d170
 
+    std::fprintf(stderr, "[Boot] InitializeEngine: RichText/Chat/WarmUp...\n");
+    BootLogFlush();
+#ifdef FL_PORT
+    LoadingScreenSetStatus("Initializing rich text & fonts...", 0.95f, false);
+#endif
     EnsureClientIMEFocus();                                   // FUN_00564060
     InitializeRichText(static_cast<int>(G_RenderSurfaceHeight)); // 0x005b1f6a, DAT_00610854
     ReinitializeRichTextFonts();
     DeviceTRC::set_image_root(g_display.data_path.c_str());   // 0x005b1f7b, DAT_00679e0c
+    std::fprintf(stderr, "[Boot] InitializeEngine: ChatInit...\n");
+    BootLogFlush();
+#ifdef FL_PORT
+    LoadingScreenSetStatus("Initializing chat & UI widgets...", 0.96f, false);
+#endif
     ChatInit();                                               // FUN_004690c0
+    std::fprintf(stderr, "[Boot] InitializeEngine: MenuUiInitToolTipAndRollover...\n");
+    BootLogFlush();
     MenuUiInitToolTipAndRollover(); // FUN_0059db20("ToolTip") + FUN_0059db20("Rollover")
     RefreshLoadingProgress();
+    std::fprintf(stderr, "[Boot] InitializeEngine: WarmUpEffectShapes...\n");
+    BootLogFlush();
+#ifdef FL_PORT
+    LoadingScreenSetStatus("Warming up visual effect shapes...", 0.98f, true);
+#endif
     WarmUpEffectShapes(); // FUN_004f70d0
+    std::fprintf(stderr, "[Boot] InitializeEngine: WarmUpEffectShapes OK!\n");
+    BootLogFlush();
+#ifdef FL_PORT
+    LoadingScreenSetStatus("Loading complete! Entering main menu...", 1.00f, true);
+#endif
     RefreshLoadingProgress();
 
     // 0x005b1fb8: FUN_0042d770. Its Delta (DAT_00667cf8) is a CRT-constructed static (XC
@@ -962,6 +1116,7 @@ bool InitializeEngine(const FClientCommandLine* CommandLine)
 // 0xC-byte descriptor {size 0xC, "3DMathEngine", 0} on the stack and calls
 // DACOM_Acquire()->CreateInstance (vtable +0x0C). No cache here: retail's callers keep their
 // own DAT_ statics. No null check on the manager, as retail.
+#ifndef FL_PORT
 I3DMathEngine* __cdecl Acquire3DMathEngine()
 {
     struct FMathEngineDesc
@@ -980,6 +1135,7 @@ I3DMathEngine* __cdecl Acquire3DMathEngine()
     DACOM_Acquire()->CreateInstance(reinterpret_cast<AGGDESC*>(&Desc), &Instance);
     return static_cast<I3DMathEngine*>(Instance);
 }
+#endif
 
 // freelancer.exe's own port helper (Common.dll's former twin of it, declared in the dissolved
 // common_stubs.h, no longer exists; retail Common exports no such function). Same logic as Common's:

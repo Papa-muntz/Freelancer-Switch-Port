@@ -20,6 +20,7 @@
 // The three curve fields below are GraphLibrary curves (graph_library.h): [LightSource]'s
 // ambient_curve / atten_curve / color_curve name them, GraphLibraryFind (FUN_00419760)
 // AddRefs the one it returns, and the light Releases (slot 9) the old one before overwriting.
+#include <stdint.h>
 #include "graph_library.h"
 #include "common_metalist.h"
 
@@ -50,8 +51,8 @@ struct FEngineLight
     virtual bool Enable();
     virtual void Disable();
 
-    unsigned Field04;     // +0x04 intrusive light-list Next (retail DAT_006164e0 = list head)
-    unsigned Field08;     // +0x08 intrusive light-list Prev (retail DAT_006164e4 = list tail,
+    uintptr_t Field04;    // +0x04 intrusive light-list Next (retail DAT_006164e0 = list head)
+    uintptr_t Field08;    // +0x08 intrusive light-list Prev (retail DAT_006164e4 = list tail,
                            // DAT_006164e8 = count). The list-insert routine that actually links a
                            // light in (setting Flags bit 4) is a different, not yet ported
                            // function; this batch only ports the unlink side (dtor / Unregister),
@@ -78,16 +79,36 @@ struct FEngineLight
 
 #include <stddef.h>
 
+#ifndef FL_PORT
 static_assert(sizeof(FD3dLight8) == 0x68, "D3DLIGHT8 is 0x68 bytes");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FD3dLight8, Position) == 0x34, "D3DLIGHT8 Position at +0x34");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FD3dLight8, Phi) == 0x64, "D3DLIGHT8 Phi at +0x64");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FEngineLight, D3d) == 0x0C, "light D3DLIGHT8 at +0x0C");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FEngineLight, Orient) == 0x74, "light orientation at +0x74");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FEngineLight, Position) == 0x98, "light position at +0x98");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FEngineLight, Color) == 0xA4, "light colour at +0xA4");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FEngineLight, Type) == 0xB0, "light type at +0xB0");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FEngineLight, Flags) == 0xB4, "light flags at +0xB4");
+#endif
+#ifndef FL_PORT
 static_assert(sizeof(FEngineLight) == 0xC8, "retail operator new(200)");
+#endif
 
 // FUN_00410ca0 — construct in place. LightType 1/2/3 and -2 are kept, anything else is -1.
 void EngineLightInit(FEngineLight* Light, int LightType);
@@ -299,7 +320,9 @@ namespace Light
         int EndMarker;           // +0x0C 0; -1 on the last frame of a section (one-shot)
     };
 
+#ifndef FL_PORT
     static_assert(sizeof(AnimFrame) == 0x10, "Light::AnimFrame is 0x10 bytes");
+#endif
 
     // operator new(0x4C). vtable PTR_FUN_005de730 { FUN_00538690 deleting dtor }.
     struct AnimationArch : public OwnerList<AnimFrame>
@@ -328,8 +351,12 @@ inline void OwnerListDeleteData<Light::AnimationArch>(Light::AnimationArch* Data
     delete Data;
 }
 
+#ifndef FL_PORT
 static_assert(offsetof(Light::AnimationArch, NameLen) == 0x14, "AnimationArch NameLen +0x14");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(Light::AnimationArch, Name) == 0x18, "AnimationArch Name +0x18");
+#endif
 
 // FUN_00538b20 -- __cdecl(char const* Path), called from FUN_0054aa80 @ 0054ac70 with
 // GetFileSysPath("fx\lightanim.ini"). Appends one AnimationArch per [LightAnim] section.
@@ -348,7 +375,9 @@ struct FGameLightAnimSlot
     float RangeScale;            // +0x14 / +0xE8  light Range at bind
 };
 
+#ifndef FL_PORT
 static_assert(sizeof(FGameLightAnimSlot) == 0x18, "anim slot 0x18");
+#endif
 
 struct FGameLight : FEngineLight
 {
@@ -370,10 +399,18 @@ struct FGameLight : FEngineLight
     float Field128;             // +0x128
 };
 
+#ifndef FL_PORT
 static_assert(offsetof(FGameLight, RefCount) == 0xD0, "GameLight RefCount +0xD0");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FGameLight, Anim) == 0xD4, "GameLight Anim +0xD4");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FGameLight, Anim.Def) == 0xDC, "Anim.Def +0xDC");
+#endif
+#ifndef FL_PORT
 static_assert(sizeof(FGameLight) == 0x12C, "GameLight 300 bytes");
+#endif
 
 // A GameLight's vtable slot 2 (+8), the shape of every retail disable site
 // (`MOV EAX,[ECX]; CALL [EAX+8]` -- a raw scan finds no direct CALL FUN_005376f0).

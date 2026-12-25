@@ -15,7 +15,9 @@
 #include <cstdio>
 #include <cstring>
 #include <cstdlib>
+#ifndef __APPLE__
 #include <malloc.h>
+#endif
 #include <new>
 #include <memory>
 #include <string>
@@ -384,6 +386,7 @@ namespace
     // FUN_06f2ecc0: keep Z/Y/X differences on x87 until every input is read.
     void Cross3(float* Result, const float* A, const float* B)
     {
+#if defined(__i386__) || defined(_M_IX86)
         __asm
         {
             mov ecx, A
@@ -408,11 +411,20 @@ namespace
             fstp dword ptr [eax+4]
             fstp dword ptr [eax+8]
         }
+#else
+        const float X = A[1] * B[2] - A[2] * B[1];
+        const float Y = A[2] * B[0] - B[2] * A[0];
+        const float Z = A[0] * B[1] - A[1] * B[0];
+        Result[0] = X;
+        Result[1] = Y;
+        Result[2] = Z;
+#endif
     }
 
     // FUN_06f2ec80: (X*X + Y*Y) + Z*Z, then extended reciprocal.
     void Normalize3(float* V)
     {
+#if defined(__i386__) || defined(_M_IX86)
         const float One = 1.0f;
         __asm
         {
@@ -443,11 +455,18 @@ namespace
             fmul dword ptr [eax+8]
             fstp dword ptr [eax+8]
         }
+#else
+        const float Inv = 1.0f / std::sqrt(V[0] * V[0] + V[1] * V[1] + V[2] * V[2]);
+        V[0] *= Inv;
+        V[1] *= Inv;
+        V[2] *= Inv;
+#endif
     }
 
     // FUN_06f23090: separate input/output, all FLD/FCHS before stores.
     void NegateVector3(float* Result, const float* Source)
     {
+#if defined(__i386__) || defined(_M_IX86)
         __asm
         {
             mov ecx, Source
@@ -462,6 +481,14 @@ namespace
             fstp dword ptr [eax+4]
             fstp dword ptr [eax+8]
         }
+#else
+        const float X = -Source[0];
+        const float Y = -Source[1];
+        const float Z = -Source[2];
+        Result[0] = X;
+        Result[1] = Y;
+        Result[2] = Z;
+#endif
     }
 
     char* DupHeapString(const char* Src)
@@ -513,6 +540,7 @@ namespace
     void ReadColumn(const float* M9, int Col, float* V)
     {
         const float* Source = M9 + Col;
+#if defined(__i386__) || defined(_M_IX86)
         __asm
         {
             mov ecx, Source
@@ -524,12 +552,18 @@ namespace
             fstp dword ptr [eax+4]
             fstp dword ptr [eax+8]
         }
+#else
+        V[0] = Source[0];
+        V[1] = Source[3];
+        V[2] = Source[6];
+#endif
     }
 
     // FUN_06f3b670: load all eight FP words before output; word3 is raw.
     // Preserve x87 sNaN conversion and input/output overlap ordering.
     void Transpose9(float* Out9, const float* In9)
     {
+#if defined(__i386__) || defined(_M_IX86)
         unsigned int RawWord;
         __asm
         {
@@ -556,6 +590,14 @@ namespace
             fstp dword ptr [eax+1ch]
             fstp dword ptr [eax+20h]
         }
+#else
+        const float T0 = In9[0], T1 = In9[3], T2 = In9[6];
+        const float T3 = In9[1], T4 = In9[4], T5 = In9[7];
+        const float T6 = In9[2], T7 = In9[5], T8 = In9[8];
+        Out9[0] = T0; Out9[1] = T1; Out9[2] = T2;
+        Out9[3] = T3; Out9[4] = T4; Out9[5] = T5;
+        Out9[6] = T6; Out9[7] = T7; Out9[8] = T8;
+#endif
     }
 
     // FUN_06f3b9a0: math +0x38 transpose_transform(out, csys.orient, csys.pos).
@@ -791,6 +833,7 @@ namespace
     // by the still-extended reciprocal, then discard the reciprocal last.
     void NormalizeAxis3(float* V)
     {
+#if defined(__i386__) || defined(_M_IX86)
         const float One = 1.0f;
         __asm
         {
@@ -823,12 +866,19 @@ namespace
             fstp dword ptr [eax+8]
             fstp st(0)
         }
+#else
+        const float Inv = 1.0f / std::sqrt(V[0] * V[0] + V[1] * V[1] + V[2] * V[2]);
+        V[0] *= Inv;
+        V[1] *= Inv;
+        V[2] *= Inv;
+#endif
     }
 
     // Inlined 2e53d/2e7c7/2e737: Up cross Front, Z/Y/X float stores.
     // Initial basis differs only in the operand order of the final product.
     void CrossAxisSide3(float* Result, const float* Up, const float* Front, bool bInitial)
     {
+#if defined(__i386__) || defined(_M_IX86)
         const float* LastLeft = bInitial ? Front + 1 : Up + 2;
         const float* LastRight = bInitial ? Up + 2 : Front + 1;
         __asm
@@ -857,11 +907,18 @@ namespace
             fsubp st(1), st(0)
             fstp dword ptr [eax]
         }
+#else
+        (void)bInitial;
+        Result[2] = Front[1] * Up[0] - Up[1] * Front[0];
+        Result[1] = Up[2] * Front[0] - Front[2] * Up[0];
+        Result[0] = Front[2] * Up[1] - Up[2] * Front[1];
+#endif
     }
 
     // Inlined 2e687/2e85f: Dir cross Side, Z/Y/X float stores.
     void CrossAxisUp3(float* Result, const float* Dir, const float* Side)
     {
+#if defined(__i386__) || defined(_M_IX86)
         __asm
         {
             mov ecx, Dir
@@ -886,12 +943,18 @@ namespace
             fsubp st(1), st(0)
             fstp dword ptr [eax]
         }
+#else
+        Result[2] = Side[1] * Dir[0] - Dir[1] * Side[0];
+        Result[1] = Dir[2] * Side[0] - Side[2] * Dir[0];
+        Result[0] = Side[2] * Dir[1] - Side[1] * Dir[2];
+#endif
     }
 
     bool AxisDotNotGreater(const float* Up, const float* Dir)
     {
         // Raw DAT_06f5a248 = 3fefae147ae147ae (double 0.99).
         const double Threshold = 0.99;
+#if defined(__i386__) || defined(_M_IX86)
         unsigned char bNotGreater;
         __asm
         {
@@ -914,6 +977,12 @@ namespace
         // TEST AH41/JNZ selects not-greater, including unordered; greater
         // falls through to the near-parallel fallback in the retail listing.
         return bNotGreater != 0;
+#else
+        const double Dot = std::fabs(static_cast<double>(Up[0]) * Dir[0] +
+                                     static_cast<double>(Up[1]) * Dir[1] +
+                                     static_cast<double>(Up[2]) * Dir[2]);
+        return !(Dot > Threshold);
+#endif
     }
 
     // FUN_06f2e440 РІР‚вЂќ look-at frame from direction + Lua up/front axis IDs (0..5).
@@ -1066,6 +1135,7 @@ namespace
     // capture/result. Ordinary C++ changed FADDP/store and final-pop stages.
     void AudioLerpFloat(const float* From, const float* To, float* Output)
     {
+#if defined(__i386__) || defined(_M_IX86)
         __asm
         {
             mov eax, From
@@ -1079,6 +1149,9 @@ namespace
             fstp dword ptr [eax]
             fstp st(0)
         }
+#else
+        (void)From; (void)To; (void)Output;
+#endif
     }
 
     // 47500/47534: wrapped32 SUB zero-extends into FILD qword;
@@ -1087,6 +1160,7 @@ namespace
 #pragma warning(disable: 4716) // The x86 double result is left in ST(0).
     __declspec(noinline) double ComputeAudioLerpInteger(int From, int To)
     {
+#if defined(__i386__) || defined(_M_IX86)
         const unsigned int DifferenceBits = static_cast<unsigned int>(To) -
                                             static_cast<unsigned int>(From);
         const unsigned long long Difference = DifferenceBits;
@@ -1096,6 +1170,10 @@ namespace
             fmul st(0), st(1)
             fiadd dword ptr From
         }
+#else
+        (void)From; (void)To;
+        return 0.0;
+#endif
     }
 #pragma warning(pop)
 
@@ -1106,6 +1184,7 @@ namespace
 #pragma warning(disable: 4716) // The x86 double result is left in ST(0).
     __declspec(noinline) double ComputeLightColor(int From, int To, const float* U)
     {
+#if defined(__i386__) || defined(_M_IX86)
         const unsigned int DifferenceBits = static_cast<unsigned int>(To) -
                                             static_cast<unsigned int>(From);
         const int Difference = static_cast<int>(DifferenceBits);
@@ -1116,6 +1195,11 @@ namespace
             fmul dword ptr [eax]
             fiadd dword ptr From
         }
+#else
+        const int Difference = static_cast<int>(static_cast<unsigned int>(To) -
+                                                static_cast<unsigned int>(From));
+        return static_cast<double>(Difference) * static_cast<double>(*U) + static_cast<double>(From);
+#endif
     }
 #pragma warning(pop)
 
@@ -1125,6 +1209,7 @@ namespace
     // ordering. Keep this existing arithmetic-only kernel; it has no calls.
     void FogLerpFloat(const float* From, const float* To, const float* U, float* ResultValue)
     {
+#if defined(__i386__) || defined(_M_IX86)
         __asm
         {
             mov eax, From
@@ -1139,12 +1224,16 @@ namespace
             fstp dword ptr [eax]
             fstp st(0)
         }
+#else
+        *ResultValue = *From + (*To - *From) * (*U);
+#endif
     }
 
     // FOG 48f17..48f98 wraps SUB as an int32, FILDs that value, then
     // FMUL/FIADD and _ftol's chop-to-qword with low32 return. No float store.
     int FogLerpInteger(int From, int To, const float* U)
     {
+#if defined(__i386__) || defined(_M_IX86)
         int Difference;
         long long Result;
         unsigned short OldControl;
@@ -1167,6 +1256,10 @@ namespace
             fldcw OldControl
         }
         return static_cast<int>(static_cast<unsigned int>(Result));
+#else
+        return static_cast<int>(static_cast<double>(To - From) * static_cast<double>(*U) +
+                                static_cast<double>(From));
+#endif
     }
 
     void CopyLightProps(FThornLightProps* Dst, const FThornLightProps* Src)
@@ -1213,6 +1306,7 @@ namespace
     // separate from this raw-layout implementation.
     void ConvertCompactLightRetail(const unsigned char* Source, unsigned char* Target)
     {
+#if defined(__i386__) || defined(_M_IX86)
         // Full98 retail instructions: selective writes and literal x87 branches.
         // TEST AH,05h + JP takes equal/greater/unordered; strict less falls through.
         const unsigned int Constant_6f5a1d4 = 0x0u;
@@ -1329,6 +1423,58 @@ namespace
             jmp CompactDone
         CompactDone:
         }
+#else
+        if (ReadRetailInt(Source, 0x24) != 0)
+        {
+            WriteRetailInt(Target, 0x00, 3);
+        }
+        else
+        {
+            const float Angle = ReadRetailFloat(Source, 0x1c);
+            if (Angle < 0.0f)
+            {
+                const float Pi = 3.14159274f;
+                WriteRetailInt(Target, 0x00, 1);
+                WriteRetailFloat(Target, 0x60, Pi);
+                WriteRetailFloat(Target, 0x64, Pi);
+            }
+            else
+            {
+                WriteRetailInt(Target, 0x00, 2);
+                double Theta = static_cast<double>(Angle) * 0.01745329238474369;
+                if (Theta > 3.1415927410125732)
+                    Theta = 3.1415927410125732;
+                const float ThetaF = static_cast<float>(Theta);
+                WriteRetailFloat(Target, 0x60, ThetaF);
+                float Cutoff = ThetaF * 1.1f;
+                if (Cutoff > 3.14159274f)
+                    Cutoff = 3.14159274f;
+                WriteRetailFloat(Target, 0x64, Cutoff);
+            }
+        }
+        const float Inv255 = 1.0f / 255.0f;
+        WriteRetailFloat(Target, 0x04, static_cast<float>(ReadRetailInt(Source, 0x00)) * Inv255);
+        WriteRetailFloat(Target, 0x08, static_cast<float>(ReadRetailInt(Source, 0x04)) * Inv255);
+        WriteRetailFloat(Target, 0x0c, static_cast<float>(ReadRetailInt(Source, 0x08)) * Inv255);
+        WriteRetailFloat(Target, 0x10, 1.0f);
+        std::memset(Target + 0x14, 0, 32);
+        WriteRetailFloat(Target, 0x50, 1.0f);
+        const float RangeHalf = ReadRetailFloat(Source, 0x18);
+        if (static_cast<double>(RangeHalf) < 1e-4)
+        {
+            WriteRetailFloat(Target, 0x4c, std::sqrt(3.4028234663852886e+38f));
+            WriteRetailFloat(Target, 0x54, 0.0f);
+            WriteRetailFloat(Target, 0x58, 1e-4f);
+            WriteRetailFloat(Target, 0x5c, 0.0f);
+        }
+        else
+        {
+            WriteRetailFloat(Target, 0x54, 1.0f);
+            WriteRetailFloat(Target, 0x58, 0.0f);
+            WriteRetailFloat(Target, 0x5c, 1.0f / (RangeHalf * RangeHalf * 0.25f));
+            WriteRetailFloat(Target, 0x4c, RangeHalf * 2.0f);
+        }
+#endif
     }
 
     void ConvertCompactLight(FThornLightProps* Blob)
@@ -1423,6 +1569,7 @@ namespace
     // C++ reverses the operands or changes the waiting instruction boundary.
     bool IsLightInterpolationComplete(const float* U)
     {
+#if defined(__i386__) || defined(_M_IX86)
         static const float One = 1.0f;
         unsigned short Status;
         __asm
@@ -1434,6 +1581,9 @@ namespace
         }
         // TEST AH,01 + JNZ skips for less/unordered; equal/greater continue.
         return (Status & 0x0100u) == 0;
+#else
+        return *U >= 1.0f;
+#endif
     }
 
     // 45d81..45e0e retains X/Y differences, rounds Z's difference and X's
@@ -1441,6 +1591,7 @@ namespace
     // Both native C++ configurations changed these FP lifetimes/publications.
     void InterpolateLightDirection(float* Out, const float* From, const float* To, const float* U)
     {
+#if defined(__i386__) || defined(_M_IX86)
         float Capture[3];
         float DifferenceZ;
         float DeltaX;
@@ -1485,6 +1636,13 @@ namespace
             mov eax, dword ptr Result[8]
             mov dword ptr [ecx + 8], eax
         }
+#else
+        const float u = *U;
+        const float Fx = From[0], Fy = From[1], Fz = From[2];
+        Out[0] = Fx + (To[0] - Fx) * u;
+        Out[1] = Fy + (To[1] - Fy) * u;
+        Out[2] = Fz + (To[2] - Fz) * u;
+#endif
     }
 
     // LAB_06f45890 FPU mask loop. Out starts as live primary; To is target (or secondary live).
@@ -1621,6 +1779,7 @@ namespace
     // final float store; the inputs are current event-owned positions.
     void LerpSpatialPosition(float* ResultPosition, const float* From, const float* To, const float* Scale)
     {
+#if defined(__i386__) || defined(_M_IX86)
         __asm
         {
             mov eax, ResultPosition
@@ -1643,12 +1802,19 @@ namespace
             fadd dword ptr [ecx+8]
             fstp dword ptr [eax+8]
         }
+#else
+        const float S = *Scale;
+        ResultPosition[0] = From[0] + (To[0] - From[0]) * S;
+        ResultPosition[1] = From[1] + (To[1] - From[1]) * S;
+        ResultPosition[2] = From[2] + (To[2] - From[2]) * S;
+#endif
     }
 
     // 46e6d..46ed8 stores the delta as float, but adds old Applied to the
     // still-extended delta before storing the new accumulator.
     void AccumulateAxisDelta(const float* AnimT, const float* Angle, float* Applied, float* Delta)
     {
+#if defined(__i386__) || defined(_M_IX86)
         __asm
         {
             mov eax, Applied
@@ -1662,6 +1828,11 @@ namespace
             fadd dword ptr [eax]
             fstp dword ptr [eax]
         }
+#else
+        const float D = (*AnimT) * (*Angle) - (*Applied);
+        *Delta = D;
+        *Applied += D;
+#endif
     }
 
     // 46eef..46fd7: FCOS is stored to float, FSIN remains on x87 through
@@ -1677,6 +1848,7 @@ namespace
         InitializeEventFrameWords(Rot);
         if (Kind <= 5u)
         {
+#if defined(__i386__) || defined(_M_IX86)
             float CosValue;
             __asm
             {
@@ -1762,6 +1934,43 @@ namespace
             AxisColumnsDone:
                 fstp st(0)
             }
+#else
+            float PiOver180 = 0.0f;
+            std::memcpy(&PiOver180, &PiOver180Bits, sizeof(PiOver180));
+            const double Rad = static_cast<double>(*DeltaDeg) * static_cast<double>(PiOver180);
+            const float C = static_cast<float>(std::cos(Rad));
+            const float S = static_cast<float>(std::sin(Rad));
+            if (Kind == 0 || Kind == 3)
+            {
+                for (int i = 0; i < 3; ++i)
+                {
+                    const float A = Rot[3 + i];
+                    const float B = Rot[6 + i];
+                    Rot[3 + i] = C * A - S * B;
+                    Rot[6 + i] = S * A + C * B;
+                }
+            }
+            else if (Kind == 1 || Kind == 4)
+            {
+                for (int i = 0; i < 3; ++i)
+                {
+                    const float A = Rot[i];
+                    const float B = Rot[6 + i];
+                    Rot[i] = C * A + S * B;
+                    Rot[6 + i] = C * B - S * A;
+                }
+            }
+            else
+            {
+                for (int i = 0; i < 3; ++i)
+                {
+                    const float A = Rot[i];
+                    const float B = Rot[3 + i];
+                    Rot[i] = C * A - S * B;
+                    Rot[3 + i] = C * B + S * A;
+                }
+            }
+#endif
         }
 
         I3DMathEngine* Math = AcquireSceneEventMathEngine();
@@ -2033,13 +2242,6 @@ namespace
         return Entity->PathType;
     }
 
-    int ReadEventWord(const void* Source, std::size_t Index)
-    {
-        int Word;
-        std::memcpy(&Word, static_cast<const unsigned char*>(Source) + Index * sizeof(Word), sizeof(Word));
-        return Word;
-    }
-
     void ApplyMotionPathDesc(FThornEntity* Entity, const FThornMotionPathDesc* Desc)
     {
         // 42900 has one string owner (+d4) and a separate descriptor pointer
@@ -2154,6 +2356,7 @@ namespace
     // TEST AH,44h + JNP exits on zero; fall-through invokes the look-at helper.
     bool BuildAttachLookDirection(float* DirectionOut, const float* Target, const float* Origin)
     {
+#if defined(__i386__) || defined(_M_IX86)
         unsigned char bUseDirection;
         const float Zero = 0.0f;
         __asm
@@ -2187,6 +2390,15 @@ namespace
             setp bUseDirection
         }
         return bUseDirection != 0;
+#else
+        const float Dx = Target[0] - Origin[0];
+        const float Dy = Target[1] - Origin[1];
+        const float Dz = Target[2] - Origin[2];
+        DirectionOut[0] = Dx;
+        DirectionOut[1] = Dy;
+        DirectionOut[2] = Dz;
+        return (Dx * Dx + Dy * Dy + Dz * Dz) != 0.0f;
+#endif
     }
 
     // These local frames are raw retail MOVs, even with a pending x87 trap.
@@ -2359,6 +2571,7 @@ namespace
     {
         float Argument;
         float* Runtime = &Entity->PsysRuntimeSparam;
+#if defined(__i386__) || defined(_M_IX86)
         __asm {
             mov eax, Value
             fld dword ptr [eax]
@@ -2366,6 +2579,10 @@ namespace
             mov edx, Runtime
             fstp dword ptr [edx]
         }
+#else
+        Argument = *Value;
+        *Runtime = Argument;
+#endif
         // The pointer is read only after the runtime float has been published.
         IPSysControl* Control = Entity->PsysControl;
         if (Control != nullptr)
@@ -2379,12 +2596,13 @@ namespace
     // for the first subtraction. Later comparisons reload the stored Tfloat.
     void SpatialWrapScale(float* Last, const FThornExtendedProgress* Progress, float* RoundedProgress, float* ResultScale)
     {
+        float T;
+        float Scale;
+#if defined(__i386__) || defined(_M_IX86)
         static const float Zero = 0.0f;
         static const float One = 1.0f;
         static const double OneDouble = 1.0;
-        float T;
         float Delta;
-        float Scale;
         __asm
         {
             mov ecx, Last
@@ -2434,6 +2652,25 @@ namespace
             mov Scale, 0
         SpatialScaleDone:
         }
+#else
+        const double ProgressVal = ThornLoadExtendedDouble(Progress);
+        T = static_cast<float>(ProgressVal);
+        const double Delta = ProgressVal - static_cast<double>(*Last);
+        if (Delta == 0.0)
+        {
+            Scale = 0.0f;
+        }
+        else if (static_cast<double>(T) >= 1.0)
+        {
+            Scale = 1.0f;
+        }
+        else
+        {
+            const double Remain = 1.0 - static_cast<double>(*Last);
+            *Last = T;
+            Scale = (Remain == 0.0) ? 1.0f : static_cast<float>(Delta / Remain);
+        }
+#endif
         // Retail retains exactly the initial FST dword for the later axis pass.
         std::memcpy(RoundedProgress, &T, sizeof(T));
         std::memcpy(ResultScale, &Scale, sizeof(Scale));
@@ -2444,11 +2681,12 @@ namespace
     void FloorWrapScale(FThornEvent* Event, const FThornExtendedProgress* Progress, float* ScaleOutput)
     {
         float* Last = &Event->FloorWrapLast;
+        float Scale;
+#if defined(__i386__) || defined(_M_IX86)
         const float Zero = 0.0f;
         const float One = 1.0f;
         const double OneDouble = 1.0;
         float Delta;
-        float Scale;
         __asm
         {
             mov ecx, Last
@@ -2494,12 +2732,31 @@ namespace
             fstp st(0)
         FloorScaleDone:
         }
+#else
+        const double ProgressVal = ThornLoadExtendedDouble(Progress);
+        const double Delta = ProgressVal - static_cast<double>(*Last);
+        if (Delta == 0.0)
+        {
+            Scale = 0.0f;
+        }
+        else if (ProgressVal >= 1.0)
+        {
+            Scale = 1.0f;
+        }
+        else
+        {
+            const double Remain = 1.0 - static_cast<double>(*Last);
+            *Last = static_cast<float>(ProgressVal);
+            Scale = (Remain == 0.0) ? 1.0f : static_cast<float>(Delta / Remain);
+        }
+#endif
         // Transport the stored DWORD without an early x87 denormal load.
         std::memcpy(ScaleOutput, &Scale, sizeof(Scale));
     }
 
     void InterpolateFloorHeight(const float* Capture, const float* Target, const float* ScaleSource, float* HeightOutput)
     {
+#if defined(__i386__) || defined(_M_IX86)
         // 49b31..49b4a: Capture remains below the unrounded difference/product.
         float Height;
         __asm
@@ -2516,6 +2773,9 @@ namespace
             fstp st(0)
         }
         std::memcpy(HeightOutput, &Height, sizeof(Height));
+#else
+        *HeightOutput = *Capture + (*Target - *Capture) * (*ScaleSource);
+#endif
     }
 
     int EventElapsedTime(int TimeMs, int StartTimeMs)
@@ -2537,6 +2797,7 @@ namespace
     // Write the final float directly; returning it would add a reload/store.
     void StoreAnimTValue(const FThornExtendedProgress* Progress, float* Output)
     {
+#if defined(__i386__) || defined(_M_IX86)
         __asm
         {
             mov ecx, Progress
@@ -2544,6 +2805,9 @@ namespace
             mov ecx, Output
             fstp dword ptr [ecx]
         }
+#else
+        *Output = static_cast<float>(ThornLoadExtendedDouble(Progress));
+#endif
     }
 
     float StoreAnimT(const FThornExtendedProgress* Progress)
@@ -2588,6 +2852,7 @@ namespace
                                 const float* CapturedValues,
                                 const FThornExtendedProgress* Progress, int Mask)
     {
+#if defined(__i386__) || defined(_M_IX86)
         // 46318..46374: preserve one extended curve result under each pair
         // of loads. Only the final interpolated field receives a float store.
         __asm
@@ -2640,6 +2905,13 @@ namespace
         CameraInterpolationDone:
             fstp st(0)
         }
+#else
+        const double T = ThornLoadExtendedDouble(Progress);
+        if (Mask & 1) ResultValues[0] = static_cast<float>(CapturedValues[0] + (TargetValues[0] - CapturedValues[0]) * T);
+        if (Mask & 8) ResultValues[3] = static_cast<float>(CapturedValues[3] + (TargetValues[3] - CapturedValues[3]) * T);
+        if (Mask & 2) ResultValues[1] = static_cast<float>(CapturedValues[1] + (TargetValues[1] - CapturedValues[1]) * T);
+        if (Mask & 4) ResultValues[2] = static_cast<float>(CapturedValues[2] + (TargetValues[2] - CapturedValues[2]) * T);
+#endif
     }
 
     void CaptureCameraProps(FThornEntity* Entity, float* Out4)
@@ -3052,11 +3324,12 @@ void FThornEvent::ApplyFloorHeightDesc(const void* DescIn)
     Desc.Type = kThornTypeFloorHeightAnim;
     TargetPart = nullptr;
     TargetType = 0;
-    if (ReadEventWord(DescIn, 0) == kThornTypeFloorHeightAnim)
+    const FThornFloorEventDesc* In = static_cast<const FThornFloorEventDesc*>(DescIn);
+    if (In->Common.Type == kThornTypeFloorHeightAnim)
     {
-        std::memcpy(&FloorTarget, static_cast<const unsigned char*>(DescIn) + 44, sizeof(FloorTarget));
-        SetFloorTargetPart(reinterpret_cast<const char*>(static_cast<INT_PTR>(ReadEventWord(DescIn, 12))));
-        TargetType = ReadEventWord(DescIn, 13);
+        std::memcpy(&FloorTarget, &In->FloorHeight, sizeof(FloorTarget));
+        SetFloorTargetPart(In->TargetPart);
+        TargetType = In->TargetType;
     }
     // 49677..49696 mirrors common timing/endpoints after the payload work.
     FinalizeDesc();
@@ -3524,8 +3797,9 @@ void FThornEvent::ApplyUserEventDesc(const void* DescIn)
 {
     ApplyCommonDesc(DescIn);
     Desc.Type = kThornTypeUserEvent;
-    UserEventDesc.ExternalPayloadWord = ReadEventWord(DescIn, 0) == kThornTypeUserEvent
-        ? static_cast<unsigned int>(ReadEventWord(DescIn, 11)) : 0u;
+    const FThornUserEventDesc* In = static_cast<const FThornUserEventDesc*>(DescIn);
+    UserEventDesc.ExternalPayloadWord = In->Common.Type == kThornTypeUserEvent
+        ? In->ExternalPayloadWord : 0u;
     FinalizeDesc();
 }
 
@@ -3535,8 +3809,9 @@ void FThornEvent::ApplySubtitleDesc(const void* DescIn)
     Desc.Type = kThornTypeSubtitle;
     // FUN_06f49d00 preserves the existing subtitle id on a mismatched
     // descriptor, while the matching type copies dword 11.
-    if (ReadEventWord(DescIn, 0) == kThornTypeSubtitle)
-        std::memcpy(&Strid, static_cast<const unsigned char*>(DescIn) + 44, sizeof(Strid));
+    const FThornSubtitleEventDesc* In = static_cast<const FThornSubtitleEventDesc*>(DescIn);
+    if (In->Common.Type == kThornTypeSubtitle)
+        std::memcpy(&Strid, &In->Strid, sizeof(Strid));
     FinalizeDesc();
 }
 
@@ -3545,8 +3820,9 @@ void FThornEvent::ApplySubSceneDesc(const void* DescIn, float StartTimeValue)
     (void)StartTimeValue;
     ApplyCommonDesc(DescIn);
     Desc.Type = kThornTypeStartSubScene;
-    if (ReadEventWord(DescIn, 0) == kThornTypeStartSubScene)
-        std::memcpy(&SubSceneStartTime, static_cast<const unsigned char*>(DescIn) + 44, sizeof(SubSceneStartTime));
+    const FThornSubSceneEventDesc* In = static_cast<const FThornSubSceneEventDesc*>(DescIn);
+    if (In->Common.Type == kThornTypeStartSubScene)
+        std::memcpy(&SubSceneStartTime, &In->StartTime, sizeof(SubSceneStartTime));
     else
         SubSceneStartTime = 0.0f;
     FinalizeDesc();
@@ -3573,16 +3849,15 @@ void FThornEvent::ApplyConnectDesc(const void* DescIn)
     // 481c9/481cc clear exposed pointers without destroying either owner.
     Hardpoint = nullptr;
     ParentHardpoint = nullptr;
-    const bool bMatchingType = ReadEventWord(DescIn, 0) == kThornTypeConnectHardpoints;
+    const FThornConnectEventDesc* In = static_cast<const FThornConnectEventDesc*>(DescIn);
+    const bool bMatchingType = In->Common.Type == kThornTypeConnectHardpoints;
     if (bMatchingType)
     {
-        const char* HardpointName =
-            reinterpret_cast<const char*>(static_cast<INT_PTR>(ReadEventWord(DescIn, 11)));
+        const char* HardpointName = In->Hardpoint;
         if (HardpointName != nullptr)
             SetConnectHardpoint(HardpointName);
         // 48237 reads the second argument after the first string operation.
-        const char* ParentHardpointName =
-            reinterpret_cast<const char*>(static_cast<INT_PTR>(ReadEventWord(DescIn, 12)));
+        const char* ParentHardpointName = In->ParentHardpoint;
         if (ParentHardpointName != nullptr)
             SetConnectParentHardpoint(ParentHardpointName);
     }
@@ -3595,13 +3870,14 @@ void FThornEvent::ApplyAttachDesc(const void* DescIn)
     ApplyCommonDesc(DescIn);
     Desc.Type = kThornTypeAttachEntity;
     TargetPart = nullptr;
-    if (ReadEventWord(DescIn, 0) == kThornTypeAttachEntity)
+    const FThornAttachEventDesc* In = static_cast<const FThornAttachEventDesc*>(DescIn);
+    if (In->Common.Type == kThornTypeAttachEntity)
     {
-        std::memcpy(PathOffset, static_cast<const unsigned char*>(DescIn) + 44, sizeof(PathOffset));
-        TargetType = ReadEventWord(DescIn, 14);
-        LookAtUpAxis = ReadEventWord(DescIn, 15);
-        LookAtFrontAxis = ReadEventWord(DescIn, 16);
-        const char* TargetPartName = reinterpret_cast<const char*>(static_cast<INT_PTR>(ReadEventWord(DescIn, 17)));
+        std::memcpy(PathOffset, In->Offset, sizeof(PathOffset));
+        TargetType = In->TargetType;
+        LookAtUpAxis = In->UpAxis;
+        LookAtFrontAxis = In->FrontAxis;
+        const char* TargetPartName = In->TargetPart;
         if (TargetPartName != nullptr)
         {
             AttachTargetPartStorage.Assign(TargetPartName);
@@ -3626,17 +3902,18 @@ void FThornEvent::ApplyPathAnimDesc(const void* DescIn)
     // them to the construction-time defaults (0.0, 1.0, 1.0, {0,0,0}, 1, 5).
     ApplyCommonDesc(DescIn);
     Desc.Type = kThornTypePathAnim;
-    if (ReadEventWord(DescIn, 0) == kThornTypePathAnim)
+    const FThornPathEventDesc* In = static_cast<const FThornPathEventDesc*>(DescIn);
+    if (In->Common.Type == kThornTypePathAnim)
     {
         // DescIn[11..16] are raw IEEE-754 float bit patterns, not integers to
         // convert -- memcpy preserves the bits (same convention as the other
         // float payloads carried past dword 11 in this descriptor format).
-        std::memcpy(&StartPercent, static_cast<const unsigned char*>(DescIn) + 44, sizeof(StartPercent));
-        std::memcpy(&StopPercent, static_cast<const unsigned char*>(DescIn) + 48, sizeof(StopPercent));
-        std::memcpy(&PercentDelta, static_cast<const unsigned char*>(DescIn) + 52, sizeof(PercentDelta));
-        std::memcpy(PathOffset, static_cast<const unsigned char*>(DescIn) + 56, sizeof(PathOffset));
-        LookAtUpAxis = ReadEventWord(DescIn, 17);
-        LookAtFrontAxis = ReadEventWord(DescIn, 18);
+        std::memcpy(&StartPercent, &In->StartPercent, sizeof(StartPercent));
+        std::memcpy(&StopPercent, &In->StopPercent, sizeof(StopPercent));
+        std::memcpy(&PercentDelta, &In->PercentDelta, sizeof(PercentDelta));
+        std::memcpy(PathOffset, In->Offset, sizeof(PathOffset));
+        LookAtUpAxis = In->LookAtUpAxis;
+        LookAtFrontAxis = In->LookAtFrontAxis;
     }
     else
     {
@@ -3657,14 +3934,15 @@ void FThornEvent::ApplyLightEventDesc(const void* DescIn)
     ApplyCommonDesc(DescIn);
     // 4568e forces the owner type before rereading input after callbacks.
     Desc.Type = kThornTypeLightPropAnim;
-    if (ReadEventWord(DescIn, 0) == kThornTypeLightPropAnim)
+    const FThornLightEventDesc* In = static_cast<const FThornLightEventDesc*>(DescIn);
+    if (In->Common.Type == kThornTypeLightPropAnim)
     {
-        LightMask = ReadEventWord(DescIn, 11);
+        LightMask = In->Mask;
         // 456ac forward REP MOVSD: preserve each DWORD, including any alias
         // with the destination rather than imposing memcpy's non-overlap rule.
         unsigned char* Destination = reinterpret_cast<unsigned char*>(&LightTarget);
-        const unsigned char* Source = reinterpret_cast<const unsigned char*>(static_cast<const unsigned char*>(DescIn) + 48);
-        for (int Index = 0; Index < 0x24; ++Index)
+        const unsigned char* Source = reinterpret_cast<const unsigned char*>(&In->Target);
+        for (int Index = 0; Index < static_cast<int>(sizeof(FThornLightProps) / sizeof(unsigned int)); ++Index)
         {
             unsigned int Word;
             std::memcpy(&Word, Source + Index * sizeof(Word), sizeof(Word));
@@ -3687,24 +3965,25 @@ void FThornEvent::ApplyMotionDesc(const void* DescIn)
     Desc.Type = kThornTypeStartMotion;
     Animation = nullptr;
     LockedBone = nullptr;
-    if (ReadEventWord(DescIn, 0) == kThornTypeStartMotion)
+    const FThornMotionEventDesc* In = static_cast<const FThornMotionEventDesc*>(DescIn);
+    if (In->Common.Type == kThornTypeStartMotion)
     {
         // 43b36..43b63 stores every scalar before either string operation.
-        std::memcpy(&Heading, static_cast<const unsigned char*>(DescIn) + 68, sizeof(Heading));
-        Field_0x40 = static_cast<unsigned char>(ReadEventWord(DescIn, 16));
-        std::memcpy(&MotionStartTime, static_cast<const unsigned char*>(DescIn) + 44, sizeof(MotionStartTime));
-        std::memcpy(&TimeScale, static_cast<const unsigned char*>(DescIn) + 52, sizeof(TimeScale));
-        Field_0x50 = ReadEventWord(DescIn, 20);
-        std::memcpy(&TransTime, static_cast<const unsigned char*>(DescIn) + 48, sizeof(TransTime));
-        std::memcpy(&TransScale, static_cast<const unsigned char*>(DescIn) + 76, sizeof(TransScale));
-        std::memcpy(&Weight, static_cast<const unsigned char*>(DescIn) + 56, sizeof(Weight));
-        const char* AnimationName = reinterpret_cast<const char*>(static_cast<INT_PTR>(ReadEventWord(DescIn, 15)));
+        std::memcpy(&Heading, &In->Heading, sizeof(Heading));
+        Field_0x40 = In->Field40;
+        std::memcpy(&MotionStartTime, &In->StartTime, sizeof(MotionStartTime));
+        std::memcpy(&TimeScale, &In->TimeScale, sizeof(TimeScale));
+        Field_0x50 = In->Field50;
+        std::memcpy(&TransTime, &In->TransTime, sizeof(TransTime));
+        std::memcpy(&TransScale, &In->TransScale, sizeof(TransScale));
+        std::memcpy(&Weight, &In->Weight, sizeof(Weight));
+        const char* AnimationName = In->Animation;
         if (AnimationName != nullptr)
         {
             MotionAnimationStorage.Assign(AnimationName);
             Animation = MotionAnimationStorage.GetPublishedData();
         }
-        const char* BoneName = reinterpret_cast<const char*>(static_cast<INT_PTR>(ReadEventWord(DescIn, 18)));
+        const char* BoneName = In->LockedBone;
         if (BoneName != nullptr)
         {
             MotionLockedBoneStorage.Assign(BoneName);
@@ -3750,24 +4029,25 @@ void FThornEvent::ApplySpatialPropAnimDesc(const void* DescIn)
     AdoptSpatialStringStorage();
     TargetPart = nullptr; // 46636 clears exposure, not the private owner.
     TargetType = 0;
-    if (ReadEventWord(DescIn, 0) != kThornTypeSpatialPropAnim)
+    const FThornSpatialEventDesc* In = static_cast<const FThornSpatialEventDesc*>(DescIn);
+    if (In->Common.Type != kThornTypeSpatialPropAnim)
     {
         FinalizeDesc();
         return;
     }
-    SpatialMask = ReadEventWord(DescIn, 11);
+    SpatialMask = In->Mask;
     const bool bQuaternionOrientation = (Desc.Flags & kThornFlagQuatOrient) != 0;
     // 46665 copies twelve words forwards; retain the store boundaries if the
     // incoming descriptor aliases the owner's orientation/position storage.
     for (int Index = 0; Index < 9; ++Index)
-        std::memcpy(TargetOrient + Index, static_cast<const unsigned char*>(DescIn) + 48 + Index * 4, 4);
+        std::memcpy(TargetOrient + Index, &In->Orient[Index], 4);
     for (int Index = 0; Index < 3; ++Index)
-        std::memcpy(TargetPos + Index, static_cast<const unsigned char*>(DescIn) + 84 + Index * 4, 4);
+        std::memcpy(TargetPos + Index, &In->Position[Index], 4);
     if (bQuaternionOrientation)
     {
         for (int Index = 0; Index < 4; ++Index)
             std::memcpy(reinterpret_cast<unsigned char*>(&TargetQuat) + Index * 4,
-                        static_cast<const unsigned char*>(DescIn) + 96 + Index * 4, 4);
+                        &In->Quaternion[Index], 4);
     }
     else
     {
@@ -3776,9 +4056,9 @@ void FThornEvent::ApplySpatialPropAnimDesc(const void* DescIn)
         if (G_SceneEventMathEngine == nullptr)
             G_SceneEventMathEngine = ThornAcquire3DMathEngine();
         SpatialMatrixToQuaternion(G_SceneEventMathEngine, TargetQuat,
-            static_cast<const unsigned char*>(DescIn) + 48);
+            In->Orient);
     }
-    const char* TargetPartName = reinterpret_cast<const char*>(static_cast<INT_PTR>(ReadEventWord(DescIn, 30)));
+    const char* TargetPartName = In->TargetPart;
     // 46636 already cleared exposure before the math callback. Null input
     // skips assignment entirely; do not clear a callback's later publication.
     if (TargetPartName != nullptr)
@@ -3787,9 +4067,9 @@ void FThornEvent::ApplySpatialPropAnimDesc(const void* DescIn)
         TargetPart = SpatialTargetPartStorage.GetPublishedData();
     }
     // Read these only after the string call, matching 46773..46788.
-    TargetType = ReadEventWord(DescIn, 31);
-    std::memcpy(&AxisRotAngle, static_cast<const unsigned char*>(DescIn) + 112, sizeof(AxisRotAngle));
-    AxisRotAxis = ReadEventWord(DescIn, 29);
+    TargetType = In->TargetType;
+    std::memcpy(&AxisRotAngle, &In->AxisRotAngle, sizeof(AxisRotAngle));
+    AxisRotAxis = In->AxisRotAxis;
     FinalizeDesc();
 }
 
@@ -3798,7 +4078,8 @@ void FThornEvent::ApplyStartSoundDesc(const void* DescIn)
     ApplyCommonDesc(DescIn);
     Desc.Type = kThornTypeStartSound;
     // 449e1 rereads the input after common callbacks and the forced store.
-    SoundStartTime = ReadEventWord(DescIn, 0) == kThornTypeStartSound ? ReadEventWord(DescIn, 11) : 0;
+    const FThornSoundEventDesc* In = static_cast<const FThornSoundEventDesc*>(DescIn);
+    SoundStartTime = In->Common.Type == kThornTypeStartSound ? In->SoundStartTime : 0;
     FinalizeDesc();
 }
 
@@ -3815,11 +4096,12 @@ void FThornEvent::ApplyCameraPropAnimDesc(const void* DescIn)
     ApplyCommonDesc(DescIn);
     Desc.Type = kThornTypeCameraPropAnim;
     // 46091 reads the current input type after the common curve callbacks.
-    if (ReadEventWord(DescIn, 0) == kThornTypeCameraPropAnim)
+    const FThornCameraEventDesc* In = static_cast<const FThornCameraEventDesc*>(DescIn);
+    if (In->Common.Type == kThornTypeCameraPropAnim)
     {
-        CamMask = ReadEventWord(DescIn, 11);
+        CamMask = In->Mask;
         for (int Index = 0; Index < 4; ++Index)
-            std::memcpy(CamTarget + Index, static_cast<const unsigned char*>(DescIn) + 48 + Index * 4, 4);
+            std::memcpy(CamTarget + Index, &In->Target[Index], 4);
     }
     else
         CamMask = 0; // 460c0 retains the four target words on mismatch.
@@ -3858,12 +4140,13 @@ void FThornEvent::ApplyPsysPropAnimDesc(const void* DescIn)
     ApplyCommonDesc(DescIn);
     Desc.Type = kThornTypePsysPropAnim;
     // 48951 rereads the input after common callbacks and the forced store.
-    if (ReadEventWord(DescIn, 0) == kThornTypePsysPropAnim)
+    const FThornPsysPropEventDesc* In = static_cast<const FThornPsysPropEventDesc*>(DescIn);
+    if (In->Common.Type == kThornTypePsysPropAnim)
     {
-        PsysMask = ReadEventWord(DescIn, 11);
+        PsysMask = In->Mask;
         // 48961/48964 reads a DWORD before its store, including self input.
         unsigned int TargetBits;
-        std::memcpy(&TargetBits, static_cast<const unsigned char*>(DescIn) + 48, sizeof(TargetBits));
+        std::memcpy(&TargetBits, &In->Sparam, sizeof(TargetBits));
         std::memcpy(&SparamTarget, &TargetBits, sizeof(TargetBits));
     }
     else
@@ -3897,14 +4180,15 @@ void FThornEvent::ApplyFogPropAnimDesc(const void* DescIn)
     ApplyCommonDesc(DescIn);
     Desc.Type = kThornTypeFogPropAnim;
     // 48cf1 reads the input type only after common curve callbacks return.
-    if (ReadEventWord(DescIn, 0) == kThornTypeFogPropAnim)
+    const FThornFogEventDesc* In = static_cast<const FThornFogEventDesc*>(DescIn);
+    if (In->Common.Type == kThornTypeFogPropAnim)
     {
-        FogMask = ReadEventWord(DescIn, 11);
+        FogMask = In->Mask;
         // 48d0c is a forward DWORD copy, preserving flags and padding.
         for (int Index = 0; Index < 8; ++Index)
         {
             unsigned int Word;
-            std::memcpy(&Word, static_cast<const unsigned char*>(DescIn) + 48 + Index * 4, sizeof(Word));
+            std::memcpy(&Word, reinterpret_cast<const unsigned char*>(&In->Target) + Index * 4, sizeof(Word));
             std::memcpy(reinterpret_cast<unsigned char*>(&FogTarget) + Index * 4, &Word, sizeof(Word));
         }
     }
@@ -3918,12 +4202,13 @@ void FThornEvent::ApplyReverbPropAnimDesc(const void* DescIn)
     ApplyCommonDesc(DescIn);
     Desc.Type = kThornTypeReverbPropAnim;
     // 49181 rereads type; 49194..491ab copies four raw words in order.
-    if (ReadEventWord(DescIn, 0) == kThornTypeReverbPropAnim)
+    const FThornReverbEventDesc* In = static_cast<const FThornReverbEventDesc*>(DescIn);
+    if (In->Common.Type == kThornTypeReverbPropAnim)
     {
-        ReverbMask = ReadEventWord(DescIn, 11);
+        ReverbMask = In->Mask;
         for (int Index = 0; Index < 4; ++Index)
             std::memcpy(reinterpret_cast<unsigned char*>(&ReverbTarget) + Index * 4,
-                        static_cast<const unsigned char*>(DescIn) + 48 + Index * 4, 4);
+                        reinterpret_cast<const unsigned char*>(&In->Target) + Index * 4, 4);
     }
     else
         ReverbMask = 0;
@@ -3981,14 +4266,15 @@ void FThornEvent::ApplyAudioPropAnimDesc(const void* DescIn)
     ApplyCommonDesc(DescIn);
     Desc.Type = kThornTypeAudioPropAnim;
     // 472d1 rereads input type after callbacks; mismatch clears only mask.
-    if (ReadEventWord(DescIn, 0) == kThornTypeAudioPropAnim)
+    const FThornAudioPropEventDesc* In = static_cast<const FThornAudioPropEventDesc*>(DescIn);
+    if (In->Common.Type == kThornTypeAudioPropAnim)
     {
-        AudioMask = ReadEventWord(DescIn, 11);
+        AudioMask = In->Mask;
         // Exact DWORD-forward transport, including self/overlapping input.
         for (int Index = 0; Index < 8; ++Index)
         {
             unsigned int Word;
-            std::memcpy(&Word, static_cast<const unsigned char*>(DescIn) + 48 + Index * 4, 4);
+            std::memcpy(&Word, reinterpret_cast<const unsigned char*>(&In->Target) + Index * 4, 4);
             std::memcpy(reinterpret_cast<unsigned char*>(&AudioTarget) + Index * 4, &Word, 4);
         }
     }
@@ -4108,6 +4394,7 @@ float FThornEvent::EvaluateControlBackedCurve(float Scale, int TimeMs)
 {
     // Full454f0..4556f: TEST AH,44h / JNP takes only ordered equality.
     // Equal gives 40h (odd parity); unordered gives 44h (even parity).
+#if defined(__i386__) || defined(_M_IX86)
     const float Zero = 0.0f;
     const float One = 1.0f;
     bool bScaleZero;
@@ -4160,6 +4447,24 @@ float FThornEvent::EvaluateControlBackedCurve(float Scale, int TimeMs)
             fadd dword ptr [edx]
         }
     }
+#else
+    if (Scale == 0.0f)
+        return 1.0f;
+    const unsigned int ElapsedBits = static_cast<unsigned int>(TimeMs) -
+                                     static_cast<unsigned int>(Desc.StartMs);
+    const int Duration = Desc.DurationMs;
+    IParamCurve* Curve = ParamCurve;
+    if (Curve != nullptr)
+    {
+        if (PcurvePeriod > 0)
+            return Curve->Slot12WrapEvaluate(static_cast<int>(ElapsedBits), PcurvePeriod) * Scale + StartPercent;
+        const float Ratio = static_cast<float>(ElapsedBits) / static_cast<float>(Duration);
+        return Curve->Evaluate(Ratio) * Scale + StartPercent;
+    }
+    return static_cast<float>((static_cast<double>(ElapsedBits) / static_cast<double>(Duration)) *
+                                  static_cast<double>(Scale) +
+                              static_cast<double>(StartPercent));
+#endif
 }
 #pragma float_control(pop)
 #pragma warning(pop)
@@ -4416,6 +4721,7 @@ float FThornEvent::EvaluateProgress(int TimeMs) const
     // Full 49b90..49c1c: unbound quotient remains extended; bound calls
     // return directly through ordinary typed C++ virtual dispatch.
     const int Duration = Desc.DurationMs;
+#if defined(__i386__) || defined(_M_IX86)
     const float One = 1.0f;
     if (Duration == 0)
     {
@@ -4454,6 +4760,20 @@ float FThornEvent::EvaluateProgress(int TimeMs) const
             }
         }
     }
+#else
+    if (Duration == 0)
+        return 1.0f;
+    const unsigned int ElapsedBits = static_cast<unsigned int>(TimeMs) -
+                                      static_cast<unsigned int>(Desc.StartMs);
+    IParamCurve* Curve = ParamCurve;
+    if (Curve != nullptr)
+    {
+        if (PcurvePeriod > 0)
+            return Curve->Slot12WrapEvaluate(static_cast<int>(ElapsedBits), PcurvePeriod);
+        return Curve->Evaluate(static_cast<float>(ElapsedBits) / static_cast<float>(Duration));
+    }
+    return static_cast<float>(ElapsedBits) / static_cast<float>(Duration);
+#endif
 }
 #pragma warning(pop)
 
@@ -4464,6 +4784,7 @@ float FThornEvent::EvaluateProgressNoPeriodWrap(int TimeMs) const
     // Full493e0..49437: this copy ALWAYS stores the quotient as float,
     // including the unbound path. Bound output returns directly from typed call.
     const int Duration = Desc.DurationMs;
+#if defined(__i386__) || defined(_M_IX86)
     const float One = 1.0f;
     if (Duration == 0)
     {
@@ -4491,6 +4812,14 @@ float FThornEvent::EvaluateProgressNoPeriodWrap(int TimeMs) const
             __asm { fld Ratio }
         }
     }
+#else
+    if (Duration == 0)
+        return 1.0f;
+    const unsigned int ElapsedBits = static_cast<unsigned int>(TimeMs) -
+                                      static_cast<unsigned int>(Desc.StartMs);
+    const float Ratio = static_cast<float>(ElapsedBits) / static_cast<float>(Duration);
+    return (ParamCurve != nullptr) ? ParamCurve->Evaluate(Ratio) : Ratio;
+#endif
 }
 #pragma warning(pop)
 
@@ -4498,6 +4827,7 @@ void FThornEvent::EvaluateProgressExtended(int TimeMs, FThornExtendedProgress* R
                                            bool bNoPeriodWrap) const
 {
     const int Duration = Desc.DurationMs;
+#if defined(__i386__) || defined(_M_IX86)
     if (Duration == 0)
     {
         const float One = 1.0f;
@@ -4557,6 +4887,31 @@ void FThornEvent::EvaluateProgressExtended(int TimeMs, FThornExtendedProgress* R
             fstp tbyte ptr [edx]
         }
     }
+#else
+    if (Duration == 0)
+    {
+        ThornStoreExtendedDouble(Result, 1.0);
+        return;
+    }
+    IParamCurve* Curve = ParamCurve;
+    const unsigned int ElapsedBits = static_cast<unsigned int>(TimeMs) -
+                                      static_cast<unsigned int>(Desc.StartMs);
+    if (!bNoPeriodWrap && Curve != nullptr && PcurvePeriod > 0)
+    {
+        Curve->WrapEvaluateToExtended(static_cast<int>(ElapsedBits), PcurvePeriod, Result);
+        return;
+    }
+    if (!bNoPeriodWrap && Curve == nullptr)
+    {
+        ThornStoreExtendedDouble(Result, static_cast<double>(ElapsedBits) / static_cast<double>(Duration));
+        return;
+    }
+    const float Ratio = static_cast<float>(ElapsedBits) / static_cast<float>(Duration);
+    if (Curve != nullptr)
+        Curve->EvaluateToExtended(&Ratio, Result);
+    else
+        ThornStoreExtendedDouble(Result, static_cast<double>(Ratio));
+#endif
 }
 
 const char* FThornEvent::TypeName() const
@@ -4741,6 +5096,7 @@ unsigned char FThornEvent::StartAttachEntity(FThornScene* Scene)
     Math->TransposeTransform(ChildInversePosition, ChildOrientation, ChildPosition);
     std::memcpy(TransformedPosition, &ChildInversePosition, sizeof(TransformedPosition));
     float NegativePosition[3];
+#if defined(__i386__) || defined(_M_IX86)
     const float* PositionSource = TransformedPosition;
     float* PositionResult = NegativePosition;
     // 47b63..47b84: each Z/Y/X word is rounded immediately after FCHS.
@@ -4757,6 +5113,11 @@ unsigned char FThornEvent::StartAttachEntity(FThornScene* Scene)
         fchs
         fstp dword ptr [eax]
     }
+#else
+    NegativePosition[2] = -TransformedPosition[2];
+    NegativePosition[1] = -TransformedPosition[1];
+    NegativePosition[0] = -TransformedPosition[0];
+#endif
     // 47b8c..47bc0/428b0 pass raw DWORDs in transpose order. In contrast to
     // FUN_3b670, this path has no x87 load/store of the nine matrix words.
     float InverseChild[12];
@@ -4963,6 +5324,7 @@ unsigned char FThornEvent::TickAudioPropAnim(int TimeMs, FThornScene* Scene)
         {
             FThornExtendedProgress Progress;
             EvaluateProgressExtended(TimeMs, &Progress, false);
+#if defined(__i386__) || defined(_M_IX86)
             // Retain the existing typed80 result through baseline and every selected term.
             const FThornExtendedProgress* ProgressValue = &Progress;
             __asm
@@ -5000,6 +5362,29 @@ unsigned char FThornEvent::TickAudioPropAnim(int TimeMs, FThornScene* Scene)
                 AudioLerpFloat(&AudioCapture.Rmix, &To.Rmix, &Out.Rmix);
             // 47592 waits and discards progress before the output callback.
             __asm { fstp st(0) }
+#else
+            const double P = ThornLoadExtendedDouble(&Progress);
+            FThornEntity* Primary = *PrimaryEntry;
+            const int Mask = AudioMask;
+            FThornAudio8 Out;
+            std::memcpy(&Out, Primary->Audio, sizeof(Out));
+            if ((Mask & 1) != 0)
+                Out.Attenuation = static_cast<float>(AudioCapture.Attenuation + (To.Attenuation - AudioCapture.Attenuation) * P);
+            if ((Mask & 2) != 0)
+                Out.Pan = static_cast<float>(AudioCapture.Pan + (To.Pan - AudioCapture.Pan) * P);
+            if ((Mask & 4) != 0)
+                Out.Dmin = static_cast<float>(AudioCapture.Dmin + (To.Dmin - AudioCapture.Dmin) * P);
+            if ((Mask & 8) != 0)
+                Out.Dmax = static_cast<float>(AudioCapture.Dmax + (To.Dmax - AudioCapture.Dmax) * P);
+            if ((Mask & 0x10) != 0)
+                Out.Ain = static_cast<int>(static_cast<double>(To.Ain - AudioCapture.Ain) * P + static_cast<double>(AudioCapture.Ain));
+            if ((Mask & 0x20) != 0)
+                Out.Aout = static_cast<int>(static_cast<double>(To.Aout - AudioCapture.Aout) * P + static_cast<double>(AudioCapture.Aout));
+            if ((Mask & 0x40) != 0)
+                Out.Atout = static_cast<float>(AudioCapture.Atout + (To.Atout - AudioCapture.Atout) * P);
+            if ((Mask & 0x80) != 0)
+                Out.Rmix = static_cast<float>(AudioCapture.Rmix + (To.Rmix - AudioCapture.Rmix) * P);
+#endif
             float OutWords[8];
             std::memcpy(OutWords, &Out, sizeof(Out));
             ApplyAudioProps(Primary, OutWords);
@@ -5441,6 +5826,7 @@ unsigned char FThornEvent::TickPsysPropAnim(int TimeMs, FThornScene* Scene)
                 std::memcpy(&Result, &Primary->PsysRuntimeSparam, sizeof(Result));
                 if ((PsysMask & 1) != 0)
                 {
+#if defined(__i386__) || defined(_M_IX86)
                     const float* Capture = &SparamCapture;
                     __asm {
                         mov edx, Capture
@@ -5452,6 +5838,9 @@ unsigned char FThornEvent::TickPsysPropAnim(int TimeMs, FThornScene* Scene)
                         fstp dword ptr Result
                         fstp st(0)
                     }
+#else
+                    Result = SparamCapture + (Target - SparamCapture) * Scale;
+#endif
                 }
                 ApplyPsysSparam(Primary, &Result);
             }
@@ -6413,7 +6802,11 @@ char* FThornEntity::AssignEntityName(const char* Source)
         return nullptr;
     const std::size_t Length = std::strlen(Source);
     const std::size_t SnapshotSize = (Length + 4u) & ~std::size_t(3u);
+#ifdef _MSC_VER
     char* Snapshot = static_cast<char*>(_alloca(SnapshotSize));
+#else
+    char* Snapshot = static_cast<char*>(__builtin_alloca(SnapshotSize));
+#endif
     std::memcpy(Snapshot, Source, Length + 1u);
     NameStorage->assign(Snapshot, Length);
     return NameStorage->data();
@@ -6425,7 +6818,11 @@ char* FThornEntity::AssignEntityTemplate(const char* Source)
         return nullptr;
     const std::size_t Length = std::strlen(Source);
     const std::size_t SnapshotSize = (Length + 4u) & ~std::size_t(3u);
+#ifdef _MSC_VER
     char* Snapshot = static_cast<char*>(_alloca(SnapshotSize));
+#else
+    char* Snapshot = static_cast<char*>(__builtin_alloca(SnapshotSize));
+#endif
     std::memcpy(Snapshot, Source, Length + 1u);
     TemplateStorage->assign(Snapshot, Length);
     return TemplateStorage->data();
@@ -7390,13 +7787,14 @@ GENRESULT FThornScene::AddEventFromDesc(const void* Desc, int* OutId)
 {
     // LAB_06f39b50: *out=-1; primary in map; secondary in map unless <0 and table allows.
     *OutId = -1;
-    const int Primary = ReadEventWord(Desc, 7);
+    const FThornEventDesc* EventDesc = static_cast<const FThornEventDesc*>(Desc);
+    const int Primary = EventDesc->PrimaryIndex;
     if (!EntityExists(Primary))
         return GR_GENERIC;
-    const int Secondary = ReadEventWord(Desc, 8);
+    const int Secondary = EventDesc->SecondaryIndex;
     if (Secondary < 0)
     {
-        if (!EventAllowsMissingSecondary(ReadEventWord(Desc, 0)))
+        if (!EventAllowsMissingSecondary(EventDesc->Type))
             return GR_GENERIC;
     }
     else if (!EntityExists(Secondary))
@@ -7404,7 +7802,7 @@ GENRESULT FThornScene::AddEventFromDesc(const void* Desc, int* OutId)
 
     // 39c5a rereads the type after validation. An unknown type returns
     // success with the initial -1 output; allocation uses our throwing CRT.
-    const int Type = ReadEventWord(Desc, 0);
+    const int Type = EventDesc->Type;
     if (Type < kThornEventTypeMin || Type > kThornEventTypeMax)
         return GR_OK;
     FThornEvent* Event = new FThornEvent(Type, Desc);
@@ -8236,6 +8634,7 @@ namespace
 
     bool ShouldSaveNonzeroFloat(const float* Value)
     {
+#if defined(__i386__) || defined(_M_IX86)
         const float Zero = 0.0f;
         unsigned char Emit;
         __asm {
@@ -8249,6 +8648,9 @@ namespace
         }
         // TEST AH,44h / JNP skips equality; unordered and nonzero emit.
         return Emit != 0;
+#else
+        return *Value != 0.0f;
+#endif
     }
 
     int SaveBufAppendPromotedFloatAsInteger(FThornSaveBuf* Buf, const char* Format, const float* Value)
@@ -8267,6 +8669,7 @@ namespace
     int SaveBufAppendIntegerAsDouble(FThornSaveBuf* Buf, unsigned int IntegerWord,
                                     const FThornEntitySnap* SecondaryDesc)
     {
+#if defined(__i386__) || defined(_M_IX86)
         static_assert(sizeof(SecondaryDesc) == 4, "Thorn writer requires Win32 pointers");
         const unsigned int Words[2] = {IntegerWord,
             static_cast<unsigned int>(reinterpret_cast<ULONG_PTR>(SecondaryDesc))};
@@ -8279,6 +8682,15 @@ namespace
         std::vsprintf(Temporary, "%.6f", Args);
         va_end(Args);
         return SaveBufAppendText(Buf, Temporary);
+#else
+        const unsigned int Words[2] = {IntegerWord,
+            static_cast<unsigned int>(reinterpret_cast<uintptr_t>(SecondaryDesc))};
+        double Payload;
+        std::memcpy(&Payload, Words, sizeof(Payload));
+        char Temporary[512];
+        std::sprintf(Temporary, "%.6f", Payload);
+        return SaveBufAppendText(Buf, Temporary);
+#endif
     }
 
     int SaveBufAppendStringValue(FThornSaveBuf* Buf, const char* Format, const char* Value)
@@ -8650,10 +9062,17 @@ namespace
         Arguments[2] = static_cast<double>(M20);
         Arguments[1] = static_cast<double>(M10);
         Arguments[0] = static_cast<double>(M00);
+#ifdef _M_IX86
         // Current x86 va_list reads these nine actual double objects in order.
         va_list Args = reinterpret_cast<va_list>(const_cast<double*>(Arguments));
         std::vsprintf(Temporary, Format, Args);
         va_end(Args);
+#else
+        std::sprintf(Temporary, Format,
+            Arguments[0], Arguments[1], Arguments[2],
+            Arguments[3], Arguments[4], Arguments[5],
+            Arguments[6], Arguments[7], Arguments[8]);
+#endif
         return SaveBufAppendText(Buf, Temporary);
     }
 

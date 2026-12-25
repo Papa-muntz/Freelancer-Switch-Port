@@ -195,7 +195,9 @@ struct _IMEUI_APPEARANCE
     BYTE Reserved35[3];
     unsigned CompositionColor;              // +0x38, resource 16 (composition font color)
 };
+#ifndef FL_PORT
 static_assert(sizeof(_IMEUI_APPEARANCE) == 0x3c, "IME appearance field contract");
+#endif
 typedef struct _IMEUI_APPEARANCE IMEUI_APPEARANCE;
 
 // Intrusive list node вЂ” retail operator_new(0xc) in IMEFocus ctor.
@@ -263,5 +265,9 @@ public:
 };
 #pragma pack(pop)
 
+#ifndef FL_PORT
 static_assert(sizeof(void*) == 4, "IMEFocus is 32-bit");
+#endif
+#ifndef FL_PORT
 static_assert(sizeof(IMEFocus) == 0x18, "retail IMEFocus base through +0x17");
+#endif

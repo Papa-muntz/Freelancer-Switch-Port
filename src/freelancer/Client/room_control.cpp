@@ -151,9 +151,13 @@ private:
 };
 
 #if defined(_ITERATOR_DEBUG_LEVEL) && _ITERATOR_DEBUG_LEVEL != 0
+#ifndef FL_PORT
 static_assert(sizeof(FRoomShipPadTable) == 0x18, "FRoomShipPadTable sizeof 0x18");
 #endif
+#endif
+#ifndef FL_PORT
 static_assert(sizeof(FRoomShipPad) == 0x10, "FRoomShipPad sizeof 0x10");
+#endif
 
 // Retail FUN_00449260 object (RoomControl). The RoomObject base (+0x00..+0x2f) is
 // FRoomObject; RoomControl registers itself with a null owner (FUN_005593d0(0) at 0x00449282),
@@ -257,53 +261,137 @@ struct FRoomRuntime : public FRoomObject, public EventHandler
     int Field_0x13a8;                   // +0x13a8
 };
 
+#ifndef FL_PORT
 static_assert(offsetof(FRoomObject, bNoUpdate) == 0x04, "RoomObject +0x04");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FRoomObject, Owner) == 0x08, "RoomObject owner +0x08");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FRoomObject, AmbientSource) == 0x0C, "RoomObject +0x0c");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FRoomObject, bVisible) == 0x10, "RoomObject +0x10");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FRoomObject, Layer) == 0x16, "RoomObject layer +0x16");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FRoomObject, RenderMode) == 0x18, "RoomObject +0x18");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FRoomObject, Float1C) == 0x1C, "RoomObject +0x1c");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FRoomObject, MaterialEntries) == 0x20, "RoomObject vector +0x20");
+#endif
 
 // The offsets below are retail's. They hold when std::vector is 0x10 bytes (the iterator-debug
 // builds, like retail's VC6 vector with its allocator byte); a release build's 0x0c-byte vector
 // shifts everything past +0x2c by four, which nothing in the port reads by raw offset.
 #if defined(_ITERATOR_DEBUG_LEVEL) && _ITERATOR_DEBUG_LEVEL != 0
+#ifndef FL_PORT
 static_assert(sizeof(FRoomObject) == 0x30, "RoomObject sizeof 0x30");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FRoomRuntime, BaseId) == 0x34, "FRoomRuntime +0x34");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FRoomRuntime, MainInstance) == 0x44, "FRoomRuntime +0x44");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FRoomRuntime, MainScript) == 0x48, "FRoomRuntime +0x48");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FRoomRuntime, Scripts) == 0x4C, "FRoomRuntime +0x4C");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FRoomRuntime, Handles64) == 0x64, "FRoomRuntime +0x64");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FRoomRuntime, Room) == 0x40, "FRoomRuntime +0x40");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FRoomRuntime, RoomLights) == 0xE4, "FRoomRuntime +0xE4");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FRoomRuntime, RoomLightCount) == 0x2E4, "FRoomRuntime +0x2E4");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FRoomRuntime, FrameLights) == 0x2E8, "FRoomRuntime +0x2E8");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FRoomRuntime, FrameLightCount) == 0x4E8, "FRoomRuntime +0x4E8");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FRoomRuntime, FrameAmbient) == 0x4EC, "FRoomRuntime +0x4EC");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FRoomRuntime, SingleLightIndex) == 0x4F8, "FRoomRuntime +0x4F8");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FRoomRuntime, bSingleLight) == 0x4FC, "FRoomRuntime +0x4FC");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FRoomRuntime, Camera) == 0x500, "FRoomRuntime Camera +0x500");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FRoomRuntime, Placements) == 0x504, "FRoomRuntime +0x504");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FRoomRuntime, Slot518) == 0x518, "FRoomRuntime +0x518");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FRoomRuntime, Props) == 0x618, "FRoomRuntime +0x618");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FRoomRuntime, PropCount) == 0x818, "FRoomRuntime +0x818");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FRoomRuntime, Flashlights) == 0x81C, "FRoomRuntime +0x81C");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FRoomRuntime, FlashlightCount) == 0x101C, "FRoomRuntime +0x101C");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FRoomRuntime, ShipPads) == 0x1020, "FRoomRuntime +0x1020");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FRoomRuntime, SceneAmbient) == 0x1038, "FRoomRuntime +0x1038");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FRoomRuntime, SceneTraffic) == 0x108C, "FRoomRuntime +0x108C");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FRoomRuntime, SceneOnce) == 0x10E0, "FRoomRuntime +0x10E0");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FRoomRuntime, SceneOnceCount) == 0x1130, "FRoomRuntime +0x1130");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FRoomRuntime, ControllerCount) == 0x1334, "FRoomRuntime +0x1334");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FRoomRuntime, bCameraMoving) == 0x1338, "FRoomRuntime +0x1338");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FRoomRuntime, bCameraMoveSkippable) == 0x1340, "FRoomRuntime +0x1340");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FRoomRuntime, CameraToQuat) == 0x1348, "FRoomRuntime +0x1348");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FRoomRuntime, CameraFromQuat) == 0x1370, "FRoomRuntime +0x1370");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FRoomRuntime, CameraDone) == 0x1398, "FRoomRuntime +0x1398");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FRoomRuntime, Field_0x13a4) == 0x13a4, "FRoomRuntime +0x13a4");
+#endif
+#ifndef FL_PORT
 static_assert(sizeof(FRoomRuntime) == 0x13AC, "FRoomRuntime sizeof 0x13AC");
+#endif
 #endif
 
 // DAT_00679a10 (list head DAT_00679a14, size DAT_00679a18) -- every RoomObject, in
@@ -687,8 +775,8 @@ FRoomRuntime::~FRoomRuntime()
     {
         if (Props[PropIndex]->bRoomMain == 1)
         {
-            Scripts.Script = 0xffffffffu;
-            MainScript = 0xffffffffu;
+            Scripts.Script = static_cast<unsigned long>(-1);
+            MainScript = static_cast<unsigned long>(-1);
         }
         if (Props[PropIndex] != nullptr)
             delete Props[PropIndex];
@@ -719,7 +807,7 @@ FRoomRuntime::~FRoomRuntime()
     // 0x00449629..0x0044963f: FUN_00555a90 on +0x4c, +0x44 = +0x48 = -1, RoomData::unfixup.
     Scripts.Destroy();
     MainInstance = kRoomObjectNoInstance;
-    MainScript = 0xffffffffu;
+    MainScript = static_cast<unsigned long>(-1);
     Room->unfixup();
 
     // 0x00449645..0x0044964f: FUN_00412070(1.0f).
@@ -2114,12 +2202,12 @@ FRoomRuntime* CreateRoomRuntime(RoomData* Room)
     Runtime->Room = Room;
     // 0x004496e1..0x004496ec.
     Runtime->MainInstance = kRoomObjectNoInstance;
-    Runtime->MainScript = 0xffffffffu;
+    Runtime->MainScript = static_cast<unsigned long>(-1);
     // 0x004496ef FUN_0044a030; 0x004496f4..0x004496fb RoomData::fixup(+0x44).
     RoomControlLoadProps(Runtime);
     Room->fixup(reinterpret_cast<long>(Runtime->MainInstance));
     // 0x00449701..0x0044970c: FUN_00555bf0 on +0x4c with +0x48 unless -1.
-    if (Runtime->MainScript != 0xffffffffu)
+    if (Runtime->MainScript != static_cast<unsigned long>(-1))
         Runtime->Scripts.Load(Runtime->MainScript);
     // 0x00449714 FUN_004498b0.
     RoomControlStartAnimations(Runtime);
@@ -2692,7 +2780,7 @@ void RoomControlDraw(FRoomRuntime* Runtime)
 
     // 0x0044b809..0x0044b8db: Alchemy slot 29 (+0x74) BeginDraw; slot 9 per layer, the cue
     // list FUN_00456740, slot 30 (+0x78) EndDraw.
-    if (DALib::Alchemy->BeginDraw() >= 0)
+    if (DALib::Alchemy != nullptr && DALib::Alchemy->BeginDraw() >= 0)
     {
         for (LayerIt = Layers.begin(); LayerIt != Layers.end(); ++LayerIt)
         {

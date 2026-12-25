@@ -64,7 +64,7 @@ public:
     // slot 13 FUN_00488960
     void Draw() override;
     // slot 23 LAB_00473240
-    bool Slot23(unsigned Msg, unsigned A, unsigned B) override;
+    bool Slot23(unsigned Msg, uintptr_t A, uintptr_t B) override;
     // slot 42 LAB_00473420
     intptr_t SetProperty(int Msg, uintptr_t A, uintptr_t B) override;
 
@@ -101,16 +101,36 @@ private:
     void Close();
 };
 
+#ifndef FL_PORT
 static_assert(sizeof(NnPrompt) == 0x354, "retail NN_Prompt is 0x354 bytes (operator_new 00474a49)");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(NnPrompt, Byte331) == 0x331, "NN_Prompt +0x331");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(NnPrompt, Result) == 0x334, "NN_Prompt +0x334 result slot");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(NnPrompt, EditText) == 0x338, "NN_Prompt +0x338 edit text");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(NnPrompt, Mode) == 0x33c, "NN_Prompt +0x33c mode");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(NnPrompt, PromptText) == 0x340, "NN_Prompt +0x340 PromptText");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(NnPrompt, PromptEdit) == 0x344, "NN_Prompt +0x344 PromptEdit");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(NnPrompt, PromptExit) == 0x348, "NN_Prompt +0x348 PromptExit");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(NnPrompt, PromptNo) == 0x34c, "NN_Prompt +0x34c PromptNo");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(NnPrompt, PromptYes) == 0x350, "NN_Prompt +0x350 PromptOk / PromptYes");
+#endif
 
 // FUN_00473f70 (cdecl) -- mode 0. Raise (or reuse) the NN_Prompt, centre it, show Ids in style
 // 0x5c12, seed the edit with *Text, point the dialog at *Text and at a local result, capture the

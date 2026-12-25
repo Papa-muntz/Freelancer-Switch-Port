@@ -44,6 +44,7 @@ namespace
     }
 }
 
+// AGENT-NOTE: Resolves local_server ("rpclocal.dll" or "Server.dll") via LoadLibraryA + GetProcAddress; mapped in the static export registry via Init_server().
 // FUN_005b6f40 (cdecl). Neither GetProcAddress result is tested.
 IServer* LoadServerModule(char const* DllName)
 {
@@ -54,10 +55,20 @@ IServer* LoadServerModule(char const* DllName)
               "E:\\FL\\Scratch\\Source\\network\\ServerConnect.cpp", 0x1f, DllName);
         return G_LoadedServer;
     }
-    G_LoadedServer = reinterpret_cast<FGetServerInterface>(
-        GetProcAddress(G_ServerModule, "GetServerInterface"))();
-    G_LoadedChatServer = reinterpret_cast<FGetChatServerInterface>(
-        GetProcAddress(G_ServerModule, "GetChatServerInterface"))();
+    FGetServerInterface const GetServer = reinterpret_cast<FGetServerInterface>(
+        GetProcAddress(G_ServerModule, "GetServerInterface"));
+    FGetChatServerInterface const GetChatServer = reinterpret_cast<FGetChatServerInterface>(
+        GetProcAddress(G_ServerModule, "GetChatServerInterface"));
+    if (GetServer == nullptr || GetChatServer == nullptr)
+    {
+        FDUMP(0x100001, "%s(%d) : *** ERROR: Connect - missing server exports in %s\n",
+              "E:\\FL\\Scratch\\Source\\network\\ServerConnect.cpp", 0x22, DllName);
+        FreeLibrary(G_ServerModule);
+        G_ServerModule = nullptr;
+        return nullptr;
+    }
+    G_LoadedServer = GetServer();
+    G_LoadedChatServer = GetChatServer();
     return G_LoadedServer;
 }
 

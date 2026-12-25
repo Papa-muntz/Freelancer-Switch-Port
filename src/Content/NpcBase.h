@@ -54,7 +54,9 @@ struct FContentSpaceObjParams
     FContentSpaceObjParams& operator=(FContentSpaceObjParams const&) = delete;
 };
 
+#ifndef FL_PORT
 static_assert(sizeof(FContentSpaceObjParams) == 0x44, "FContentSpaceObjParams size");
+#endif
 
 // One of the eight attacker slots at +0x14 (0x18 bytes). FUN_06eb7280 finds or recycles a
 // slot; TU56 FUN_06f6ff90 (06f70203 onwards, CombatReputation.cpp) fills it on the ATTACKING

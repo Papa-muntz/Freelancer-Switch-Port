@@ -35,7 +35,9 @@ struct FPlayerStatsRepEntry
     unsigned GroupId; // +0x00
     float Feeling;    // +0x04
 };
+#ifndef FL_PORT
 static_assert(sizeof(FPlayerStatsRepEntry) == 8, "player-stats reputation entry is 8 bytes");
+#endif
 
 class NnDealer : public NnInventory
 {

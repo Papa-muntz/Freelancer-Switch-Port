@@ -53,7 +53,9 @@ namespace
         Matrix Orient;
         Vector Pos;
     };
+#ifndef FL_PORT
     static_assert(sizeof(FInstanceMatrix) == 0x30, "engine instance matrix 0x30");
+#endif
 
     // FUN_00446ac0 / FUN_00446b40 0x00446ac3..0x00446b09: which options show a prop of Type.
     bool IsPropTypeShown(int Type)

@@ -62,7 +62,9 @@ private:
     Image& operator=(Image const&) = delete;
 };
 
+#ifndef FL_PORT
 static_assert(sizeof(void*) != 4 || sizeof(Image) == 0x18, "retail Image is 0x18 bytes");
+#endif
 
 // FUN_00565d90 (cdecl): operator new(0x18); on success vptr + BigImage = 0. Caller FUN_00579220.
 Image* CreateImage();

@@ -260,54 +260,142 @@ public:
     ObstacleAvoidance Avoidance;               // +0x268 (0x318 bytes -- ends exactly at 0x580)
 };
 
+#ifndef FL_PORT
 static_assert(offsetof(PathfindManager::UserZone, Invert) == 0x04, "UserZone+0x04 Invert");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(PathfindManager::UserZone, TargetPoint) == 0x08, "UserZone+0x08 TargetPoint");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(PathfindManager::UserZone, Radius) == 0x14, "UserZone+0x14 Radius");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(PathfindManager::UserZone, BoxRotation) == 0x18, "UserZone+0x18 BoxRotation");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(PathfindManager::UserZone, BoxCenter) == 0x3C, "UserZone+0x3C BoxCenter");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(PathfindManager::UserZone, BoxHalfExtent) == 0x48, "UserZone+0x48 BoxHalfExtent");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(PathfindManager::UserZone, TargetKey) == 0x54, "UserZone+0x54 TargetKey");
+#endif
+#ifndef FL_PORT
 static_assert(sizeof(PathfindManager::UserZone) == 0x58, "UserZone sizeof 0x58 (22-dword copy)");
+#endif
 
+#ifndef FL_PORT
 static_assert(offsetof(PathfindManager::ObstacleReaction, Heading) == 0x08, "ObstacleReaction+0x08 Heading");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(PathfindManager::ObstacleReaction, bInReaction) == 0x14, "ObstacleReaction+0x14");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(PathfindManager::ObstacleReaction, ActiveSlot) == 0x18, "ObstacleReaction+0x18 ActiveSlot");
+#endif
+#ifndef FL_PORT
 static_assert(sizeof(PathfindManager::ObstacleReaction) == 0x34, "ObstacleReaction sizeof 0x34");
+#endif
 
+#ifndef FL_PORT
 static_assert(offsetof(PathfindManager, bUserZoneActive) == 0x008, "PathfindManager+0x008 bUserZoneActive");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(PathfindManager, Zone) == 0x00C, "PathfindManager+0x00C Zone");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(PathfindManager, Field_064) == 0x064, "PathfindManager+0x064");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(PathfindManager, NextDeflectionSlot) == 0x068, "PathfindManager+0x068");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(PathfindManager, RecentObstacleIds) == 0x06C, "PathfindManager+0x06C");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(PathfindManager, DeflectionSlots) == 0x08C, "PathfindManager+0x08C");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(PathfindManager, Reaction) == 0x16C, "PathfindManager+0x16C");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(PathfindManager, BlendTimer) == 0x1A0, "PathfindManager+0x1A0");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(PathfindManager, BlendStart) == 0x1A4, "PathfindManager+0x1A4");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(PathfindManager, bBlendEnabled) == 0x1B0, "PathfindManager+0x1B0");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(PathfindManager, TargetPosition) == 0x1B4, "PathfindManager+0x1B4");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(PathfindManager, Owner) == 0x1C0, "PathfindManager+0x1C0 Owner");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(PathfindManager, OwnerType) == 0x1C4, "PathfindManager+0x1C4");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(PathfindManager, Watcher1C8) == 0x1C8, "PathfindManager+0x1C8");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(PathfindManager, Field_1D0) == 0x1D0, "PathfindManager+0x1D0");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(PathfindManager, Timer1E0) == 0x1E0, "PathfindManager+0x1E0");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(PathfindManager, MaxEngineSpeed) == 0x1F4, "PathfindManager+0x1F4");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(PathfindManager, CachedTargetPosition) == 0x200, "PathfindManager+0x200");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(PathfindManager, Timer20C) == 0x20C, "PathfindManager+0x20C");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(PathfindManager, Field_214) == 0x214, "PathfindManager+0x214");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(PathfindManager, Watcher218) == 0x218, "PathfindManager+0x218");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(PathfindManager, Field_238) == 0x238, "PathfindManager+0x238");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(PathfindManager, Field_244) == 0x244, "PathfindManager+0x244");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(PathfindManager, Flag245) == 0x245, "PathfindManager+0x245");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(PathfindManager, Field_248) == 0x248, "PathfindManager+0x248");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(PathfindManager, Field_250) == 0x250, "PathfindManager+0x250");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(PathfindManager, Field_255) == 0x255, "PathfindManager+0x255");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(PathfindManager, CachedObstacleId) == 0x260, "PathfindManager+0x260");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(PathfindManager, bHasCachedObstacle) == 0x264, "PathfindManager+0x264");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(PathfindManager, Avoidance) == 0x268, "PathfindManager+0x268 Avoidance");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(PathfindManager, Avoidance) + offsetof(ObstacleAvoidance, HasContact) == 0x574,
               "PathfindManager+0x574 Avoidance.HasContact (FUN_062de160)");
+#endif
+#ifndef FL_PORT
 static_assert(sizeof(PathfindManager) == 0x580,
     "PathfindManager must match retail's operator_new(0x580) at .text:062d2327");
+#endif
 
 // FUN_062db7c0 (sole caller FUN_062d2830 at .text:062d2879), thiscall on the
 // PathfindManager, `RET 4`. With a database: Avoidance.PhysSystemId (+0x26C) =

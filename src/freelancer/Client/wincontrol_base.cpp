@@ -311,7 +311,7 @@ bool WinControl::MouseEvent(FWin3DMouseEvent const* Event)
     return HitTest(Win3DGetMouseRay(Ray));
 }
 
-bool WinControl::Slot23(unsigned Msg, unsigned /*A*/, unsigned /*B*/)
+bool WinControl::Slot23(unsigned Msg, uintptr_t /*A*/, uintptr_t /*B*/)
 {
     // FUN_005a0840.
     if (Msg == 0xef01)
@@ -478,7 +478,7 @@ void WinControl::ShowToolTip()
     FToolTipHoverInfo Info;
     Info.AuxField = 0;                // +0x44
     Info.bLive = 0;                   // +0x60
-    Info.Ids = static_cast<int>(reinterpret_cast<intptr_t>(this)); // +0x00
+    Info.Ids = reinterpret_cast<intptr_t>(this); // +0x00
     Info.IdsAlt = ToolTipIds;         // +0x04 <- +0xcc
     NnToolTipFeedHover(&Info);        // FUN_004be370
 

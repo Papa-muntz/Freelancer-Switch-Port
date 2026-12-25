@@ -140,11 +140,13 @@ struct FShadingPropertyRecord
     FShadingPropertyValue Saved;            // +0x38
 };
 
+#if defined(_M_IX86) || (defined(_WIN32) && !defined(FL_PORT))
 static_assert(sizeof(FShadingPropertyValue) == 0x14, "retail typed property value stride");
 static_assert(offsetof(FShadingPropertyRecord, Current) == 0x10, "property current +0x10");
 static_assert(offsetof(FShadingPropertyRecord, Default) == 0x24, "property default +0x24");
 static_assert(offsetof(FShadingPropertyRecord, Saved) == 0x38, "property saved +0x38");
 static_assert(sizeof(FShadingPropertyRecord) == 0x4C, "retail property record stride");
+#endif
 
 static const char kIidImaData[] = "IMAData";
 static const char kIidImaInstance[] = "IMAInstance";
@@ -261,7 +263,9 @@ struct FMaKeyBlock
     FMaKey* Keys;        // +C MAKeys
 };
 
+#if defined(_M_IX86) || (defined(_WIN32) && !defined(FL_PORT))
 static_assert(offsetof(FMaKeyBlock, Keys) == 0x0C, "key block +C");
+#endif
 
 class IImaData : public IDAComponent
 {

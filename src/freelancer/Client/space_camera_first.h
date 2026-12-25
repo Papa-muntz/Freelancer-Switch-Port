@@ -55,15 +55,33 @@ struct FFirstPersonCamera : FHudCamera
 };
 
 // The third-person camera sits at controller + 0x1b0 and this one at + 0x00c.
+#ifndef FL_PORT
 static_assert(sizeof(FFirstPersonCamera) == 0x1a4, "FFirstPersonCamera must be 0x1a4");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FFirstPersonCamera, PositionA) == 0x100, "FP +0x100");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FFirstPersonCamera, OrientationA) == 0x10c, "FP +0x10c");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FFirstPersonCamera, HeadPosition) == 0x130, "FP +0x130");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FFirstPersonCamera, HeadOrientation) == 0x13c, "FP +0x13c");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FFirstPersonCamera, PositionC) == 0x160, "FP +0x160");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FFirstPersonCamera, OrientationC) == 0x16c, "FP +0x16c");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FFirstPersonCamera, Mesh) == 0x190, "FP +0x190");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FFirstPersonCamera, bFlag1A0) == 0x1a0, "FP +0x1a0");
+#endif
 
 // [Cockpit] head_turn, which retail keeps in two globals rather than on the camera --
 // DAT_006135a0 and DAT_006135a4 (.data 30.0f / 25.0f; written by the loader, read by nothing).

@@ -1,0 +1,247 @@
+# Roadmap — Freelancer Nintendo Switch Port
+
+> Единственный источник правды по задачам доведения порта до играбельного Single-Player (New Game) на Nintendo Switch.
+> Все задачи расположены в порядке выполнения.
+
+---
+
+## Этап 1 — Стабильность, жизненный цикл Switch и базовый вывод (`RPSDL`)
+
+### T-001 — Исправить `SwitchOnAtExit`, вызов `SDL_Quit()` и буферизацию логов
+- **Статус:** `done`
+- **Приоритет:** Critical
+- **Зависимости:** нет
+- **Цель:** Устранить потенциальный бесконечный цикл дописывания `fl_switch.log` при аварийном выходе, обеспечить корректное завершение SDL при штатном выходе и снизить нагрузку на FAT32 от небуферизованного вывода.
+- **Затронутые файлы:** `src/freelancer/main_port.cpp`
+- **Критерии приёмки:**
+  - Перед `consoleInit(nullptr)` в `SwitchOnAtExit()` `stdout` восстановлен на исходный дескриптор консоли (аварийный текст и дамп лога видны на экране Switch, а не дописываются обратно в `fl_switch.log`).
+  - `SDL_Quit()` вызывается при **любом** завершении (включая `exitCode == 0`), до `romfsExit()`.
+  - `stdout`/`stderr` переведены на строчную буферизацию (`_IOLBF`) или малый буфер с `fflush`/`fsync` на вехах инициализации и при ошибках.
+
+### T-002 — Синхронизировать путь сохранений `SHGetSpecialFolderPathA` с `VFS_GetRoot()`
+- **Статус:** `done`
+- **Приоритет:** High
+- **Зависимости:** нет
+- **Цель:** Сделать так, чтобы профили и сохранения всегда писались в `<appDir>/saves` рядом с запущенным `.nro`, а не в захардкоженный путь `sdmc:/switch/freelancer/saves`.
+- **Затронутые файлы:** `src/compat/shlobj.h`, `src/compat/fl_vfs.h`, `src/compat/fl_vfs.cpp`
+- **Критерии приёмки:**
+  - В `fl_vfs.h`/`.cpp` экспортируется `VFS_GetRoot()`.
+  - `SHGetSpecialFolderPathA` формирует путь `<VFS_GetRoot()>/saves` и гарантирует рекурсивное создание каталогов для `My Games/Freelancer`.
+
+### T-003 — Починить критические баги GLES2 в `RPSDL` (`uMVP`, `XYZRHW`, `glViewport`)
+- **Статус:** `done`
+- **Приоритет:** Critical
+- **Зависимости:** нет
+- **Цель:** Убрать невалидные для OpenGL ES 2.0 вызовы и обеспечить корректный вывод 2D-интерфейса и sub-viewport'ов.
+- **Затронутые файлы:** `src/RPSDL/RPSDL.cpp`
+- **Критерии приёмки:**
+  - В `DrawGl` матрица `mvp` транспонируется в локальный столбец-мажорный `float mvpT[16]` и передаётся в `glUniformMatrix4fv(..., 1, GL_FALSE, mvpT)` (убрано невалидное для GLES2 `GL_TRUE`).
+  - При флаге вершины `D3DFVF_XYZRHW` (`kFvfXyzRhw`) в `uMVP` загружается ортографическая проекция экранных координат `[vpX, vpX+vpW] -> [-1,1]`, `[vpY, vpY+vpH] -> [1,-1]`, `z: [0,1] -> [-1,1]`.
+  - В `SetViewport` координата Y переворачивается для OpenGL: `glViewport(X, winH_ - (Y + H), W, H)`.
+
+---
+
+## Этап 2 — Загрузка данных (`DATA/`), файловый маппинг и 64-битные ошибки (AArch64 LP64)
+
+### T-004 — Починить `CreateFileMappingA`, `MapViewOfFile` и `UnmapViewOfFile`
+- **Статус:** `done`
+- **Приоритет:** Critical
+- **Зависимости:** нет
+- **Цель:** Устранить чтение закрытых файловых дескрипторов, гонки смещения чтения и тихий возврат неинициализированной памяти, из-за которых INI-файлы (`SOLAR`, `SHIPS`, `UNIVERSE`, `FX`, `INTERFACE`) открываются без заголовков.
+- **Затронутые файлы:** `src/compat/fl_win32_file.cpp`
+- **Критерии приёмки:**
+  - `CreateFileMappingA` дублирует fd через `dup(fileH->fd)` (и закрывает его в `CloseHandle` для `HandleType::Mapping`), а также поддерживает анонимный маппинг для `INVALID_HANDLE_VALUE` через `calloc`.
+  - `MapViewOfFile` использует `pread()` вместо `lseek`/`read` и проверяет `totalRead == len` (при ошибке/`n < 0`/коротком чтении логирует `errno`, `totalRead`, `len`, освобождает память и возвращает `nullptr`).
+  - `UnmapViewOfFile` сбрасывает изменённые страницы на диск через `pwrite()` для `FILE_MAP_WRITE`.
+  - Проверено на Switch, что `DATA/UNIVERSE/universe.ini`, `SOLAR/solararch.ini`, `SHIPS/shiparch.ini`, `INTERFACE/keymap.ini` либо корректно читаются, либо логируют точную причину I/O на SD-карте.
+
+### T-005 — Починить 64-битные смещения структур и размеры аллокаций в клиенте
+- **Статус:** `done`
+- **Приоритет:** Critical
+- **Зависимости:** нет
+- **Цель:** Устранить ошибки доступа к полям по 32-битным смещениям и недоаллокации памяти под 64-битные структуры.
+- **Затронутые файлы:** `src/freelancer/Client/menu_sound_arch.cpp`, `src/freelancer/Client/input_manager.cpp`, `src/freelancer/Client/main.cpp`
+- **Критерии приёмки:**
+  - `ArchResolveLod` в `menu_sound_arch.cpp` использует `Arch->Lod[Lod - 1]` (с проверкой `Lod <= 2`) вместо `Arch + 0x18 + Lod * 4`; из лога исчезает `unknown Sound archetype '0xbf800000'` / `lod2 = 0xbf800000`.
+  - `LoadCursors` в `input_manager.cpp` выделяет `new FMouseCursor` / `operator new(sizeof(FMouseCursor))` вместо `operator new(0x90)` (реальный размер на LP64 — `0x98`).
+  - Crash-block в `Client/main.cpp` не записывает 8-байтные `HANDLE`/`void*` по 4-байтным смещениям (`+0x10`, `+0x14`, `+0x1c`...).
+
+### T-006 — Починить `wchar_t` (4B) vs UTF-16LE (2B) переполнения буферов и касты
+- **Статус:** `done`
+- **Приоритет:** Critical
+- **Зависимости:** нет
+- **Цель:** Устранить 2x переполнения кучи и искажение строк из-за того, что на Switch `sizeof(wchar_t) == 4`, а retail-буферы и ресурсы (`RT_STRING`, RDL) рассчитаны на 2-байтный UTF-16LE.
+- **Затронутые файлы:** `src/freelancer/Client/ui_page_desc.cpp`, `src/freelancer/Client/font_string.cpp`, `src/freelancer/Client/ids_rdl.cpp`, `src/Common/common_marshalbuffer.cpp`, `src/Common/common_rdlio.cpp`
+- **Критерии приёмки:**
+  - В `ui_page_desc.cpp` и `font_string.cpp` выделение буферов под `wchar_t*` использует `sizeof(wchar_t)` вместо `* 2`.
+  - В `common_marshalbuffer.cpp` чтение UTF-16 строки декодирует `uint16_t` в `wchar_t` корректной длины; `get_image(unsigned long*)` (и смежные методы) не оставляет старшие 4 байта неинициализированными на LP64.
+  - В `ids_rdl.cpp` и `common_rdlio.cpp` нет прямого каста бинарного UTF-16LE в `wchar_t*` с вызовом `wcslen`/`wcsncpy` — используется явная конвертация `uint16_t <-> wchar_t`.
+
+### T-007 — Починить сравнения 64-битных хэндлов/размеров с `0xFFFFFFFFu` и 32-битные обрезания указателей
+- **Статус:** `done`
+- **Приоритет:** Critical
+- **Зависимости:** нет
+- **Цель:** Исключить пропуск невалидных хэндлов `(unsigned long)-1` и повреждение 64-битных указателей при касте к `int`/`unsigned int`.
+- **Затронутые файлы:** `src/SoundStreamer/SoundStreamer.cpp`, `src/RPSDL/RPSDL.cpp`, `src/freelancer/Client/space_scene_obj_draw.cpp` (и аудит остальных ~40 кастов указателей в `Client`/`Common`/`Thorn`)
+- **Критерии приёмки:**
+  - В `SoundStreamer.cpp` и `RPSDL.cpp` все проверки `unsigned long` хэндлов/размеров используют `static_cast<unsigned long>(-1)` (или `INVALID_FILE_SIZE`) вместо `0xFFFFFFFFu`.
+  - В `space_scene_obj_draw.cpp` убрано обрезание `FEngineLight*` до `int` в пространственной сетке источников света; опасные 32-битные усечения указателей (в т.ч. `cargo_bar_control.cpp`, `nn_inventory.cpp`, `nn_navmap_update.cpp`, `wincontrol_base.cpp`, `common_scriptbehavior.cpp`, `ThornScene.cpp`) заменены на `uintptr_t`/индексы.
+
+---
+
+## Этап 3 — Статический реестр DLL и интеграция модулей Single-Player
+
+### T-008 — Реализовать статический реестр модулей и экспортов в `src/compat`
+- **Статус:** `done`
+- **Приоритет:** Critical
+- **Зависимости:** нет
+- **Цель:** Заставить `LoadLibraryA` и `GetProcAddress` на Switch резолвить статически слинкованные модули (`freelancer`, `server.dll`/`rpclocal.dll`, `content.dll`) и подготовить CRT-шимы для `Server`/`Content`.
+- **Затронутые файлы:** `src/compat/fl_compat.cpp`, `src/compat/windows.h`, `src/freelancer/Client/server_connect.cpp`
+- **Критерии приёмки:**
+  - В `fl_compat.cpp` реализована регистрация статических модулей (регистронезависимо по базовому имени) с уникальными sentinel `HMODULE` и таблицей `(HMODULE, procName) -> FARPROC` (с учётом Construct-On-First-Use).
+  - Модуль `"freelancer"` / `"./freelancer"` зарегистрирован с `GetClientInterface` и `GetChatClientInterface`.
+  - В `windows.h` добавлены безопасные шимы `strncpy_s` и `_TRUNCATE`.
+
+### T-009 — Включить `-Wl,--gc-sections` и настроить стек/кучу `libnx`
+- **Статус:** `done`
+- **Приоритет:** Medium
+- **Зависимости:** нет
+- **Цель:** Включить удаление неиспользуемого кода линкером перед добавлением ~150K LOC новых модулей и проверить лимиты памяти NRO.
+- **Затронутые файлы:** `switch.cmake`, `src/freelancer/main_port.cpp`
+- **Критерии приёмки:**
+  - В `CMAKE_EXE_LINKER_FLAGS_INIT` (`switch.cmake`) добавлен `-Wl,--gc-sections`.
+  - Проверен размер бинарника `freelancer.nro` и при необходимости заданы параметры стека/кучи `libnx` с учётом больших стековых буферов и таблиц вселенной.
+
+### T-010 — Интегрировать модуль `src/flmaterials`
+- **Статус:** `done`
+- **Приоритет:** High
+- **Зависимости:** `T-008`
+- **Цель:** Зарегистрировать 19 фабрик материалов и компонент движка `FLAppearance`.
+- **Затронутые файлы:** `CMakeLists.txt`, `src/flmaterials/CMakeLists.txt`, `src/flmaterials/flmaterials.cpp`, `src/flmaterials/MaterialImpl.cpp`, `src/freelancer/CMakeLists.txt`, `src/freelancer/main_port.cpp`
+- **Критерии приёмки:**
+  - Заменена x86 `__asm`-вставка в `MaterialImpl.cpp` (`FlmWireColorByte`) на переносимый C++.
+  - Добавлены `DllMain_flmaterials` / `Init_flmaterials()`, вызванная в `main_port.cpp` до `WinMain()`.
+  - Из лога исчезает ошибка `aggregation of 'FLAppearance' [] returned [FAILED]`.
+
+### T-011 — Интегрировать модуль `src/alchemy`
+- **Статус:** `done`
+- **Приоритет:** High
+- **Зависимости:** `T-008`
+- **Цель:** Включить систему эффектов и частиц (`Alchemy` + `FxRuntime`) и убрать ошибку `missing DA component (IAlchemy)`.
+- **Затронутые файлы:** `CMakeLists.txt`, `src/alchemy/CMakeLists.txt`, `src/alchemy/alchemy.cpp`, `src/alchemy/alchemy_common.cpp`, `src/alchemy/alchemy_alchemy.cpp`, `src/alchemy/alchemy_effectobject.cpp`, `src/alchemy/alchemy_effectlibrary.cpp`, `src/freelancer/CMakeLists.txt`, `src/freelancer/main_port.cpp`
+- **Критерии приёмки:**
+  - В `alchemy_common.cpp` x86 `__asm`/SSE/CPUID заменены на `cosf`/`sinf`.
+  - Все 7 `reinterpret_cast<unsigned int>` в `alchemy_*.cpp` заменены на `uintptr_t` или безопасные хэндлы.
+  - Добавлена `Init_alchemy()` и вызвана в `main_port.cpp`.
+  - Компоненты `Alchemy` и `FxRuntime` загружаются со статусом `[OK]`, `missing DA component (IAlchemy)` не возникает.
+
+### T-012 — Интегрировать модуль `src/Deformable2`
+- **Статус:** `done`
+- **Приоритет:** High
+- **Зависимости:** `T-008`
+- **Цель:** Подключить скелетную анимацию персонажей и компонент движка `Deformable`.
+- **Затронутые файлы:** `CMakeLists.txt`, `src/Deformable2/CMakeLists.txt`, `src/Deformable2/Deformable2.cpp`, `src/freelancer/CMakeLists.txt`, `src/freelancer/main_port.cpp`
+- **Критерии приёмки:**
+  - 32-битные pointer-sized `static_assert` в `Deformable2` защищены `#ifndef FL_PORT`.
+  - Проверена обработка `D3DRS_INDEXEDVERTEXBLENDENABLE` / `D3DRS_VERTEXBLEND` / `SetWorldN` в `RPSDL` (без падений/ошибок).
+  - Добавлена `Init_deformable2()` в `main_port.cpp`; компонент `Deformable` загружается со статусом `[OK]`.
+
+### T-013 — Интегрировать `src/Server` напрямую в одном процессе (в обход `rpclocal`)
+- **Статус:** `done`
+- **Приоритет:** Critical
+- **Зависимости:** `T-008`, `T-009`
+- **Цель:** Подключить игровой сервер для одиночной игры, направив запросы `rpclocal.dll`/`Server.dll` напрямую в статический `Server`.
+- **Затронутые файлы:** `CMakeLists.txt`, `src/Server/CMakeLists.txt`, `src/Server/IServerImpl.cpp`, `src/freelancer/CMakeLists.txt`, `src/freelancer/main_port.cpp`, `src/compat/fl_compat.cpp`
+- **Критерии приёмки:**
+  - `src/Server` компилируется под AArch64 без ошибок и линкуется в `freelancer_client`.
+  - `DllMain` в `IServerImpl.cpp` изолирован под `FL_PORT` в `Init_server()`; в статическом реестре зарегистрированы `"server.dll"` и алиас `"rpclocal.dll"` с экспортами `GetServerInterface` и `GetChatServerInterface`.
+  - Из лога исчезает `Connect - missing server exports in rpclocal.dll`, клиент успешно связывается с сервером (при обнаружении проблем реентерабельности `Server` ↔ `IClient` добавляется тонкая pointer-safe очередь).
+
+### T-014 — Интегрировать `src/Content` (`Content.dll`)
+- **Статус:** `done`
+- **Приоритет:** Critical
+- **Зависимости:** `T-008`, `T-013`
+- **Цель:** Подключить контроллеры мира, спавна, баз и сюжетных миссий (`[Initial SP DLLs]`), чтобы запускалась New Game.
+- **Затронутые файлы:** `CMakeLists.txt`, `src/Content/CMakeLists.txt`, `src/Content/Content.cpp`, `src/freelancer/CMakeLists.txt`, `src/freelancer/main_port.cpp`, `src/compat/fl_compat.cpp`
+- **Критерии приёмки:**
+  - `src/Content` собирается и линкуется в `freelancer_client`, `DllMain` переведён в `Init_content()`.
+  - `"content.dll"` зарегистрирован в статическом реестре с `CreateInstance` и `DestroyInstance`.
+  - `Server::Startup` успешно инстанцирует `GameSupport`, `SpaceSupport`, `BaseSupport`, `StoryLauncher`, `SpacePop`, `BasePop`; в New Game загружается первая сцена/база и космос.
+
+---
+
+## Этап 4 — Играбельность, ввод, звук, графика, синхронизация и порядок в репозитории
+
+### T-015 — Подключить `SwitchInput` к Win32-сообщениям и режиму полёта
+- **Статус:** `done`
+- **Приоритет:** Critical
+- **Зависимости:** нет
+- **Цель:** Сделать игру управляемой с Joy-Con / Pro Controller и тачскрина как в меню, так и в космосе.
+- **Затронутые файлы:** `src/InputSDL/SwitchInput.cpp`, `src/InputSDL/dinput_sdl.cpp`, `src/compat/windows.h`, `src/freelancer/Client/` (места переключения в режим полёта и текста)
+- **Критерии приёмки:**
+  - Реализована минимальная очередь Win32-сообщений (`PeekMessageA`/`GetMessageA`) с инъекцией клавиш от `SwitchInput` (`B` / `+` -> `VK_ESCAPE`, D-Pad, хоткеи, и экранная клавиатура `swkbdShow` при необходимости).
+  - Клиент вызывает `SetMode(InputMode::Flight)`, `GetFlightState()` и `ConsumeMenuActions()` в космосе.
+  - При отключении контроллера (`SDL_CONTROLLERDEVICEREMOVED`) сбрасываются оси/кнопки; обрабатываются `SDL_WINDOWEVENT` (`SIZE_CHANGED`, `FOCUS_LOST`) и `appletHook` (`OnOperationMode`, `OnFocusState`); `DrainPointerEvents()` не теряет избыточные события.
+
+### T-016 — Починить звук и потоковое воспроизведение в `dsound_sdl.cpp`
+- **Статус:** `done`
+- **Приоритет:** High
+- **Зависимости:** нет
+- **Цель:** Устранить гонки данных в аудиопотоке, включить декодирование MP3-музыки/речи и уведомления стриминга.
+- **Затронутые файлы:** `src/compat/dsound_sdl.cpp`
+- **Критерии приёмки:**
+  - Все мутаторы/геттеры (`Lock`, `Unlock`, `SetVolume`, `SetPan`, `SetFrequency`, `SetFormat`, `SetPosition`, `SetAllParameters`, `SetListener`, `GetStatus`, `SetNotificationPositions`) синхронизированы через `owner_->Mutex()`.
+  - `MixInto` сигнализирует события `notifies_` при пересечении `dwOffset`, чтобы `SoundStreamer` не зависал.
+  - В `acmStreamConvert` подключён MP3-декодер (`dr_mp3` или `minimp3`) вместо `memset(0)`.
+  - `MixInto` учитывает ориентацию слушателя (`vOrientFront`/`vOrientTop`) для 3D L/R панорамирования; `MixAudio` переиспользует заранее выделенный буфер `accum_` без аллокаций в коллбэке.
+
+### T-017 — Доработать Fixed-Function рендер, сжатие текстур и производительность `RPSDL`
+- **Статус:** `todo`
+- **Приоритет:** High
+- **Зависимости:** `T-003`
+- **Цель:** Обеспечить корректное отображение 3D-сцены, эффектов и интерфейса на Tegra X1 с экономией RAM/VRAM.
+- **Затронутые файлы:** `src/RPSDL/RPSDL.cpp`, `src/RPSDL/TexDecode.cpp`
+- **Критерии приёмки:**
+  - Реализованы `D3DRS_CULLMODE`, alpha-test (`discard` в фрагментном шейдере), туман (`FOG`), базовое освещение (`D3DRS_LIGHTING`/`lights_`/нормали), мультитекстурирование / `texTransform_` и мипмапы (`Level != 0`).
+  - При наличии `GL_EXT_texture_compression_s3tc` DXT1/3/5 грузятся через `glCompressedTexImage2D` (с `TexDecode.cpp` как fallback) и нативные 16-битные форматы; `FTextureObj::rgba` освобождается после `glTexImage2D`.
+  - Добавлен кэш GL-состояний, убраны лишние `glTexParameteri` на каждый draw, динамические буферы переведены на кольцевой `glBufferSubData`; исправлено освобождение `FRPSDL::Release()` и обработка смены разрешения 1280×720 ↔ 1920×1080 при докинге.
+
+### T-018 — Починить VFS, синхронизацию, потоки и заглушки `src/compat`
+- **Статус:** `todo`
+- **Приоритет:** High
+- **Зависимости:** нет
+- **Цель:** Ускорить работу с FAT32 на SD-карте, устранить риски дедлоков/падений в потоках и поправить оставшиеся Win32-заглушки.
+- **Затронутые файлы:** `src/compat/fl_vfs.cpp`, `src/compat/fl_win32_sync.cpp`, `src/compat/fl_compat.cpp`, `src/compat/windows.h`
+- **Критерии приёмки:**
+  - `VFS_ResolvePath` проверяет `CaseCache()` до `StatExists`, кэширует отрицательные результаты и не дописывает `VfsRoot`/`romfs:/` перед путями с `":/"`.
+  - В `fl_win32_sync.cpp` хэндлы валидируются через `SyncObjects()`; `CreateThread` задаёт стек (`>= 256 KB`), core affinity и уникальные `ThreadId`; `CloseHandle` делает `detach` вместо блокирующего `join`; `WaitForSingleObject` на потоке учитывает `dwMilliseconds`; `WaitForMultipleObjects` работает без 2ms-поллинга.
+  - Поправлены `SearchPathA` (через `VFS_ResolvePath`), `_splitpath` (для `sdmc:/`/`romfs:/`), `GetTempPathA`, `MultiByteToWideChar` (UTF-8), `_swprintf`, заглушки реестра (`Reg*` в памяти/файле для account ID) и перенесён `g_StartTime` внутрь функции `timeGetTime()`.
+
+### T-019 — Устранить нарушения Construct-On-First-Use (19 file-scope STL-глобалов)
+- **Статус:** `todo`
+- **Приоритет:** Medium
+- **Зависимости:** нет
+- **Цель:** Полностью исключить риск Static Initialization Order Fiasco в статически слинкованном бинарнике.
+- **Затронутые файлы:** `src/RendComp/VMeshLibrary.cpp`, `src/Common/common_renderdisplaylist.cpp`, `src/Common/common_textrender.cpp`, `src/freelancer/main_port.cpp`, файлы в `src/freelancer/Client/` (`client_fuse.cpp`, `font_string.cpp`, `best_path.cpp`, `chat_init.cpp`, `commodity_by_base.cpp` и др.)
+- **Критерии приёмки:**
+  - Все 19 file-scope `std::map`/`std::vector`/`std::string` и `g_StartTime` обёрнуты в accessor-функции с `static T& Instance()`.
+
+### T-020 — Навести порядок в Git и `.gitignore`
+- **Статус:** `done`
+- **Приоритет:** Medium
+- **Зависимости:** нет
+- **Цель:** Зафиксировать всю проделанную работу по Switch-порту в Git и исключить случайный коммит гигабайтных дубликатов данных.
+- **Затронутые файлы:** `.gitignore`
+- **Критерии приёмки:**
+  - В `.gitignore` добавлены `DATA 2/`, `src/DATA.zip` (и `build_switch/` при необходимости).
+  - Новые и изменённые файлы Switch-порта (`CMakeLists.txt`, `switch.cmake`, `src/compat/`, `src/RPSDL/`, `src/InputSDL/`, `docs/`, `AGENTS.md` и правки в модулях) готовы к коммиту без мусорных артефактов.
+
+---
+
+## Вопросы ко мне
+
+1. **Содержимое `sdmc:/switch/freelancer/DATA/` на карте памяти Switch:** в логе `build_switch/fl_switch.log` файлы из `DATA/EQUIPMENT/` и `DATA/AUDIO/` прочитались успешно, а файлы из `DATA/SOLAR/`, `DATA/SHIPS/`, `DATA/UNIVERSE/`, `DATA/FX/`, `DATA/INTERFACE/` и `mouse.ini` открылись с 0 найденных секций (хотя в локальной папке `DATA/` на Mac они валидные). Нужно проверить на SD-карте, совпадают ли эти файлы с локальной `DATA/` или повреждены при копировании (а также проверить диагностику после исправления `MapViewOfFile` в `T-004`).
+2. **Режим запуска на Switch (Title Override vs Applet Mode):** ориентируемся только на запуск через Title Override (полный доступ к RAM), или нужна поддержка Applet Mode с жёстким лимитом памяти?
+3. **Оформление `.nro` (`NACP` и иконка):** оставлять дефолтную иконку `libnx` (`default_icon.jpg`) и текущие метаданные `"Freelancer"` / `"Digital Anvil / FreelancerDecomp"` / `"1.1.0"`, или подготовите кастомную иконку/подпись?
+4. **Мультиплеер в будущем:** остаётся ли приоритетом строго Single-Player, или в дальнейшем планируется портировать `zlib`, `Remote*`, `FLServer` и `rpclocal`?
+5. **Раскладка управления в полёте (`T-015`):** какую схему управления на Joy-Con / Pro Controller вы предпочитаете для `InputMode::Flight` (прицеливание правым/левым стиком, газ/стрейф, стрельба, круиз, наведение)?

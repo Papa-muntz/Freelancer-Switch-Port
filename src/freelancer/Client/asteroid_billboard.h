@@ -54,7 +54,9 @@ struct FBillboardSavedVertex
     float V;            // +0x14
 };
 
+#ifndef FL_PORT
 static_assert(sizeof(FBillboardSavedVertex) == 0x18, "saved vertex 0x18");
+#endif
 
 // DAT_006797d0, 0x84 bytes.
 class FAsteroidBillboardBatch

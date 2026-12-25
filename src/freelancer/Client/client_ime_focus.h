@@ -31,9 +31,15 @@ struct ClientIMEFocus : public IMEFocus
 };
 #pragma pack(pop)
 
+#ifndef FL_PORT
 static_assert(sizeof(IMEFocus) == 0x18, "IMEFocus base 0x18");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(ClientIMEFocus, ConfirmText) == 0x18, "Confirm at +0x18");
+#endif
+#ifndef FL_PORT
 static_assert(sizeof(ClientIMEFocus) == 0x1c, "client wrapper 0x1c");
+#endif
 
 IMEFocus* EnsureClientIMEFocus();
 

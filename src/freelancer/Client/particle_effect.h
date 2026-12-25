@@ -45,11 +45,21 @@ struct FParticleEffect : FEffectBase
     float Float80;                 // +0x80  = 1.0; the ALCHEMY_LOD blend (FUN_0042dcd0)
 };
 
+#ifndef FL_PORT
 static_assert(sizeof(FParticleEffect) == 0x84, "ParticleEffect 0x84");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FParticleEffect, Vis) == 0x04, "Vis @ +0x04");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FParticleEffect, FxEffect) == 0x6c, "FxEffect @ +0x6c");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FParticleEffect, FxNode) == 0x70, "FxNode @ +0x70");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FParticleEffect, Flags7C) == 0x7c, "Flags7C @ +0x7c");
+#endif
 
 // NPC cruise exhaust (FUN_00528980 local_58): sizeof 0x90 = ParticleEffect + float@+0x84.
 // Vtable PTR_FUN_005dd144 — Start/ArmDeath shared with trail; destroy = FUN_00528cc0
@@ -64,8 +74,12 @@ struct FParticleEffectCruise : FParticleEffect
     unsigned char Pad88[8];    // +0x88 … +0x8f — retail alloc 0x90
 };
 
+#ifndef FL_PORT
 static_assert(sizeof(FParticleEffectCruise) == 0x90, "ParticleEffectCruise 0x90");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FParticleEffectCruise, CruiseScale) == 0x84, "CruiseScale @ +0x84");
+#endif
 
 struct FJumpParticleEffect : FParticleEffect
 {
@@ -189,10 +203,18 @@ struct FCameraParticles : FEffectBase
     unsigned char Pad71[3];
     void* Camera;                  // +0x74  ctor 0; Start: FUN_0040f130 (the listener camera)
 };
+#ifndef FL_PORT
 static_assert(sizeof(FCameraParticles) == 0x78, "CameraParticles 0x78 (LAB_004f6e40)");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FCameraParticles, Timer) == 0x6c, "Timer @ +0x6c");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FCameraParticles, bStartOpaque) == 0x70, "bStartOpaque @ +0x70");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FCameraParticles, Camera) == 0x74, "Camera @ +0x74");
+#endif
 
 // FUN_004f8d00 (thiscall, no args) -- the CameraParticles constructor.
 void CameraParticlesConstruct(FCameraParticles* This);

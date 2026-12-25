@@ -553,10 +553,18 @@ IObjRW* FHudContactEntry::Object() const
 // HUD_ContactList
 // -------------------------------------------------------------------------------------------
 
+#ifndef FL_PORT
 static_assert(offsetof(HUD_ContactList, Tiles) == 0x368, "HUD_ContactList +0x368 tiles");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(HUD_ContactList, Icons) == 0x3ac, "HUD_ContactList +0x3ac icons");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(HUD_ContactList, Scroll) == 0x40c, "HUD_ContactList +0x40c scroll");
+#endif
+#ifndef FL_PORT
 static_assert(sizeof(FHudContactEntry) == 0x1c, "retail contact entry is 0x1c bytes");
+#endif
 
 HUD_ContactList::HUD_ContactList(INI_Reader& /*Reader*/)
 {

@@ -73,8 +73,10 @@ namespace
                 L"->->->Find beam hits:", L"->->->Dispatch hits:", L"->->World / FX:",
                 L"->->Sound:", L"->->Render:", L"->->Present:"
             };
+#ifndef FL_PORT
             static_assert(sizeof(Names) / sizeof(Names[0]) == G_SectionCount,
                           "one label per profiling section");
+#endif
             FontStringSetFont(&Units, SmallFont);
             FontStringSetText(&Units, L"ms.");
             for (int Index = 0; Index < G_SectionCount; ++Index)
@@ -176,8 +178,10 @@ void FClientPhysicsProfileScope::Stop()
         EClientTickSection::PhysicsSimUnits, EClientTickSection::PhysicsCommitHulls,
         EClientTickSection::PhysicsContacts, EClientTickSection::PhysicsSync
     };
+#ifndef FL_PORT
     static_assert(sizeof(Destinations) / sizeof(Destinations[0]) ==
                   static_cast<int>(EPhysicsTickSection::Count), "physics profile mapping");
+#endif
     for (int Index = 0; Index < static_cast<int>(EPhysicsTickSection::Count); ++Index)
         G_SectionTicks[static_cast<int>(Destinations[Index])] += Counters.Ticks[Index];
     bRunning = false;

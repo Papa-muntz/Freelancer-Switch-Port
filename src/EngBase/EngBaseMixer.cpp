@@ -10,6 +10,7 @@
 #include "EngBase.h"
 
 #include <cmath>
+#include <cstdint>
 #include <cstring>
 #include <new>
 
@@ -381,7 +382,7 @@ FMixerOverlay::FMixerOverlay(const FAnimBindOut* Desc)
         const unsigned long* Relative = G_AnimEngine->GetInstanceRelative(Desc->Instance);
         if (Relative != nullptr)                                 // 0661d68a
         {
-            Count = MixerJointValueCount(Relative[0]);           // 0661d68e..c5
+            Count = MixerJointValueCount(*(const uint32_t*)Relative);           // 0661d68e..c5
             G_AnimEngine->GetJointParams(Desc->Instance, 0, Values); // 0661d6c8..d6
         }
         // Relative == null leaves Count as operator new handed it over (0661d68c -> 0661d6dc);
@@ -675,7 +676,7 @@ void MixerWalkPlayback(FAnimationObject* Animation, const FAnimBindOut* Desc, FM
         {
             const unsigned long* Relative = G_AnimEngine->GetInstanceRelative(Desc->Instance);
             if (Relative != nullptr)
-                Kind = MixerJointValueCount(Relative[0]);
+                Kind = MixerJointValueCount(*(const uint32_t*)Relative);
         }
         else if (Desc->Kind == 1)                                // 06615548 -> 066155b9
             Kind = 7;

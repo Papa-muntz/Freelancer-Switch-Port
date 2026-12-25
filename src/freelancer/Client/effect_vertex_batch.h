@@ -29,7 +29,9 @@ struct FEffectVertex
     float V;              // +0x14
 };
 
+#ifndef FL_PORT
 static_assert(sizeof(FEffectVertex) == 0x18, "Effect vertex stride 0x18");
+#endif
 
 // Retail object starting at DAT_00674c7c. Methods take this; Effect.cpp uses the
 // global G_EffectVertexBatch.
@@ -58,7 +60,9 @@ struct FEffectVertexBatch
     float V;                      // +0x38  DAT_00674cb4
 };
 
+#ifndef FL_PORT
 static_assert(sizeof(FEffectVertexBatch) == 0x3C, "batch object 0x3C");
+#endif
 
 // DAT_00674c7c — Effect.cpp frame batch for beams / cross-billboards.
 extern FEffectVertexBatch G_EffectVertexBatch;

@@ -90,10 +90,10 @@ namespace
     // DAT_006164ec — soft-light 3DMathEngine cache (FUN_005b73e0).
     I3DMathEngine* G_SoftLightMath = nullptr;
 
-    FEngineLight* ListNext(FEngineLight const* L) { return reinterpret_cast<FEngineLight*>(static_cast<uintptr_t>(L->Field04)); }
-    FEngineLight* ListPrev(FEngineLight const* L) { return reinterpret_cast<FEngineLight*>(static_cast<uintptr_t>(L->Field08)); }
-    void SetListNext(FEngineLight* L, FEngineLight* V) { L->Field04 = static_cast<unsigned>(reinterpret_cast<uintptr_t>(V)); }
-    void SetListPrev(FEngineLight* L, FEngineLight* V) { L->Field08 = static_cast<unsigned>(reinterpret_cast<uintptr_t>(V)); }
+    FEngineLight* ListNext(FEngineLight const* L) { return reinterpret_cast<FEngineLight*>(L->Field04); }
+    FEngineLight* ListPrev(FEngineLight const* L) { return reinterpret_cast<FEngineLight*>(L->Field08); }
+    void SetListNext(FEngineLight* L, FEngineLight* V) { L->Field04 = reinterpret_cast<uintptr_t>(V); }
+    void SetListPrev(FEngineLight* L, FEngineLight* V) { L->Field08 = reinterpret_cast<uintptr_t>(V); }
 
     I3DMathEngine* AcquireSoftLightMath()
     {
@@ -1312,7 +1312,7 @@ namespace
     // CurrentFreeCount 0}, stored by the static initializer LAB_005374b0. FUN_00537a90 and
     // FUN_00537af0 allocate from it, FUN_005375a0 returns every deleted GameLight to it, and
     // FUN_00537ab0 shrinks it.
-    Heap G_GameLightHeap(0x12cu, -1);
+    Heap G_GameLightHeap(sizeof(FGameLight), -1);
 
 }
 

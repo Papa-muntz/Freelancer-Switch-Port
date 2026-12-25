@@ -144,11 +144,21 @@ namespace
         FMatrix Orient;      // +0x1c
         FVector Axis;        // +0x40
     };
+#ifndef FL_PORT
     static_assert(offsetof(FPhySysJointBlock, ParentPoint) == 0x04, "joint block +0x04");
+#endif
+#ifndef FL_PORT
     static_assert(offsetof(FPhySysJointBlock, ChildPoint) == 0x10, "joint block +0x10");
+#endif
+#ifndef FL_PORT
     static_assert(offsetof(FPhySysJointBlock, Orient) == 0x1c, "joint block +0x1c");
+#endif
+#ifndef FL_PORT
     static_assert(offsetof(FPhySysJointBlock, Axis) == 0x40, "joint block +0x40");
+#endif
+#ifndef FL_PORT
     static_assert(sizeof(FTransform) == 0x30, "the engine instance transform is 12 floats");
+#endif
 
     // FUN_06288860 (thiscall on M, RET 4): M = M * B through the math engine (+0x20), the
     // product copied back (REP MOVSD 9).

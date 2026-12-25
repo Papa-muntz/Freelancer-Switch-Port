@@ -86,6 +86,7 @@ namespace
     // Stores precede the next component source reads, including aliased calls.
     void MulVecByMatrix(FVector& Dst, const FMatrix& Matrix, const FVector& Source)
     {
+#if defined(_M_IX86)
         float* ResultVector = &Dst.X;
         const float* MatrixValues = &Matrix.D[0][0];
         const float* SourceVector = &Source.X;
@@ -123,12 +124,21 @@ namespace
             faddp st(1), st(0)
             fstp dword ptr [edx + 8]
         }
+#else
+        const float X = Matrix.D[0][0] * Source.X + Matrix.D[0][1] * Source.Y + Matrix.D[0][2] * Source.Z;
+        const float Y = Matrix.D[1][0] * Source.X + Matrix.D[1][1] * Source.Y + Matrix.D[1][2] * Source.Z;
+        const float Z = Matrix.D[2][0] * Source.X + Matrix.D[2][1] * Source.Y + Matrix.D[2][2] * Source.Z;
+        Dst.X = X;
+        Dst.Y = Y;
+        Dst.Z = Z;
+#endif
     }
 
     // LAB_06f718f0: shared InverseRotate/TransposeTransform body. Each
     // output float is stored before the next component reads the source.
     void MulVecByTranspose(FVector& Dst, const FMatrix& Matrix, const FVector& Source)
     {
+#if defined(_M_IX86)
         float* ResultVector = &Dst.X;
         const float* MatrixValues = &Matrix.D[0][0];
         const float* SourceVector = &Source.X;
@@ -166,6 +176,14 @@ namespace
             faddp st(1), st(0)
             fstp dword ptr [edx + 8]
         }
+#else
+        const float X = Matrix.D[0][0] * Source.X + Matrix.D[1][0] * Source.Y + Matrix.D[2][0] * Source.Z;
+        const float Y = Matrix.D[0][1] * Source.X + Matrix.D[1][1] * Source.Y + Matrix.D[2][1] * Source.Z;
+        const float Z = Matrix.D[0][2] * Source.X + Matrix.D[1][2] * Source.Y + Matrix.D[2][2] * Source.Z;
+        Dst.X = X;
+        Dst.Y = Y;
+        Dst.Z = Z;
+#endif
     }
 
     void TransposeMatrix(FMatrix& Dst, const FMatrix& Source)
@@ -614,12 +632,14 @@ namespace
 
     const int G_FastDotSavedOps[27] = {5, 5, 4, 5, 4, 3, 4, 3, 2, 5, 4, 3, 4, 3, 2, 3, 2, 1, 4, 3, 2, 3, 2, 1, 2, 1, 0};
 
+#if defined(_M_IX86)
     static_assert(offsetof(FFastDot, A) == 0, "FastDot A");
     static_assert(offsetof(FFastDot, B) == 4, "FastDot B");
     static_assert(offsetof(FFastDot, C) == 8, "FastDot C");
     static_assert(offsetof(FFastDot, Kernel) == 0xC, "retail kernel @ +0xC");
     static_assert(offsetof(FFastDot, SavedOps) == 0x10, "retail saved-ops @ +0x10");
     static_assert(sizeof(FFastDotKernel) == 4, "MSVC simple-class member pointer is a code address");
+#endif
 
     // Ordinary C++ member dispatch; the native result/store boundary is
     // checked against 71ab4..71ad2 and 72110..7213c.
@@ -734,7 +754,7 @@ struct FMathEngine final : I3DMathEngine, IComponentFactory
         if (Info == nullptr || Info->InterfaceName == nullptr)
             return GR_INVALID_PARMS;
 
-        if (Info->Size != sizeof(FMathDesc) ||
+        if ((Info->Size != 0xC && Info->Size != sizeof(FMathDesc)) ||
             std::memcmp(Info->InterfaceName, G_ComponentName, G_ComponentNameBytes) != 0)
             return GR_INTERFACE_UNSUPPORTED;
 
@@ -789,6 +809,7 @@ struct FMathEngine final : I3DMathEngine, IComponentFactory
 
     GENRESULT DACOM_API MulTransform(FTransform& Dst, const FTransform& A, const FTransform& B) override
     {
+#if defined(_M_IX86)
         // LAB_06f716f0: literal row/translation interleave and x87 sum order.
         // Input words are read after each output store, including aliased calls.
         float* ResultTransform = &Dst.Rotation.D[0][0];
@@ -912,11 +933,28 @@ struct FMathEngine final : I3DMathEngine, IComponentFactory
             xor eax, eax
             fstp dword ptr [edx + 02ch]
         }
+#else
+        FTransform Result;
+        for (int i = 0; i < 3; ++i)
+        {
+            for (int j = 0; j < 3; ++j)
+            {
+                Result.Rotation.D[i][j] = A.Rotation.D[i][0] * B.Rotation.D[0][j] +
+                                          A.Rotation.D[i][1] * B.Rotation.D[1][j] +
+                                          A.Rotation.D[i][2] * B.Rotation.D[2][j];
+            }
+        }
+        Result.Translation.X = A.Rotation.D[0][0] * B.Translation.X + A.Rotation.D[0][1] * B.Translation.Y + A.Rotation.D[0][2] * B.Translation.Z + A.Translation.X;
+        Result.Translation.Y = A.Rotation.D[1][0] * B.Translation.X + A.Rotation.D[1][1] * B.Translation.Y + A.Rotation.D[1][2] * B.Translation.Z + A.Translation.Y;
+        Result.Translation.Z = A.Rotation.D[2][0] * B.Translation.X + A.Rotation.D[2][1] * B.Translation.Y + A.Rotation.D[2][2] * B.Translation.Z + A.Translation.Z;
+        Dst = Result;
+#endif
         return GR_OK;
     }
 
     GENRESULT DACOM_API MulMatrix(FMatrix& Dst, const FMatrix& A, const FMatrix& B) override
     {
+#if defined(_M_IX86)
         // 71670..716e1: literal x87 loop, preserving product/add/store order
         // and immediate alias visibility between individual result writes.
         float* ResultMatrix = &Dst.D[0][0];
@@ -964,6 +1002,19 @@ struct FMathEngine final : I3DMathEngine, IComponentFactory
             fstp dword ptr [edx - 4]
             jnz MatrixRowLoop
         }
+#else
+        FMatrix Result;
+        for (int i = 0; i < 3; ++i)
+        {
+            for (int j = 0; j < 3; ++j)
+            {
+                Result.D[i][j] = A.D[i][0] * B.D[0][j] +
+                                 A.D[i][1] * B.D[1][j] +
+                                 A.D[i][2] * B.D[2][j];
+            }
+        }
+        Dst = Result;
+#endif
         return GR_OK;
     }
 
@@ -983,6 +1034,7 @@ struct FMathEngine final : I3DMathEngine, IComponentFactory
 
     GENRESULT DACOM_API TransformXform(FVector& Dst, const FTransform& Xform, const FVector& Source) override
     {
+#if defined(_M_IX86)
         // 71890..718ed: translation is added while each dot remains extended,
         // then that component is stored before the next source read.
         float* ResultVector = &Dst.X;
@@ -1024,6 +1076,14 @@ struct FMathEngine final : I3DMathEngine, IComponentFactory
             fadd dword ptr [eax + 2ch]
             fstp dword ptr [edx + 8]
         }
+#else
+        const float X = Xform.Rotation.D[0][0] * Source.X + Xform.Rotation.D[0][1] * Source.Y + Xform.Rotation.D[0][2] * Source.Z + Xform.Translation.X;
+        const float Y = Xform.Rotation.D[1][0] * Source.X + Xform.Rotation.D[1][1] * Source.Y + Xform.Rotation.D[1][2] * Source.Z + Xform.Translation.Y;
+        const float Z = Xform.Rotation.D[2][0] * Source.X + Xform.Rotation.D[2][1] * Source.Y + Xform.Rotation.D[2][2] * Source.Z + Xform.Translation.Z;
+        Dst.X = X;
+        Dst.Y = Y;
+        Dst.Z = Z;
+#endif
         return GR_OK;
     }
 
@@ -1099,6 +1159,7 @@ struct FMathEngine final : I3DMathEngine, IComponentFactory
 
     GENRESULT DACOM_API MatrixToQuaternion(FQuaternion& Dst, const FMatrix& Source) override
     {
+#if defined(_M_IX86)
         const FMatrix* SourceMatrix = &Source;
         FQuaternion* DestinationQuat = &Dst;
         const float Zero = 0.0f;
@@ -1203,11 +1264,44 @@ struct FMathEngine final : I3DMathEngine, IComponentFactory
             fstp st(0)
         MatrixQuatDone:
         }
+#else
+        const float Half = 0.5f;
+        static const int NextAxis[3] = {1, 2, 0};
+        const float Trace = Source.D[0][0] + Source.D[1][1] + Source.D[2][2];
+        if (Trace > 0.0f)
+        {
+            const float S = std::sqrt(Trace + 1.0f);
+            Dst.W = Half * S;
+            const float Mult = Half / S;
+            Dst.X = (Source.D[2][1] - Source.D[1][2]) * Mult;
+            Dst.Y = (Source.D[0][2] - Source.D[2][0]) * Mult;
+            Dst.Z = (Source.D[1][0] - Source.D[0][1]) * Mult;
+        }
+        else
+        {
+            int i = 0;
+            if (Source.D[1][1] > Source.D[0][0])
+                i = 1;
+            if (Source.D[2][2] > Source.D[i][i])
+                i = 2;
+            const int j = NextAxis[i];
+            const int k = NextAxis[j];
+
+            const float S = std::sqrt(Source.D[i][i] - (Source.D[j][j] + Source.D[k][k]) + 1.0f);
+            float* DstQ = &Dst.W;
+            DstQ[i + 1] = Half * S;
+            const float Mult = Half / S;
+            Dst.W = (Source.D[k][j] - Source.D[j][k]) * Mult;
+            DstQ[j + 1] = (Source.D[i][j] + Source.D[j][i]) * Mult;
+            DstQ[k + 1] = (Source.D[i][k] + Source.D[k][i]) * Mult;
+        }
+#endif
         return GR_OK;
     }
 
     GENRESULT DACOM_API QuaternionToMatrix(FMatrix& Dst, const FQuaternion& Quat) override
     {
+#if defined(_M_IX86)
         // 723c0..724c4: retain S/Xs and selected products on x87; the
         // asymmetric float scratch stores are part of the arithmetic contract.
         float Scratch[5];
@@ -1301,6 +1395,26 @@ struct FMathEngine final : I3DMathEngine, IComponentFactory
             fstp dword ptr [eax + 20h]
             fstp st(0)
         }
+#else
+        const float Norm = Quat.W * Quat.W + Quat.X * Quat.X + Quat.Y * Quat.Y + Quat.Z * Quat.Z;
+        const float S = 2.0f / Norm;
+        const float Xs = Quat.X * S, Ys = Quat.Y * S, Zs = Quat.Z * S;
+        const float Wx = Quat.W * Xs, Wy = Quat.W * Ys, Wz = Quat.W * Zs;
+        const float Xx = Quat.X * Xs, Xy = Quat.X * Ys, Xz = Quat.X * Zs;
+        const float Yy = Quat.Y * Ys, Yz = Quat.Y * Zs, Zz = Quat.Z * Zs;
+
+        Dst.D[0][0] = 1.0f - (Yy + Zz);
+        Dst.D[0][1] = Xy - Wz;
+        Dst.D[0][2] = Xz + Wy;
+
+        Dst.D[1][0] = Xy + Wz;
+        Dst.D[1][1] = 1.0f - (Xx + Zz);
+        Dst.D[1][2] = Yz - Wx;
+
+        Dst.D[2][0] = Xz - Wy;
+        Dst.D[2][1] = Yz + Wx;
+        Dst.D[2][2] = 1.0f - (Xx + Yy);
+#endif
         return GR_OK;
     }
 
@@ -1311,6 +1425,7 @@ struct FMathEngine final : I3DMathEngine, IComponentFactory
 
     GENRESULT DACOM_API QuatSlerpValue(FQuaternion& Dst, const FQuaternion& A, const FQuaternion& B, const float* T) override
     {
+#if defined(_M_IX86)
         // 724d0..725cb: normalized linear interpolation, literal x87 terms,
         // component store order and NaN hemisphere selection. Inputs may alias Dst.
         static const float Zero = 0.0f;
@@ -1413,6 +1528,32 @@ struct FMathEngine final : I3DMathEngine, IComponentFactory
             fmul dword ptr [eax + 0ch]
             fstp dword ptr [eax + 0ch]
         }
+#else
+        const float Dot = A.W * B.W + A.X * B.X + A.Y * B.Y + A.Z * B.Z;
+        FQuaternion Res;
+        const float t = *T;
+        if (Dot < 0.0f)
+        {
+            Res.W = A.W - (A.W + B.W) * t;
+            Res.X = A.X - (A.X + B.X) * t;
+            Res.Y = A.Y - (A.Y + B.Y) * t;
+            Res.Z = A.Z - (A.Z + B.Z) * t;
+        }
+        else
+        {
+            Res.W = A.W + (B.W - A.W) * t;
+            Res.X = A.X + (B.X - A.X) * t;
+            Res.Y = A.Y + (B.Y - A.Y) * t;
+            Res.Z = A.Z + (B.Z - A.Z) * t;
+        }
+
+        const float LenSq = Res.W * Res.W + Res.X * Res.X + Res.Y * Res.Y + Res.Z * Res.Z;
+        const float InvLen = 1.0f / std::sqrt(LenSq);
+        Dst.W = Res.W * InvLen;
+        Dst.X = Res.X * InvLen;
+        Dst.Y = Res.Y * InvLen;
+        Dst.Z = Res.Z * InvLen;
+#endif
         return GR_OK;
     }
 
@@ -1465,17 +1606,23 @@ struct FMathEngine final : I3DMathEngine, IComponentFactory
     }
 };
 
+#if defined(_M_IX86)
 static_assert(sizeof(FMathEngine) == 8, "retail DllMain allocates operator_new(8) — two vfptrs");
+#endif
 
-FMathEngine* G_Engine = nullptr;
+static FMathEngine* G_Engine = nullptr;
+
+#if defined(FL_PORT)
+#define DllMain DllMain_x86math
+#endif
 
 BOOL WINAPI DllMain(HINSTANCE Module, DWORD Reason, LPVOID /*Reserved*/)
 {
     if (Reason == DLL_PROCESS_ATTACH)
     {
         DisableThreadLibraryCalls(Module);
-        // FUN_06f71090: PUSH 8 / operator_new. Null → DAT=0, RET TRUE, no InvSqrt table.
-        void* Memory = ::operator new(8, std::nothrow);
+        // FUN_06f71090: operator_new for FMathEngine. Null → DAT=0, RET TRUE, no InvSqrt table.
+        void* Memory = ::operator new(sizeof(FMathEngine), std::nothrow);
         if (Memory == nullptr)
         {
             G_Engine = nullptr;
@@ -1488,8 +1635,13 @@ BOOL WINAPI DllMain(HINSTANCE Module, DWORD Reason, LPVOID /*Reserved*/)
         if (Dacom != nullptr)
         {
             Dacom->RegisterComponent(static_cast<IComponentFactory*>(G_Engine), G_ComponentName,
-                                     reinterpret_cast<void*>(G_RegisterPriority));
+                                     reinterpret_cast<void*>(static_cast<uintptr_t>(G_RegisterPriority)));
         }
     }
     return TRUE;
+}
+
+extern "C" void Init_x86math()
+{
+    DllMain(nullptr, DLL_PROCESS_ATTACH, nullptr);
 }

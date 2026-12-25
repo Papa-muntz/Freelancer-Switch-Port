@@ -1,0 +1,1875 @@
+#include "RPSDL.h"
+
+#include "dacom_iids.h"
+#include "readfile.h"
+
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <cstring>
+#include <vector>
+
+#ifdef RPSDL_HAVE_SDL2
+#include <SDL.h>
+#endif
+
+#ifdef RPSDL_HAVE_OPENGL
+#if defined(__APPLE__)
+#define GL_SILENCE_DEPRECATION
+#include <OpenGL/gl3.h>
+#elif defined(__SWITCH__)
+#include <GLES2/gl2.h>
+#else
+#include <GL/gl.h>
+#endif
+#endif
+
+namespace rpsdl {
+
+namespace {
+
+constexpr unsigned int kFvfXyz     = 0x002;
+constexpr unsigned int kFvfXyzRhw  = 0x004;
+constexpr unsigned int kFvfNormal  = 0x010;
+constexpr unsigned int kFvfDiffuse = 0x040;
+constexpr unsigned int kFvfSpecular= 0x080;
+constexpr unsigned int kFvfTexMask = 0xF00;
+
+unsigned int ComputeFvfStride(unsigned int fvf) {
+    unsigned int stride = 0;
+    if (fvf & kFvfXyzRhw) stride += 16;
+    else if (fvf & kFvfXyz) stride += 12;
+    if (fvf & kFvfNormal) stride += 12;
+    if (fvf & kFvfDiffuse) stride += 4;
+    if (fvf & kFvfSpecular) stride += 4;
+    unsigned int texCount = (fvf & kFvfTexMask) >> 8;
+    stride += texCount * 8;
+    return stride > 0 ? stride : 32;
+}
+
+void SetIdentity4x4(float* m) {
+    std::memset(m, 0, sizeof(float) * 16);
+    m[0] = m[5] = m[10] = m[15] = 1.0f;
+}
+
+// Freelancer passes 3x4 row-major matrices (or 4x3) in M12:
+// row 0: [0,1,2, 3], row 1: [4,5,6, 7], row 2: [8,9,10, 11] or 3x3 + translation.
+// In EngBase/Shading, M12 is 3 rows x 4 floats: [Xx Xy Xz Tx, Yx Yy Yz Ty, Zx Zy Zz Tz]
+// or 4x3 column vectors. We store as 4x4 row-major and extract back cleanly.
+void M12ToM16(const float* m12, float* m16) {
+    SetIdentity4x4(m16);
+    if (!m12) return;
+    m16[0]  = m12[0]; m16[1]  = m12[1]; m16[2]  = m12[2];  m16[3]  = m12[9];
+    m16[4]  = m12[3]; m16[5]  = m12[4]; m16[6]  = m12[5];  m16[7]  = m12[10];
+    m16[8]  = m12[6]; m16[9]  = m12[7]; m16[10] = m12[8];  m16[11] = m12[11];
+    m16[12] = 0.0f;   m16[13] = 0.0f;   m16[14] = 0.0f;    m16[15] = 1.0f;
+}
+
+void M16ToM12(const float* m16, float* m12) {
+    if (!m12) return;
+    m12[0]  = m16[0]; m12[1]  = m16[1]; m12[2]  = m16[2];
+    m12[3]  = m16[4]; m12[4]  = m16[5]; m12[5]  = m16[6];
+    m12[6]  = m16[8]; m12[7]  = m16[9]; m12[8]  = m16[10];
+    m12[9]  = m16[3]; m12[10] = m16[7]; m12[11] = m16[11];
+}
+
+void MulMat4(const float* a, const float* b, float* out) {
+    float res[16]{};
+    for (int r = 0; r < 4; ++r) {
+        for (int c = 0; c < 4; ++c) {
+            res[r * 4 + c] =
+                a[r * 4 + 0] * b[0 * 4 + c] +
+                a[r * 4 + 1] * b[1 * 4 + c] +
+                a[r * 4 + 2] * b[2 * 4 + c] +
+                a[r * 4 + 3] * b[3 * 4 + c];
+        }
+    }
+    std::memcpy(out, res, sizeof(res));
+}
+
+unsigned int CountPrimitives(D3DPRIMITIVETYPE type, unsigned int count) {
+    switch (type) {
+    case D3DPT_POINTLIST: return count;
+    case D3DPT_LINELIST: return count / 2;
+    case D3DPT_LINESTRIP: return count > 1 ? count - 1 : 0;
+    case D3DPT_TRIANGLELIST: return count / 3;
+    case D3DPT_TRIANGLESTRIP:
+    case D3DPT_TRIANGLEFAN: return count > 2 ? count - 2 : 0;
+    default: return count / 3;
+    }
+}
+
+void CopyStreamElement(uint8_t* dst, const FRpVertexStream& stream, unsigned int srcIndex, unsigned int defaultSize) {
+    if (!stream.Base) {
+        std::memset(dst, 0, defaultSize);
+        return;
+    }
+    unsigned int idx = stream.IndexArray ? static_cast<unsigned int>(stream.IndexArray[srcIndex]) : srcIndex;
+    unsigned int stride = stream.Stride ? stream.Stride : defaultSize;
+    unsigned int bytes = stream.ByteSize ? std::min(stream.ByteSize, defaultSize) : defaultSize;
+    std::memcpy(dst, stream.Base + static_cast<size_t>(idx) * stride, bytes);
+}
+
+bool CopyVertexDescToBuffer(uint8_t* dstBase,
+                            unsigned int dstFvf,
+                            unsigned int dstBaseVertex,
+                            const FRpVertexSrcDesc* src,
+                            unsigned int srcStart,
+                            unsigned int count) {
+    if (!dstBase || !src || count == 0) return false;
+    unsigned int dstStride = ComputeFvfStride(dstFvf);
+
+    // If interleaved source with matching FVF and no index remapping, fast memcpy
+    if ((src->Flags & 2u) && !(src->Flags & 4u) && src->SrcFvf == dstFvf && src->Position.Base && src->Position.Stride == dstStride) {
+        std::memcpy(dstBase + static_cast<size_t>(dstBaseVertex) * dstStride,
+                    src->Position.Base + static_cast<size_t>(srcStart) * dstStride,
+                    static_cast<size_t>(count) * dstStride);
+        return true;
+    }
+
+    for (unsigned int i = 0; i < count; ++i) {
+        uint8_t* v = dstBase + static_cast<size_t>(dstBaseVertex + i) * dstStride;
+        unsigned int sIdx = srcStart + i;
+        unsigned int off = 0;
+        if (dstFvf & kFvfXyzRhw) {
+            CopyStreamElement(v + off, src->Position, sIdx, 16);
+            off += 16;
+        } else if (dstFvf & kFvfXyz) {
+            CopyStreamElement(v + off, src->Position, sIdx, 12);
+            off += 12;
+        }
+        if (dstFvf & kFvfNormal) {
+            CopyStreamElement(v + off, src->Normal, sIdx, 12);
+            off += 12;
+        }
+        if (dstFvf & kFvfDiffuse) {
+            if (src->Diffuse.Base) {
+                CopyStreamElement(v + off, src->Diffuse, sIdx, 4);
+            } else {
+                uint32_t white = 0xFFFFFFFFu;
+                std::memcpy(v + off, &white, 4);
+            }
+            off += 4;
+        }
+        if (dstFvf & kFvfSpecular) {
+            std::memset(v + off, 0, 4);
+            off += 4;
+        }
+        unsigned int texCount = (dstFvf & kFvfTexMask) >> 8;
+        for (unsigned int t = 0; t < texCount; ++t) {
+            if (t < 2 && src->Tex[t].Base) {
+                CopyStreamElement(v + off, src->Tex[t], sIdx, 8);
+            } else {
+                std::memset(v + off, 0, 8);
+            }
+            off += 8;
+        }
+    }
+    return true;
+}
+
+#ifdef RPSDL_HAVE_OPENGL
+GLenum ToGlPrimitive(D3DPRIMITIVETYPE type) {
+    switch (type) {
+    case D3DPT_POINTLIST: return GL_POINTS;
+    case D3DPT_LINELIST: return GL_LINES;
+    case D3DPT_LINESTRIP: return GL_LINE_STRIP;
+    case D3DPT_TRIANGLELIST: return GL_TRIANGLES;
+    case D3DPT_TRIANGLESTRIP: return GL_TRIANGLE_STRIP;
+    case D3DPT_TRIANGLEFAN: return GL_TRIANGLE_FAN;
+    default: return GL_TRIANGLES;
+    }
+}
+
+GLuint CompileShader(GLenum type, const char* src) {
+    GLuint s = glCreateShader(type);
+    glShaderSource(s, 1, &src, nullptr);
+    glCompileShader(s);
+    GLint ok = 0;
+    glGetShaderiv(s, GL_COMPILE_STATUS, &ok);
+    if (!ok) {
+        glDeleteShader(s);
+        return 0;
+    }
+    return s;
+}
+#endif
+
+} // namespace
+
+FRPSDL::FRPSDL() {
+    SetIdentity4x4(world_);
+    SetIdentity4x4(view_);
+    SetIdentity4x4(proj_);
+    for (int i = 0; i < 8; ++i) {
+        SetIdentity4x4(texTransform_[i]);
+        stageTextures_[i] = nullptr;
+    }
+    material_.Diffuse = {1.0f, 1.0f, 1.0f, 1.0f};
+    material_.Ambient = {0.2f, 0.2f, 0.2f, 1.0f};
+    material_.Specular = {0.0f, 0.0f, 0.0f, 1.0f};
+    material_.Emissive = {0.0f, 0.0f, 0.0f, 1.0f};
+    material_.Power = 0.0f;
+}
+
+FRPSDL::~FRPSDL() {
+    ShutdownPipeline();
+}
+
+GENRESULT DACOM_API FRPSDL::QueryInterface(const char* InterfaceName, void** OutInterface) {
+    if (!OutInterface) return GR_INVALID_PARMS;
+    *OutInterface = nullptr;
+    if (!InterfaceName) return GR_INVALID_PARMS;
+
+    if (std::strcmp(InterfaceName, Iids::RenderPipeline8B) == 0 ||
+        std::strcmp(InterfaceName, Iids::DAComponent) == 0) {
+        *OutInterface = static_cast<IRenderPipeline*>(this);
+        AddRef();
+        return GR_OK;
+    }
+    if (std::strcmp(InterfaceName, Iids::VertexBufferManager) == 0) {
+        *OutInterface = static_cast<IVertexBufferManager*>(this);
+        AddRef();
+        return GR_OK;
+    }
+    if (std::strcmp(InterfaceName, Iids::RPDraw) == 0) {
+        *OutInterface = static_cast<IRPDraw*>(this);
+        AddRef();
+        return GR_OK;
+    }
+    if (std::strcmp(InterfaceName, Iids::RPIndexBuffer) == 0) {
+        *OutInterface = static_cast<IRPIndexBuffer*>(this);
+        AddRef();
+        return GR_OK;
+    }
+    if (std::strcmp(InterfaceName, Iids::RPVertexBuffer) == 0) {
+        *OutInterface = static_cast<IRPVertexBuffer*>(this);
+        AddRef();
+        return GR_OK;
+    }
+    if (std::strcmp(InterfaceName, Iids::GammaControl) == 0) {
+        *OutInterface = static_cast<IGammaControl*>(this);
+        AddRef();
+        return GR_OK;
+    }
+    if (std::strcmp(InterfaceName, Iids::RPTexture) == 0) {
+        *OutInterface = static_cast<IRPTexture*>(this);
+        AddRef();
+        return GR_OK;
+    }
+    if (std::strcmp(InterfaceName, Iids::AggregateComponent) == 0) {
+        *OutInterface = static_cast<IAggregateComponent*>(this);
+        AddRef();
+        return GR_OK;
+    }
+    return GR_INTERFACE_UNSUPPORTED;
+}
+
+unsigned long DACOM_API FRPSDL::AddRef() {
+    return ++refCount_;
+}
+
+unsigned long DACOM_API FRPSDL::Release() {
+    if (refCount_ > 0) --refCount_;
+    return refCount_;
+}
+
+GENRESULT DACOM_API FRPSDL::Initialize() {
+    initialized_ = true;
+    return GR_OK;
+}
+
+GENRESULT DACOM_API FRPSDL::Startup(const char* SectionName) {
+    (void)SectionName;
+    initialized_ = true;
+    ResetRenderStatesToDefaults();
+    return GR_OK;
+}
+
+GENRESULT DACOM_API FRPSDL::ShutdownPipeline() {
+    DestroyGpuResources();
+    for (auto& kv : vertexBuffers_) delete kv.second;
+    vertexBuffers_.clear();
+    for (auto& kv : indexBuffers_) delete kv.second;
+    indexBuffers_.clear();
+    for (auto& kv : textures_) delete kv.second;
+    textures_.clear();
+    transientLocks_.clear();
+    transientLockCursor_ = 0;
+    scratchIb_.data.clear();
+    scratchIb_.capacity = 0;
+    selectedVb_ = nullptr;
+    lastLockedVb_ = nullptr;
+    selectedIb_ = nullptr;
+    initialized_ = false;
+    return GR_OK;
+}
+
+GENRESULT DACOM_API FRPSDL::SetPipelineState(int Id, int Value) {
+    pipelineStates_[Id] = Value;
+    if (Id == 8) {
+        const uint32_t packed = static_cast<uint32_t>(Value);
+        clearColor_[3] = static_cast<float>((packed >> 24) & 0xFFu) / 255.0f;
+        clearColor_[0] = static_cast<float>((packed >> 16) & 0xFFu) / 255.0f;
+        clearColor_[1] = static_cast<float>((packed >> 8) & 0xFFu) / 255.0f;
+        clearColor_[2] = static_cast<float>(packed & 0xFFu) / 255.0f;
+    }
+    return GR_OK;
+}
+
+GENRESULT DACOM_API FRPSDL::GetPipelineState(int Id, int* Out) {
+    if (!Out) return GR_INVALID_PARMS;
+    auto it = pipelineStates_.find(Id);
+    *Out = (it != pipelineStates_.end()) ? it->second : 0;
+    return GR_OK;
+}
+
+GENRESULT DACOM_API FRPSDL::GetDeviceInfo(void* Out520) {
+    if (Out520) std::memset(Out520, 0, 520);
+    return GR_OK;
+}
+
+GENRESULT DACOM_API FRPSDL::QueryDeviceAbility(unsigned int Index, unsigned long* Out) {
+    if (!Out || Index > 0x14u) return GR_INVALID_PARMS;
+    // Exact RP8 Ability_[0..19] semantics (see src/RP8/RP8.cpp ApplyDeviceCaps):
+    switch (Index) {
+    case 0:  *Out = 0; break;
+    case 1:  *Out = 1; break;                         // range fog
+    case 2:  *Out = 1; break;                         // w-fog
+    case 3:  *Out = 256ul * 1024ul * 1024ul; break;   // video memory in bytes (256 MB)
+    case 4:  *Out = 1; break;                         // hardware T&L
+    case 5:  *Out = 0; break;                         // TextureSquareOnly (0 = NPOT/rect supported)
+    case 6:  *Out = 2048; break;                      // TextureMaxWidth
+    case 7:  *Out = 2048; break;                      // TextureMaxHeight
+    case 8:  *Out = 1; break;                         // cubemap / envmap
+    case 9:
+    case 10:
+    case 11:
+    case 12:
+    case 13:
+    case 14: *Out = 1; break;                         // raster capabilities
+    case 15: *Out = 0; break;                         // MGS hardware warning level (0 = supported, no warning)
+    case 16: *Out = 1; break;                         // trilinear filtering
+    case 17: *Out = 0; break;                         // max resolution cap (0 = uncapped)
+    case 18: *Out = 0; break;                         // Bad4444 (0 = 4444 textures supported)
+    case 19: *Out = 0; break;                         // NoParallelism (0 = normal)
+    default: *Out = 0; break;
+    }
+    return GR_OK;
+}
+
+GENRESULT DACOM_API FRPSDL::GetDisplayModeCount(unsigned int* Out) {
+    if (!Out) return GR_INVALID_PARMS;
+    *Out = 2;
+    return GR_OK;
+}
+
+GENRESULT DACOM_API FRPSDL::GetDisplayModeEnum(unsigned int Index, void* Out) {
+    if (!Out) return GR_INVALID_PARMS;
+    int* dwords = static_cast<int*>(Out);
+    std::memset(dwords, 0, 40);
+    if (Index == 0) {
+        dwords[0] = 1280;
+        dwords[1] = 720;
+        dwords[2] = 32;
+        dwords[3] = 60;
+    } else {
+        dwords[0] = 800;
+        dwords[1] = 600;
+        dwords[2] = 32;
+        dwords[3] = 60;
+    }
+    return GR_OK;
+}
+
+GENRESULT DACOM_API FRPSDL::SelectMode(int* Mode, unsigned int* OutIndex) {
+    if (OutIndex) *OutIndex = 0;
+    if (Mode) {
+        if (Mode[0] > 0) winW_ = Mode[0];
+        if (Mode[1] > 0) winH_ = Mode[1];
+    }
+    return GR_OK;
+}
+
+bool FRPSDL::InitGlResources() {
+#if defined(RPSDL_HAVE_SDL2) && defined(RPSDL_HAVE_OPENGL)
+    if (!glContext_) return false;
+
+#if defined(__APPLE__)
+    const char* vsSrc =
+        "#version 330 core\n"
+        "layout(location=0) in vec3 aPos;\n"
+        "layout(location=1) in vec4 aColor;\n"
+        "layout(location=2) in vec2 aUv;\n"
+        "uniform mat4 uMVP;\n"
+        "out vec4 vColor;\n"
+        "out vec2 vUv;\n"
+        "void main() {\n"
+        "    gl_Position = uMVP * vec4(aPos, 1.0);\n"
+        "    vColor = aColor.bgra;\n"
+        "    vUv = aUv;\n"
+        "}\n";
+    const char* fsSrc =
+        "#version 330 core\n"
+        "in vec4 vColor;\n"
+        "in vec2 vUv;\n"
+        "uniform sampler2D uTex;\n"
+        "uniform vec4 uDiffuse;\n"
+        "out vec4 FragColor;\n"
+        "void main() {\n"
+        "    FragColor = texture(uTex, vUv) * vColor * uDiffuse;\n"
+        "}\n";
+#else
+    const char* vsSrc =
+        "attribute vec3 aPos;\n"
+        "attribute vec4 aColor;\n"
+        "attribute vec2 aUv;\n"
+        "uniform mat4 uMVP;\n"
+        "varying vec4 vColor;\n"
+        "varying vec2 vUv;\n"
+        "void main() {\n"
+        "    gl_Position = uMVP * vec4(aPos, 1.0);\n"
+        "    vColor = aColor.bgra;\n"
+        "    vUv = aUv;\n"
+        "}\n";
+    const char* fsSrc =
+        "precision mediump float;\n"
+        "varying vec4 vColor;\n"
+        "varying vec2 vUv;\n"
+        "uniform sampler2D uTex;\n"
+        "uniform vec4 uDiffuse;\n"
+        "void main() {\n"
+        "    gl_FragColor = texture2D(uTex, vUv) * vColor * uDiffuse;\n"
+        "}\n";
+#endif
+
+    GLuint vs = CompileShader(GL_VERTEX_SHADER, vsSrc);
+    GLuint fs = CompileShader(GL_FRAGMENT_SHADER, fsSrc);
+    if (!vs || !fs) {
+        if (vs) glDeleteShader(vs);
+        if (fs) glDeleteShader(fs);
+        return false;
+    }
+
+    GLuint prog = glCreateProgram();
+    glAttachShader(prog, vs);
+    glAttachShader(prog, fs);
+    glBindAttribLocation(prog, 0, "aPos");
+    glBindAttribLocation(prog, 1, "aColor");
+    glBindAttribLocation(prog, 2, "aUv");
+    glLinkProgram(prog);
+    glDeleteShader(vs);
+    glDeleteShader(fs);
+
+    GLint linked = 0;
+    glGetProgramiv(prog, GL_LINK_STATUS, &linked);
+    if (!linked) {
+        glDeleteProgram(prog);
+        return false;
+    }
+    shaderProg_ = prog;
+    uMvpLoc_ = glGetUniformLocation(prog, "uMVP");
+    uTexLoc_ = glGetUniformLocation(prog, "uTex");
+    uDiffuseLoc_ = glGetUniformLocation(prog, "uDiffuse");
+
+#if defined(__APPLE__)
+    glGenVertexArrays(1, &vao_);
+    glBindVertexArray(vao_);
+#endif
+    glGenBuffers(1, &dynamicVbo_);
+    glGenBuffers(1, &dynamicIbo_);
+
+    uint32_t whitePixel = 0xFFFFFFFFu;
+    glGenTextures(1, &whiteTex_);
+    glBindTexture(GL_TEXTURE_2D, whiteTex_);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, 1, 1, 0, GL_RGBA, GL_UNSIGNED_BYTE, &whitePixel);
+    return true;
+#else
+    return false;
+#endif
+}
+
+void FRPSDL::ShutdownGlResources() {
+#if defined(RPSDL_HAVE_SDL2) && defined(RPSDL_HAVE_OPENGL)
+    if (glContext_) {
+        for (auto& kv : vertexBuffers_) {
+            if (kv.second->glVbo) {
+                glDeleteBuffers(1, &kv.second->glVbo);
+                kv.second->glVbo = 0;
+            }
+        }
+        for (auto& kv : indexBuffers_) {
+            if (kv.second->glIbo) {
+                glDeleteBuffers(1, &kv.second->glIbo);
+                kv.second->glIbo = 0;
+            }
+        }
+        if (scratchIb_.glIbo) {
+            glDeleteBuffers(1, &scratchIb_.glIbo);
+            scratchIb_.glIbo = 0;
+        }
+        for (auto& kv : textures_) {
+            if (kv.second->glTex) {
+                glDeleteTextures(1, &kv.second->glTex);
+                kv.second->glTex = 0;
+            }
+        }
+        if (whiteTex_) { glDeleteTextures(1, &whiteTex_); whiteTex_ = 0; }
+        if (dynamicVbo_) { glDeleteBuffers(1, &dynamicVbo_); dynamicVbo_ = 0; }
+        if (dynamicIbo_) { glDeleteBuffers(1, &dynamicIbo_); dynamicIbo_ = 0; }
+#if defined(__APPLE__)
+        if (vao_) { glDeleteVertexArrays(1, &vao_); vao_ = 0; }
+#endif
+        if (shaderProg_) { glDeleteProgram(shaderProg_); shaderProg_ = 0; }
+        SDL_GL_DeleteContext(static_cast<SDL_GLContext>(glContext_));
+        glContext_ = nullptr;
+    }
+    if (ownsWindow_ && window_) {
+        SDL_DestroyWindow(window_);
+        window_ = nullptr;
+        ownsWindow_ = false;
+    }
+#endif
+}
+
+GENRESULT DACOM_API FRPSDL::CreateBuffers(HWND Hwnd, int* Mode, int* OutMode) {
+    hwnd_ = Hwnd;
+    bool isRp8Mode = (Mode != nullptr && Mode[0] < 100);
+    if (Mode) {
+        if (isRp8Mode) {
+            if (Mode[2] >= 320) winW_ = Mode[2];
+            if (Mode[3] >= 240) winH_ = Mode[3];
+        } else {
+            if (Mode[0] >= 320) winW_ = Mode[0];
+            if (Mode[1] >= 240) winH_ = Mode[1];
+        }
+    }
+    vpX_ = 0;
+    vpY_ = 0;
+    vpW_ = winW_;
+    vpH_ = winH_;
+    if (OutMode) {
+        if (isRp8Mode) {
+            std::memset(OutMode, 0, 40);
+            OutMode[0] = 0;
+            OutMode[1] = 60;
+            OutMode[2] = winW_;
+            OutMode[3] = winH_;
+            OutMode[4] = 32;
+            OutMode[5] = 24;
+            OutMode[7] = 1;
+            OutMode[8] = 2;
+            if (Mode) OutMode[9] = Mode[9];
+        } else {
+            std::memset(OutMode, 0, 40);
+            OutMode[0] = winW_;
+            OutMode[1] = winH_;
+            OutMode[2] = 32;
+            OutMode[3] = 60;
+        }
+    }
+
+#if defined(RPSDL_HAVE_SDL2) && defined(RPSDL_HAVE_OPENGL)
+    if (Hwnd != nullptr) {
+        if (SDL_WasInit(SDL_INIT_VIDEO) == 0) {
+            if (SDL_InitSubSystem(SDL_INIT_VIDEO) != 0) {
+                std::fprintf(stderr, "[RPSDL] SDL_InitSubSystem(VIDEO) failed: %s\n", SDL_GetError());
+                return GR_GENERIC;
+            }
+        }
+        if (!glContext_) {
+#if defined(__APPLE__)
+            SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_CORE);
+            SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
+            SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 3);
+#else
+            SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_ES);
+            SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 2);
+            SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 0);
+#endif
+            SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
+            SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 24);
+        }
+
+        if (!window_) {
+            if (Hwnd == reinterpret_cast<HWND>(1)) {
+                Uint32 winFlags = SDL_WINDOW_OPENGL | SDL_WINDOW_SHOWN;
+#ifdef __SWITCH__
+                winFlags |= SDL_WINDOW_FULLSCREEN_DESKTOP;
+#endif
+                window_ = SDL_CreateWindow("Freelancer (RPSDL)",
+                                           SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
+                                           winW_, winH_,
+                                           winFlags);
+                ownsWindow_ = (window_ != nullptr);
+                if (window_) {
+                    int actualW = winW_, actualH = winH_;
+                    SDL_GetWindowSize(window_, &actualW, &actualH);
+                    if (actualW > 0 && actualH > 0) {
+                        winW_ = actualW;
+                        winH_ = actualH;
+                        vpW_ = winW_;
+                        vpH_ = winH_;
+                        if (OutMode) {
+                            if (isRp8Mode) {
+                                OutMode[2] = winW_;
+                                OutMode[3] = winH_;
+                            } else {
+                                OutMode[0] = winW_;
+                                OutMode[1] = winH_;
+                            }
+                        }
+                    }
+                }
+            } else {
+                window_ = reinterpret_cast<SDL_Window*>(Hwnd);
+                ownsWindow_ = false;
+            }
+        } else if (ownsWindow_) {
+            SDL_SetWindowSize(window_, winW_, winH_);
+        }
+
+        if (!window_) {
+            std::fprintf(stderr, "[RPSDL] SDL_CreateWindow failed: %s\n", SDL_GetError());
+            return GR_GENERIC;
+        }
+
+        if (!glContext_) {
+            glContext_ = SDL_GL_CreateContext(window_);
+            if (!glContext_) {
+                std::fprintf(stderr, "[RPSDL] SDL_GL_CreateContext failed: %s\n", SDL_GetError());
+                return GR_GENERIC;
+            }
+            SDL_GL_MakeCurrent(window_, static_cast<SDL_GLContext>(glContext_));
+            SDL_GL_SetSwapInterval(1);
+            if (!InitGlResources()) {
+                std::fprintf(stderr, "[RPSDL] InitGlResources failed\n");
+                return GR_GENERIC;
+            }
+        }
+    }
+#endif
+    return GR_OK;
+}
+
+GENRESULT DACOM_API FRPSDL::GetModeBlob(void* OutAdapter, void* OutMode10Dwords) {
+    if (OutAdapter) std::memset(OutAdapter, 0, 520);
+    if (OutMode10Dwords) {
+        int* d = static_cast<int*>(OutMode10Dwords);
+        std::memset(d, 0, 40);
+        d[0] = winW_;
+        d[1] = winH_;
+        d[2] = 32;
+        d[3] = 60;
+    }
+    return GR_OK;
+}
+
+GENRESULT DACOM_API FRPSDL::DestroyGpuResources() {
+    ShutdownGlResources();
+    return GR_OK;
+}
+
+GENRESULT DACOM_API FRPSDL::ClearBuffers(unsigned long Flags, const void* Rects) {
+    (void)Rects;
+#if defined(RPSDL_HAVE_OPENGL)
+    if (glContext_) {
+        GLbitfield mask = 0;
+        if (Flags & 1u) mask |= GL_COLOR_BUFFER_BIT;
+        if (Flags & 2u) {
+            mask |= GL_DEPTH_BUFFER_BIT;
+            glDepthMask(GL_TRUE);
+        }
+        if (Flags & 4u) mask |= GL_STENCIL_BUFFER_BIT;
+        if (mask == 0) {
+            mask = GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT;
+            glDepthMask(GL_TRUE);
+        }
+        glClearColor(clearColor_[0], clearColor_[1], clearColor_[2], clearColor_[3]);
+        glClear(mask);
+        auto it = renderStates_.find(D3DRS_ZWRITEENABLE);
+        if (it != renderStates_.end()) {
+            glDepthMask(it->second ? GL_TRUE : GL_FALSE);
+        }
+    }
+#else
+    (void)Flags;
+#endif
+    return GR_OK;
+}
+
+GENRESULT DACOM_API FRPSDL::SwapBuffers() {
+    stats_.framesSwapped++;
+    transientLockCursor_ = 0;
+#if defined(RPSDL_HAVE_SDL2) && defined(RPSDL_HAVE_OPENGL)
+    if (window_ && glContext_) {
+        SDL_GL_SwapWindow(window_);
+    }
+#endif
+    return GR_OK;
+}
+
+GENRESULT DACOM_API FRPSDL::LockBuffer(void* Out) {
+    if (Out) std::memset(Out, 0, 16);
+    return GR_OK;
+}
+
+GENRESULT DACOM_API FRPSDL::UnlockBuffer() { return GR_OK; }
+
+GENRESULT DACOM_API FRPSDL::GetBufferInterface(void* Out, void* Unused) {
+    (void)Unused;
+    if (Out) *static_cast<void**>(Out) = nullptr;
+    return GR_OK;
+}
+
+GENRESULT DACOM_API FRPSDL::GetDeviceStats(void* Out) {
+    if (Out) std::memcpy(Out, &stats_, sizeof(stats_));
+    return GR_OK;
+}
+
+GENRESULT DACOM_API FRPSDL::SetViewportRect(int X, int Y, int W, int H) {
+    vpX_ = X;
+    vpY_ = Y;
+    vpW_ = W;
+    vpH_ = H;
+#if defined(RPSDL_HAVE_OPENGL)
+    if (glContext_) {
+        glViewport(X, winH_ - (Y + H), W, H);
+    }
+#endif
+    return GR_OK;
+}
+
+GENRESULT DACOM_API FRPSDL::GetViewportRect(int* OutX, int* OutY, int* OutW, int* OutH) {
+    if (OutX) *OutX = vpX_;
+    if (OutY) *OutY = vpY_;
+    if (OutW) *OutW = vpW_;
+    if (OutH) *OutH = vpH_;
+    return GR_OK;
+}
+
+GENRESULT DACOM_API FRPSDL::SetDepthRange(float MinZ, float MaxZ) {
+    minZ_ = MinZ;
+    maxZ_ = MaxZ;
+#if defined(RPSDL_HAVE_OPENGL)
+    if (glContext_) {
+#if defined(__APPLE__)
+        glDepthRange(MinZ, MaxZ);
+#else
+        glDepthRangef(MinZ, MaxZ);
+#endif
+    }
+#endif
+    return GR_OK;
+}
+
+GENRESULT DACOM_API FRPSDL::GetDepthRange(float* OutMinZ, float* OutMaxZ) {
+    if (OutMinZ) *OutMinZ = minZ_;
+    if (OutMaxZ) *OutMaxZ = maxZ_;
+    return GR_OK;
+}
+
+GENRESULT DACOM_API FRPSDL::SetWindow(HWND Hwnd, int X, int Y, int W, int H) {
+    hwnd_ = Hwnd;
+    winX_ = X;
+    winY_ = Y;
+    winW_ = W;
+    winH_ = H;
+    return GR_OK;
+}
+
+GENRESULT DACOM_API FRPSDL::GetWindow(HWND* OutHwnd, int* OutLeft, int* OutRight, int* OutW, int* OutH) {
+    if (OutHwnd) *OutHwnd = hwnd_;
+    if (OutLeft) *OutLeft = winX_;
+    if (OutRight) *OutRight = winY_;
+    if (OutW) *OutW = winW_;
+    if (OutH) *OutH = winH_;
+    return GR_OK;
+}
+
+GENRESULT DACOM_API FRPSDL::SetWorld(const float* M12) {
+    M12ToM16(M12, world_);
+    return GR_OK;
+}
+
+GENRESULT DACOM_API FRPSDL::GetWorld(float* Out12) {
+    M16ToM12(world_, Out12);
+    return GR_OK;
+}
+
+GENRESULT DACOM_API FRPSDL::SetView(const float* M12) {
+    M12ToM16(M12, view_);
+    return GR_OK;
+}
+
+GENRESULT DACOM_API FRPSDL::GetView(float* Out12) {
+    M16ToM12(view_, Out12);
+    return GR_OK;
+}
+
+GENRESULT DACOM_API FRPSDL::SetModelview(const float* M12) {
+    M12ToM16(M12, world_);
+    SetIdentity4x4(view_);
+    return GR_OK;
+}
+
+GENRESULT DACOM_API FRPSDL::GetModelview(float* Out12) {
+    float mv[16]{};
+    MulMat4(view_, world_, mv);
+    M16ToM12(mv, Out12);
+    return GR_OK;
+}
+
+GENRESULT DACOM_API FRPSDL::SetProjection(const float* M16) {
+    if (M16) std::memcpy(proj_, M16, sizeof(proj_));
+    return GR_OK;
+}
+
+GENRESULT DACOM_API FRPSDL::GetProjection(float* Out16) {
+    if (Out16) std::memcpy(Out16, proj_, sizeof(proj_));
+    return GR_OK;
+}
+
+GENRESULT DACOM_API FRPSDL::SetLookat(float EyeX, float EyeY, float EyeZ,
+                                      float AtX, float AtY, float AtZ,
+                                      float UpX, float UpY, float UpZ) {
+    float fx = AtX - EyeX, fy = AtY - EyeY, fz = AtZ - EyeZ;
+    float flen = std::sqrt(fx * fx + fy * fy + fz * fz);
+    if (flen > 1e-6f) { fx /= flen; fy /= flen; fz /= flen; }
+
+    float sx = fy * UpZ - fz * UpY;
+    float sy = fz * UpX - fx * UpZ;
+    float sz = fx * UpY - fy * UpX;
+    float slen = std::sqrt(sx * sx + sy * sy + sz * sz);
+    if (slen > 1e-6f) { sx /= slen; sy /= slen; sz /= slen; }
+
+    float ux = sy * fz - sz * fy;
+    float uy = sz * fx - sx * fz;
+    float uz = sx * fy - sy * fx;
+
+    SetIdentity4x4(view_);
+    view_[0] = sx;  view_[1] = sy;  view_[2] = sz;   view_[3]  = -(sx * EyeX + sy * EyeY + sz * EyeZ);
+    view_[4] = ux;  view_[5] = uy;  view_[6] = uz;   view_[7]  = -(ux * EyeX + uy * EyeY + uz * EyeZ);
+    view_[8] = -fx; view_[9] = -fy; view_[10] = -fz; view_[11] =  (fx * EyeX + fy * EyeY + fz * EyeZ);
+    return GR_OK;
+}
+
+GENRESULT DACOM_API FRPSDL::SetOrtho(float Left, float Right, float Bottom, float Top,
+                                     float NearPlane, float FarPlane) {
+    std::memset(proj_, 0, sizeof(proj_));
+    proj_[0] = 2.0f / (Right - Left);
+    proj_[3] = -(Right + Left) / (Right - Left);
+    proj_[5] = 2.0f / (Top - Bottom);
+    proj_[7] = -(Top + Bottom) / (Top - Bottom);
+    proj_[10] = -2.0f / (FarPlane - NearPlane);
+    proj_[11] = -(FarPlane + NearPlane) / (FarPlane - NearPlane);
+    proj_[15] = 1.0f;
+    return GR_OK;
+}
+
+GENRESULT DACOM_API FRPSDL::SetPerspective(float FovDeg, float Aspect, float NearPlane, float FarPlane) {
+    float rad = FovDeg * 3.1415926535f / 180.0f;
+    float f = 1.0f / std::tan(rad);
+    std::memset(proj_, 0, sizeof(proj_));
+    proj_[0] = f / (Aspect > 0.0f ? Aspect : 1.0f);
+    proj_[5] = f;
+    proj_[10] = (FarPlane + NearPlane) / (NearPlane - FarPlane);
+    proj_[11] = (2.0f * FarPlane * NearPlane) / (NearPlane - FarPlane);
+    proj_[14] = -1.0f;
+    return GR_OK;
+}
+
+GENRESULT DACOM_API FRPSDL::SetLight(void* Handle, const D3DLIGHT8* Light) {
+    if (Light) lights_[Handle] = *Light;
+    return GR_OK;
+}
+
+GENRESULT DACOM_API FRPSDL::DestroyLight(void* Handle) {
+    lights_.erase(Handle);
+    lightEnabled_.erase(Handle);
+    return GR_OK;
+}
+
+GENRESULT DACOM_API FRPSDL::GetLight(void* Handle, D3DLIGHT8* OutLight) {
+    if (!OutLight) return GR_INVALID_PARMS;
+    auto it = lights_.find(Handle);
+    if (it == lights_.end()) return GR_GENERIC;
+    *OutLight = it->second;
+    return GR_OK;
+}
+
+GENRESULT DACOM_API FRPSDL::SetLightEnable(void* Handle, int Enable) {
+    lightEnabled_[Handle] = Enable;
+    return GR_OK;
+}
+
+GENRESULT DACOM_API FRPSDL::GetLightEnable(void* Handle, int* OutEnable) {
+    if (!OutEnable) return GR_INVALID_PARMS;
+    auto it = lightEnabled_.find(Handle);
+    *OutEnable = (it != lightEnabled_.end()) ? it->second : 0;
+    return GR_OK;
+}
+
+GENRESULT DACOM_API FRPSDL::SetMaterial(const D3DMATERIAL8* Material) {
+    if (Material) material_ = *Material;
+    return GR_OK;
+}
+
+GENRESULT DACOM_API FRPSDL::GetMaterial(D3DMATERIAL8* Material) {
+    if (!Material) return GR_INVALID_PARMS;
+    *Material = material_;
+    return GR_OK;
+}
+
+GENRESULT DACOM_API FRPSDL::CreateTexture(int Width, int Height, unsigned int* Format, unsigned int Levels,
+                                          unsigned int Flags, void** OutHandle) {
+    (void)Flags;
+    if (!OutHandle || Width <= 0 || Height <= 0) return GR_INVALID_PARMS;
+    auto* tex = new FTextureObj();
+    tex->width = Width;
+    tex->height = Height;
+    tex->format = Format ? *Format : 21u;
+    tex->mipCount = Levels > 0 ? static_cast<int>(Levels) : 1;
+    tex->rgba.assign(static_cast<size_t>(Width) * Height * 4, 255);
+    tex->dirty = true;
+    textures_[tex] = tex;
+    *OutHandle = tex;
+    return GR_OK;
+}
+
+GENRESULT DACOM_API FRPSDL::DestroyTexture(void* Handle) {
+    auto it = textures_.find(Handle);
+    if (it == textures_.end()) return GR_GENERIC;
+#if defined(RPSDL_HAVE_OPENGL)
+    if (glContext_ && it->second->glTex) {
+        glDeleteTextures(1, &it->second->glTex);
+    }
+#endif
+    delete it->second;
+    textures_.erase(it);
+    return GR_OK;
+}
+
+GENRESULT DACOM_API FRPSDL::IsTexture(void* Handle) {
+    return (textures_.find(Handle) != textures_.end()) ? GR_OK : GR_GENERIC;
+}
+
+GENRESULT DACOM_API FRPSDL::LockTexture(void* Handle, int Level, void* Out) {
+    (void)Level;
+    auto it = textures_.find(Handle);
+    if (it == textures_.end() || !Out) return GR_GENERIC;
+    FTextureObj* tex = it->second;
+    tex->lockBpp = BytesPerPixelForFormat(tex->format);
+    const size_t lockBytes = static_cast<size_t>(tex->width) * static_cast<size_t>(tex->height) * tex->lockBpp;
+    if (tex->lockBuf.size() != lockBytes) {
+        tex->lockBuf.assign(lockBytes, 0);
+    }
+    tex->lockActive = true;
+
+    // RP8 LockTexture writes 5 unsigned long slots: [0]=Width, [1]=Height, [2]=Pitch, [3]=pBits, [4]=Format
+    auto* outWords = static_cast<unsigned long*>(Out);
+    outWords[0] = static_cast<unsigned long>(tex->width);
+    outWords[1] = static_cast<unsigned long>(tex->height);
+    outWords[2] = static_cast<unsigned long>(tex->width) * tex->lockBpp;
+    outWords[3] = static_cast<unsigned long>(reinterpret_cast<uintptr_t>(tex->lockBuf.data()));
+    outWords[4] = static_cast<unsigned long>(tex->format);
+    return GR_OK;
+}
+
+GENRESULT DACOM_API FRPSDL::UnlockTexture(void* Handle, int Level) {
+    (void)Level;
+    auto it = textures_.find(Handle);
+    if (it == textures_.end()) return GR_GENERIC;
+    FTextureObj* tex = it->second;
+    if (tex->lockActive && !tex->lockBuf.empty()) {
+        ConvertPixelsToRgba8(tex->format,
+                             static_cast<uint32_t>(tex->width),
+                             static_cast<uint32_t>(tex->height),
+                             static_cast<uint32_t>(tex->width) * tex->lockBpp,
+                             tex->lockBuf.data(),
+                             &tex->rgba);
+        tex->lockActive = false;
+    }
+    tex->dirty = true;
+    return GR_OK;
+}
+
+GENRESULT DACOM_API FRPSDL::GetTextureFormat(void* Handle, int* OutFormat) {
+    auto it = textures_.find(Handle);
+    if (it == textures_.end() || !OutFormat) return GR_GENERIC;
+    *OutFormat = static_cast<int>(it->second->format);
+    return GR_OK;
+}
+
+GENRESULT DACOM_API FRPSDL::GetTextureDim(void* Handle, unsigned int* OutW, unsigned int* OutH,
+                                          int* OutLevels) {
+    auto it = textures_.find(Handle);
+    if (it == textures_.end()) return GR_GENERIC;
+    if (OutW) *OutW = static_cast<unsigned int>(it->second->width);
+    if (OutH) *OutH = static_cast<unsigned int>(it->second->height);
+    if (OutLevels) *OutLevels = it->second->mipCount;
+    return GR_OK;
+}
+
+GENRESULT DACOM_API FRPSDL::GetTextureInterface(void* Handle, void* UnusedA, void* UnusedB) {
+    (void)Handle; (void)UnusedA; (void)UnusedB;
+    return GR_INTERFACE_UNSUPPORTED;
+}
+
+GENRESULT DACOM_API FRPSDL::SetTextureLevelData(void* Handle, int Level, int SrcW, int SrcH,
+                                                unsigned int Pitch, unsigned int* SrcFormat,
+                                                const void* Pixels, void* A, void* Palette) {
+    (void)A;
+    auto it = textures_.find(Handle);
+    if (it == textures_.end() || !Pixels || SrcW <= 0 || SrcH <= 0) return GR_GENERIC;
+    if (Level != 0) return GR_OK;
+
+    FTextureObj* tex = it->second;
+    unsigned int fmt = SrcFormat ? *SrcFormat : tex->format;
+    if (!ConvertPixelsToRgba8(fmt, static_cast<uint32_t>(SrcW), static_cast<uint32_t>(SrcH),
+                              Pitch, Pixels, &tex->rgba, Palette)) {
+        return GR_GENERIC;
+    }
+    tex->width = SrcW;
+    tex->height = SrcH;
+    tex->dirty = true;
+    return GR_OK;
+}
+
+GENRESULT DACOM_API FRPSDL::BlitTexture(void* DstHandle, int DstLevel, void* SrcHandle, int SrcLevel) {
+    (void)DstHandle; (void)DstLevel; (void)SrcHandle; (void)SrcLevel;
+    return GR_OK;
+}
+
+GENRESULT DACOM_API FRPSDL::SetRenderTarget(void* Handle, void* UnusedA, void* UnusedB) {
+    (void)UnusedA; (void)UnusedB;
+    renderTarget_ = Handle;
+    return GR_OK;
+}
+
+GENRESULT DACOM_API FRPSDL::GetRenderTarget(void* Handle) {
+    if (Handle) *static_cast<void**>(Handle) = renderTarget_;
+    return GR_OK;
+}
+
+GENRESULT DACOM_API FRPSDL::BeginScene() {
+    inScene_ = true;
+    return GR_OK;
+}
+
+GENRESULT DACOM_API FRPSDL::EndScene() {
+    inScene_ = false;
+    return GR_OK;
+}
+
+GENRESULT DACOM_API FRPSDL::ResetRenderStatesToDefaults() {
+    renderStates_.clear();
+    renderStates_[D3DRS_ZENABLE] = 1;
+    renderStates_[D3DRS_ZFUNC] = 4; // D3DCMP_LESSEQUAL
+    renderStates_[D3DRS_ZWRITEENABLE] = 1;
+    renderStates_[D3DRS_CULLMODE] = 2; // CCW
+    renderStates_[D3DRS_ALPHABLENDENABLE] = 0;
+    renderStates_[D3DRS_SRCBLEND] = 5; // SRCALPHA
+    renderStates_[D3DRS_DESTBLEND] = 6; // INVSRCALPHA
+    renderStates_[D3DRS_LIGHTING] = 1;
+    renderStates_[D3DRS_COLORVERTEX] = 1;
+    renderStates_[D3DRS_DIFFUSEMATERIALSOURCE] = 1;
+    for (int i = 0; i < 8; ++i) {
+        texStageStates_[i].clear();
+        stageTextures_[i] = nullptr;
+    }
+    ApplyGlRenderStates();
+    return GR_OK;
+}
+
+void FRPSDL::ApplyGlRenderStates() {
+#if defined(RPSDL_HAVE_OPENGL)
+    if (!glContext_) return;
+
+    auto getRs = [this](unsigned int key, unsigned int defVal) -> unsigned int {
+        auto it = renderStates_.find(key);
+        return (it != renderStates_.end()) ? it->second : defVal;
+    };
+
+    if (getRs(D3DRS_ZENABLE, 1) != 0) {
+        glEnable(GL_DEPTH_TEST);
+    } else {
+        glDisable(GL_DEPTH_TEST);
+    }
+    glDepthMask(getRs(D3DRS_ZWRITEENABLE, 1) ? GL_TRUE : GL_FALSE);
+
+    GLenum zfunc = GL_LEQUAL;
+    switch (getRs(D3DRS_ZFUNC, 4)) {
+    case 1: zfunc = GL_NEVER; break;
+    case 2: zfunc = GL_LESS; break;
+    case 3: zfunc = GL_EQUAL; break;
+    case 4: zfunc = GL_LEQUAL; break;
+    case 5: zfunc = GL_GREATER; break;
+    case 6: zfunc = GL_NOTEQUAL; break;
+    case 7: zfunc = GL_GEQUAL; break;
+    case 8: zfunc = GL_ALWAYS; break;
+    default: zfunc = GL_LEQUAL; break;
+    }
+    glDepthFunc(zfunc);
+
+    if (getRs(D3DRS_ALPHABLENDENABLE, 0) != 0) {
+        auto mapBlend = [](unsigned int b, GLenum fallback) -> GLenum {
+            switch (b) {
+            case 1:  return GL_ZERO;
+            case 2:  return GL_ONE;
+            case 3:  return GL_SRC_COLOR;
+            case 4:  return GL_ONE_MINUS_SRC_COLOR;
+            case 5:  return GL_SRC_ALPHA;
+            case 6:  return GL_ONE_MINUS_SRC_ALPHA;
+            case 7:  return GL_DST_ALPHA;
+            case 8:  return GL_ONE_MINUS_DST_ALPHA;
+            case 9:  return GL_DST_COLOR;
+            case 10: return GL_ONE_MINUS_DST_COLOR;
+            default: return fallback;
+            }
+        };
+        glEnable(GL_BLEND);
+        glBlendFunc(mapBlend(getRs(D3DRS_SRCBLEND, 5), GL_SRC_ALPHA),
+                    mapBlend(getRs(D3DRS_DESTBLEND, 6), GL_ONE_MINUS_SRC_ALPHA));
+    } else {
+        glDisable(GL_BLEND);
+    }
+#endif
+}
+
+GENRESULT DACOM_API FRPSDL::SetRenderState(D3DRENDERSTATETYPE State, int Value) {
+    renderStates_[State] = static_cast<unsigned int>(Value);
+    ApplyGlRenderStates();
+    return GR_OK;
+}
+
+GENRESULT DACOM_API FRPSDL::GetRenderState(D3DRENDERSTATETYPE State, int* Out) {
+    if (!Out) return GR_INVALID_PARMS;
+    auto it = renderStates_.find(State);
+    *Out = (it != renderStates_.end()) ? static_cast<int>(it->second) : 0;
+    return GR_OK;
+}
+
+GENRESULT DACOM_API FRPSDL::SetTextureStageState(int Stage, int Type, int Value) {
+    if (Stage >= 0 && Stage < 8) texStageStates_[Stage][static_cast<unsigned int>(Type)] = static_cast<unsigned int>(Value);
+    return GR_OK;
+}
+
+GENRESULT DACOM_API FRPSDL::GetTextureStageState(int Stage, int Type, int* Out) {
+    if (!Out || Stage < 0 || Stage >= 8) return GR_INVALID_PARMS;
+    auto it = texStageStates_[Stage].find(static_cast<unsigned int>(Type));
+    *Out = (it != texStageStates_[Stage].end()) ? static_cast<int>(it->second) : 0;
+    return GR_OK;
+}
+
+GENRESULT DACOM_API FRPSDL::SetTextureStageTransform(int Stage, const float* Matrix16) {
+    if (Stage >= 0 && Stage < 8 && Matrix16) std::memcpy(texTransform_[Stage], Matrix16, sizeof(float) * 16);
+    return GR_OK;
+}
+
+GENRESULT DACOM_API FRPSDL::GetTextureStageTransform(int Stage, float* OutMatrix16) {
+    if (Stage >= 0 && Stage < 8 && OutMatrix16) std::memcpy(OutMatrix16, texTransform_[Stage], sizeof(float) * 16);
+    return GR_OK;
+}
+
+GENRESULT DACOM_API FRPSDL::SetTextureStageTexture(int Stage, void* Handle) {
+    if (Stage >= 0 && Stage < 8) stageTextures_[Stage] = Handle;
+    return GR_OK;
+}
+
+GENRESULT DACOM_API FRPSDL::GetTextureStageTexture(int Stage, void** OutHandle) {
+    if (!OutHandle || Stage < 0 || Stage >= 8) return GR_INVALID_PARMS;
+    *OutHandle = stageTextures_[Stage];
+    return GR_OK;
+}
+
+GENRESULT DACOM_API FRPSDL::VerifyState() { return GR_OK; }
+
+void FRPSDL::DrawGl(D3DPRIMITIVETYPE type,
+                    unsigned int fvf,
+                    const uint8_t* vbPtr,
+                    uint32_t vbGlHandle,
+                    unsigned int vbCount,
+                    unsigned int startVertex,
+                    const uint16_t* ibPtr,
+                    uint32_t ibGlHandle,
+                    unsigned int indexCount,
+                    unsigned int startIndex) {
+    stats_.drawCalls++;
+    stats_.vertices += vbCount;
+    stats_.primitives += CountPrimitives(type, ibPtr || ibGlHandle ? indexCount : vbCount);
+
+#if defined(RPSDL_HAVE_OPENGL)
+    if (!glContext_ || !shaderProg_) return;
+    ApplyGlRenderStates();
+    glUseProgram(shaderProg_);
+
+    float mvp[16]{};
+    if (fvf & kFvfXyzRhw) {
+        const float w = (vpW_ > 0) ? static_cast<float>(vpW_) : 1.0f;
+        const float h = (vpH_ > 0) ? static_cast<float>(vpH_) : 1.0f;
+        const float l = static_cast<float>(vpX_);
+        const float t = static_cast<float>(vpY_);
+        mvp[0]  =  2.0f / w;
+        mvp[3]  = -(2.0f * l + w) / w;
+        mvp[5]  = -2.0f / h;
+        mvp[7]  =  (2.0f * t + h) / h;
+        mvp[10] =  2.0f;
+        mvp[11] = -1.0f;
+        mvp[15] =  1.0f;
+    } else {
+        float mv[16]{};
+        MulMat4(view_, world_, mv);
+        MulMat4(proj_, mv, mvp);
+    }
+    float mvpT[16]{};
+    for (int r = 0; r < 4; ++r) {
+        for (int c = 0; c < 4; ++c) {
+            mvpT[c * 4 + r] = mvp[r * 4 + c];
+        }
+    }
+    if (uMvpLoc_ >= 0) glUniformMatrix4fv(uMvpLoc_, 1, GL_FALSE, mvpT);
+    if (uDiffuseLoc_ >= 0) {
+        auto litIt = renderStates_.find(D3DRS_LIGHTING);
+        const bool isLit = (litIt == renderStates_.end()) ? true : (litIt->second != 0);
+        if (!isLit || (fvf & kFvfDiffuse) != 0) {
+            glUniform4f(uDiffuseLoc_, 1.0f, 1.0f, 1.0f, 1.0f);
+        } else {
+            glUniform4f(uDiffuseLoc_, material_.Diffuse.r, material_.Diffuse.g,
+                        material_.Diffuse.b, material_.Diffuse.a);
+        }
+    }
+
+    GLuint texId = whiteTex_;
+    auto tss0Op = texStageStates_[0].find(1u); // D3DTSS_COLOROP (1 == D3DTOP_DISABLE)
+    const bool stage0Disabled = (tss0Op != texStageStates_[0].end() && tss0Op->second == 1u);
+    if (!stage0Disabled && stageTextures_[0]) {
+        auto tit = textures_.find(stageTextures_[0]);
+        if (tit != textures_.end()) {
+            FTextureObj* t = tit->second;
+            if (!t->glTex) glGenTextures(1, &t->glTex);
+            glBindTexture(GL_TEXTURE_2D, t->glTex);
+            const bool isNpot = ((t->width & (t->width - 1)) != 0) || ((t->height & (t->height - 1)) != 0);
+            auto addrU = texStageStates_[0].find(D3DTSS_ADDRESSU);
+            auto addrV = texStageStates_[0].find(D3DTSS_ADDRESSV);
+            const GLint wrapS = (isNpot || (addrU != texStageStates_[0].end() && addrU->second == 3u))
+                                    ? GL_CLAMP_TO_EDGE
+                                    : GL_REPEAT;
+            const GLint wrapT = (isNpot || (addrV != texStageStates_[0].end() && addrV->second == 3u))
+                                    ? GL_CLAMP_TO_EDGE
+                                    : GL_REPEAT;
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, wrapS);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, wrapT);
+            // TODO(T-017): Upload S3TC/16-bit formats natively via GL_EXT_texture_compression_s3tc, free t->rgba after upload, and cache GL states/wrap params (see docs/ROADMAP.md).
+            if (t->dirty && !t->rgba.empty()) {
+                glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+                glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+                glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, t->width, t->height, 0,
+                             GL_RGBA, GL_UNSIGNED_BYTE, t->rgba.data());
+                t->dirty = false;
+            }
+            texId = t->glTex;
+        }
+    }
+    glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_2D, texId);
+    if (uTexLoc_ >= 0) glUniform1i(uTexLoc_, 0);
+
+    unsigned int stride = ComputeFvfStride(fvf);
+    GLuint vboToBind = vbGlHandle ? vbGlHandle : dynamicVbo_;
+    glBindBuffer(GL_ARRAY_BUFFER, vboToBind);
+    if (!vbGlHandle && vbPtr && vbCount > 0) {
+        glBufferData(GL_ARRAY_BUFFER, static_cast<GLsizeiptr>((startVertex + vbCount) * stride),
+                     vbPtr, GL_STREAM_DRAW);
+    }
+
+    size_t baseOffset = static_cast<size_t>(startVertex) * stride;
+    unsigned int off = 0;
+    glEnableVertexAttribArray(0);
+    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, static_cast<GLsizei>(stride),
+                          reinterpret_cast<const void*>(baseOffset + off));
+    off += (fvf & kFvfXyzRhw) ? 16 : ((fvf & kFvfXyz) ? 12 : 0);
+    if (fvf & kFvfNormal) off += 12;
+    if (fvf & kFvfDiffuse) {
+        glEnableVertexAttribArray(1);
+        glVertexAttribPointer(1, 4, GL_UNSIGNED_BYTE, GL_TRUE, static_cast<GLsizei>(stride),
+                              reinterpret_cast<const void*>(baseOffset + off));
+        off += 4;
+    } else {
+        glDisableVertexAttribArray(1);
+        glVertexAttrib4f(1, 1.0f, 1.0f, 1.0f, 1.0f);
+    }
+    if (fvf & kFvfSpecular) off += 4;
+    if ((fvf & kFvfTexMask) != 0) {
+        glEnableVertexAttribArray(2);
+        glVertexAttribPointer(2, 2, GL_FLOAT, GL_FALSE, static_cast<GLsizei>(stride),
+                              reinterpret_cast<const void*>(baseOffset + off));
+    } else {
+        glDisableVertexAttribArray(2);
+        glVertexAttrib2f(2, 0.0f, 0.0f);
+    }
+
+    GLenum mode = ToGlPrimitive(type);
+    if (ibPtr || ibGlHandle) {
+        GLuint iboToBind = ibGlHandle ? ibGlHandle : dynamicIbo_;
+        glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, iboToBind);
+        if (!ibGlHandle && ibPtr && indexCount > 0) {
+            glBufferData(GL_ELEMENT_ARRAY_BUFFER,
+                         static_cast<GLsizeiptr>((startIndex + indexCount) * sizeof(uint16_t)),
+                         ibPtr, GL_STREAM_DRAW);
+        }
+        glDrawElements(mode, static_cast<GLsizei>(indexCount), GL_UNSIGNED_SHORT,
+                       reinterpret_cast<const void*>(static_cast<size_t>(startIndex) * sizeof(uint16_t)));
+    } else {
+        glDrawArrays(mode, 0, static_cast<GLsizei>(vbCount));
+    }
+#else
+    (void)fvf; (void)vbPtr; (void)vbGlHandle; (void)startVertex;
+    (void)ibGlHandle; (void)startIndex;
+#endif
+}
+
+GENRESULT DACOM_API FRPSDL::DrawPrimitive(unsigned long Prim, unsigned int Fvf, const void* Verts,
+                                          unsigned int Count, void* Unused) {
+    (void)Unused;
+    DrawGl(static_cast<D3DPRIMITIVETYPE>(Prim), Fvf, static_cast<const uint8_t*>(Verts), 0, Count, 0, nullptr, 0, 0, 0);
+    return GR_OK;
+}
+
+GENRESULT DACOM_API FRPSDL::DrawIndexedPrimitiveUp(unsigned long Prim, unsigned int Fvf, const void* Verts,
+                                                   unsigned int VertCount, const void* Indices,
+                                                   unsigned int IndexCount, unsigned long Unused) {
+    (void)Unused;
+    DrawGl(static_cast<D3DPRIMITIVETYPE>(Prim), Fvf, static_cast<const uint8_t*>(Verts), 0, VertCount, 0,
+           static_cast<const uint16_t*>(Indices), 0, IndexCount, 0);
+    return GR_OK;
+}
+
+GENRESULT DACOM_API FRPSDL::DrawPrimitiveVb(unsigned long Prim, void* Vb, unsigned int StartVertex,
+                                            unsigned int Count, void* Unused) {
+    (void)Unused;
+    auto it = vertexBuffers_.find(Vb);
+    if (it == vertexBuffers_.end()) return GR_GENERIC;
+    FVertexBufferObj* vbo = it->second;
+#if defined(RPSDL_HAVE_OPENGL)
+    if (glContext_ && vbo->dirty && !vbo->data.empty()) {
+        if (!vbo->glVbo) glGenBuffers(1, &vbo->glVbo);
+        glBindBuffer(GL_ARRAY_BUFFER, vbo->glVbo);
+        glBufferData(GL_ARRAY_BUFFER, static_cast<GLsizeiptr>(vbo->data.size()), vbo->data.data(), GL_STATIC_DRAW);
+        vbo->dirty = false;
+    }
+#endif
+    DrawGl(static_cast<D3DPRIMITIVETYPE>(Prim), vbo->fvf, vbo->data.data(), vbo->glVbo, Count, StartVertex, nullptr, 0, 0, 0);
+    return GR_OK;
+}
+
+GENRESULT DACOM_API FRPSDL::DrawIndexedPrimitiveVb(unsigned long Prim, void* Vb, unsigned int BaseVertex,
+                                                   unsigned int NumVerts, const void* Indices,
+                                                   unsigned int IndexCount, unsigned long Unused) {
+    (void)Unused;
+    auto it = vertexBuffers_.find(Vb);
+    if (it == vertexBuffers_.end()) return GR_GENERIC;
+    FVertexBufferObj* vbo = it->second;
+#if defined(RPSDL_HAVE_OPENGL)
+    if (glContext_ && vbo->dirty && !vbo->data.empty()) {
+        if (!vbo->glVbo) glGenBuffers(1, &vbo->glVbo);
+        glBindBuffer(GL_ARRAY_BUFFER, vbo->glVbo);
+        glBufferData(GL_ARRAY_BUFFER, static_cast<GLsizeiptr>(vbo->data.size()), vbo->data.data(), GL_STATIC_DRAW);
+        vbo->dirty = false;
+    }
+#endif
+    DrawGl(static_cast<D3DPRIMITIVETYPE>(Prim), vbo->fvf, vbo->data.data(), vbo->glVbo, NumVerts, BaseVertex,
+           static_cast<const uint16_t*>(Indices), 0, IndexCount, 0);
+    return GR_OK;
+}
+
+GENRESULT DACOM_API FRPSDL::AddLight(void* Handle) { lightEnabled_[Handle] = 1; return GR_OK; }
+GENRESULT DACOM_API FRPSDL::RemoveLight(void* Handle) { lightEnabled_.erase(Handle); return GR_OK; }
+GENRESULT DACOM_API FRPSDL::UpdateLight(void* Handle) { (void)Handle; return GR_OK; }
+GENRESULT DACOM_API FRPSDL::SetWorldN(int Index, const float* M12) {
+    if (Index == 0) return SetWorld(M12);
+    return GR_OK;
+}
+
+// IVertexBufferManager
+GENRESULT DACOM_API FRPSDL::VbMgrInit(void* A, void* B, void* C, void* D) {
+    (void)A; (void)B; (void)C; (void)D;
+    return GR_OK;
+}
+
+GENRESULT DACOM_API FRPSDL::VbMgrReleaseAll() {
+    for (auto* vb : transientLocks_) {
+        vertexBuffers_.erase(vb);
+#if defined(RPSDL_HAVE_OPENGL)
+        if (glContext_ && vb->glVbo) glDeleteBuffers(1, &vb->glVbo);
+#endif
+        delete vb;
+    }
+    transientLocks_.clear();
+    transientLockCursor_ = 0;
+    lastLockedVb_ = nullptr;
+    return GR_OK;
+}
+
+GENRESULT DACOM_API FRPSDL::LockVertexMemory(unsigned int Fvf, unsigned int Count, FVertexMemoryLock* Out) {
+    if (!Out) return GR_INVALID_PARMS;
+    FVertexBufferObj* vb = nullptr;
+    if (transientLockCursor_ < transientLocks_.size()) {
+        vb = transientLocks_[transientLockCursor_++];
+    } else {
+        vb = new FVertexBufferObj();
+        vertexBuffers_[vb] = vb;
+        transientLocks_.push_back(vb);
+        transientLockCursor_ = transientLocks_.size();
+    }
+    vb->fvf = Fvf;
+    vb->capacity = Count;
+    vb->stride = ComputeFvfStride(Fvf);
+    const size_t needed = static_cast<size_t>(Count) * vb->stride;
+    if (vb->data.size() < needed) {
+        vb->data.resize(needed, 0);
+    }
+    vb->dirty = true;
+    lastLockedVb_ = vb;
+    selectedVb_ = vb;
+
+    Out->Listing.VertexBuffer = vb;
+    Out->Listing.Fvf = Fvf;
+    Out->Listing.BaseVertex = 0;
+    Out->Vertices = vb->data.data();
+    return GR_OK;
+}
+
+GENRESULT DACOM_API FRPSDL::UnlockVertexMemory(FVertexMemoryLock* Out) {
+    if (Out && Out->Listing.VertexBuffer) {
+        auto it = vertexBuffers_.find(Out->Listing.VertexBuffer);
+        if (it != vertexBuffers_.end()) it->second->dirty = true;
+    }
+    return GR_OK;
+}
+
+GENRESULT DACOM_API FRPSDL::UnsupportedManagerOperation() { return static_cast<GENRESULT>(0xFFFFFFF9); }
+
+GENRESULT DACOM_API FRPSDL::CopyVertexData(void* Dest, unsigned int Fvf, const FRpVertexSrcDesc* Source,
+                                           unsigned int StartVertex, unsigned int Count) {
+    if (!Dest || !Source) return GR_INVALID_PARMS;
+    return CopyVertexDescToBuffer(static_cast<uint8_t*>(Dest), Fvf, StartVertex, Source, StartVertex, Count)
+        ? GR_OK : GR_GENERIC;
+}
+
+FIndexBufferObj* FRPSDL::ResolveIb(void* Handle) {
+    if (Handle == reinterpret_cast<void*>(static_cast<intptr_t>(-1)) ||
+        Handle == reinterpret_cast<void*>(static_cast<uintptr_t>(0xFFFFFFFFu))) {
+        return &scratchIb_;
+    }
+    auto it = indexBuffers_.find(Handle);
+    return (it != indexBuffers_.end()) ? it->second : nullptr;
+}
+
+// IRPDraw
+GENRESULT DACOM_API FRPSDL::DrawIndexedPrimitive(unsigned long Prim, unsigned int MinIndex,
+                                                 unsigned int NumVertices, unsigned int StartIndex,
+                                                 unsigned int Count) {
+    void* activeVbHandle = selectedVb_ ? selectedVb_ : lastLockedVb_;
+    auto vit = vertexBuffers_.find(activeVbHandle);
+    FIndexBufferObj* ibo = ResolveIb(selectedIb_);
+    if (vit == vertexBuffers_.end() || !ibo) {
+        stats_.drawCalls++;
+        stats_.vertices += NumVertices;
+        stats_.primitives += CountPrimitives(static_cast<D3DPRIMITIVETYPE>(Prim), Count);
+        return GR_OK;
+    }
+    FVertexBufferObj* vbo = vit->second;
+#if defined(RPSDL_HAVE_OPENGL)
+    if (glContext_) {
+        if (vbo->dirty && !vbo->data.empty()) {
+            if (!vbo->glVbo) glGenBuffers(1, &vbo->glVbo);
+            glBindBuffer(GL_ARRAY_BUFFER, vbo->glVbo);
+            glBufferData(GL_ARRAY_BUFFER, static_cast<GLsizeiptr>(vbo->data.size()), vbo->data.data(),
+                         (vbo == lastLockedVb_) ? GL_STREAM_DRAW : GL_STATIC_DRAW);
+            vbo->dirty = false;
+        }
+        if (ibo->dirty && !ibo->data.empty()) {
+            if (!ibo->glIbo) glGenBuffers(1, &ibo->glIbo);
+            glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, ibo->glIbo);
+            glBufferData(GL_ELEMENT_ARRAY_BUFFER,
+                         static_cast<GLsizeiptr>(ibo->data.size() * sizeof(uint16_t)),
+                         ibo->data.data(),
+                         (ibo == &scratchIb_) ? GL_STREAM_DRAW : GL_STATIC_DRAW);
+            ibo->dirty = false;
+        }
+    }
+#endif
+    (void)MinIndex;
+    DrawGl(static_cast<D3DPRIMITIVETYPE>(Prim), vbo->fvf, vbo->data.data(), vbo->glVbo,
+           NumVertices, selectedIbBaseVertex_, ibo->data.data(), ibo->glIbo, Count, StartIndex);
+    return GR_OK;
+}
+
+// IRPIndexBuffer
+GENRESULT DACOM_API FRPSDL::CreateIb(unsigned int Count, unsigned int** Out, unsigned int Flags) {
+    (void)Flags;
+    if (!Out) return GR_INVALID_PARMS;
+    auto* ibo = new FIndexBufferObj();
+    ibo->capacity = Count;
+    ibo->data.resize(Count, 0);
+    indexBuffers_[ibo] = ibo;
+    *Out = reinterpret_cast<unsigned int*>(ibo);
+    return GR_OK;
+}
+
+GENRESULT DACOM_API FRPSDL::DestroyIb(void** Handle) {
+    if (!Handle || !*Handle) return GR_OK;
+    auto it = indexBuffers_.find(*Handle);
+    if (it != indexBuffers_.end()) {
+#if defined(RPSDL_HAVE_OPENGL)
+        if (glContext_ && it->second->glIbo) glDeleteBuffers(1, &it->second->glIbo);
+#endif
+        delete it->second;
+        indexBuffers_.erase(it);
+    }
+    *Handle = nullptr;
+    return GR_OK;
+}
+
+GENRESULT DACOM_API FRPSDL::ResizeIb(void* Handle, unsigned int Count) {
+    FIndexBufferObj* ibo = ResolveIb(Handle);
+    if (!ibo) return GR_GENERIC;
+    ibo->capacity = Count;
+    ibo->data.resize(Count, 0);
+    ibo->dirty = true;
+    return GR_OK;
+}
+
+GENRESULT DACOM_API FRPSDL::CopyIndices(void* Handle, unsigned int* OutOffset,
+                                        const unsigned short* SrcData, unsigned int Count) {
+    FIndexBufferObj* ibo = ResolveIb(Handle);
+    if (!ibo || !SrcData) return GR_GENERIC;
+    unsigned int base = (ibo == &scratchIb_) ? 0u : (OutOffset ? *OutOffset : 0u);
+    if (ibo == &scratchIb_ && OutOffset) *OutOffset = 0u;
+    if (base + Count > ibo->capacity || ibo->data.size() < base + Count) {
+        ibo->capacity = base + Count;
+        ibo->data.resize(ibo->capacity, 0);
+    }
+    std::memcpy(&ibo->data[base], SrcData, static_cast<size_t>(Count) * sizeof(uint16_t));
+    ibo->dirty = true;
+    return GR_OK;
+}
+
+GENRESULT DACOM_API FRPSDL::LockIb(void* Handle, unsigned int* Offset, void** Out, unsigned int Count) {
+    FIndexBufferObj* ibo = ResolveIb(Handle);
+    if (!ibo || !Out) return GR_GENERIC;
+    if (Count > ibo->capacity || ibo->data.size() < Count) {
+        ibo->capacity = Count;
+        ibo->data.resize(Count, 0);
+    }
+    if (Offset) *Offset = 0;
+    *Out = ibo->data.data();
+    return GR_OK;
+}
+
+GENRESULT DACOM_API FRPSDL::UnlockIb(void* Handle) {
+    FIndexBufferObj* ibo = ResolveIb(Handle);
+    if (ibo) ibo->dirty = true;
+    return GR_OK;
+}
+
+GENRESULT DACOM_API FRPSDL::SelectIb(void* Handle, unsigned int BaseVertexIndex,
+                                     unsigned int Unused3, unsigned int Unused4) {
+    (void)Unused3; (void)Unused4;
+    if (!ResolveIb(Handle)) return GR_GENERIC;
+    selectedIb_ = Handle;
+    selectedIbBaseVertex_ = BaseVertexIndex;
+    return GR_OK;
+}
+
+GENRESULT DACOM_API FRPSDL::GetIbCapacity(void* Handle, unsigned int* OutCapacity) {
+    FIndexBufferObj* ibo = ResolveIb(Handle);
+    if (!ibo || !OutCapacity) return GR_GENERIC;
+    *OutCapacity = ibo->capacity;
+    return GR_OK;
+}
+
+GENRESULT DACOM_API FRPSDL::IsIbValid(void* Handle) {
+    return ResolveIb(Handle) ? GR_OK : GR_GENERIC;
+}
+
+// IRPVertexBuffer
+GENRESULT DACOM_API FRPSDL::CreateVb(unsigned int Fvf, unsigned int Count, unsigned int** Out,
+                                     unsigned int Flags) {
+    (void)Flags;
+    if (!Out) return GR_INVALID_PARMS;
+    auto* vbo = new FVertexBufferObj();
+    vbo->fvf = Fvf;
+    vbo->capacity = Count;
+    vbo->stride = ComputeFvfStride(Fvf);
+    vbo->data.resize(static_cast<size_t>(Count) * vbo->stride, 0);
+    vertexBuffers_[vbo] = vbo;
+    *Out = reinterpret_cast<unsigned int*>(vbo);
+    return GR_OK;
+}
+
+GENRESULT DACOM_API FRPSDL::DestroyVb(void** Handle) {
+    if (!Handle || !*Handle) return GR_OK;
+    auto it = vertexBuffers_.find(*Handle);
+    if (it != vertexBuffers_.end()) {
+#if defined(RPSDL_HAVE_OPENGL)
+        if (glContext_ && it->second->glVbo) glDeleteBuffers(1, &it->second->glVbo);
+#endif
+        delete it->second;
+        vertexBuffers_.erase(it);
+    }
+    *Handle = nullptr;
+    return GR_OK;
+}
+
+GENRESULT DACOM_API FRPSDL::ResizeVb(void* Handle, unsigned int Fvf, unsigned int Count) {
+    auto it = vertexBuffers_.find(Handle);
+    if (it == vertexBuffers_.end()) return GR_GENERIC;
+    it->second->fvf = Fvf;
+    it->second->capacity = Count;
+    it->second->stride = ComputeFvfStride(Fvf);
+    it->second->data.resize(static_cast<size_t>(Count) * it->second->stride, 0);
+    it->second->dirty = true;
+    return GR_OK;
+}
+
+GENRESULT DACOM_API FRPSDL::CopyVertices(void* Handle, unsigned int* OutOffset,
+                                         const FRpVertexSrcDesc* SrcData,
+                                         unsigned int StartVertex, unsigned int Count) {
+    auto it = vertexBuffers_.find(Handle);
+    if (it == vertexBuffers_.end() || !SrcData) return GR_GENERIC;
+    unsigned int base = OutOffset ? *OutOffset : 0;
+    FVertexBufferObj* vbo = it->second;
+    if (base + Count > vbo->capacity) {
+        vbo->capacity = base + Count;
+        vbo->data.resize(static_cast<size_t>(vbo->capacity) * vbo->stride, 0);
+    }
+    if (!CopyVertexDescToBuffer(vbo->data.data(), vbo->fvf, base, SrcData, StartVertex, Count)) {
+        return GR_GENERIC;
+    }
+    vbo->dirty = true;
+    return GR_OK;
+}
+
+GENRESULT DACOM_API FRPSDL::LockVb(void* Handle, unsigned int* Offset, void** Out, unsigned int Count) {
+    auto it = vertexBuffers_.find(Handle);
+    if (it == vertexBuffers_.end() || !Out) return GR_GENERIC;
+    FVertexBufferObj* vbo = it->second;
+    if (Count > vbo->capacity) {
+        vbo->capacity = Count;
+        vbo->data.resize(static_cast<size_t>(Count) * vbo->stride, 0);
+    }
+    if (Offset) *Offset = 0;
+    *Out = vbo->data.data();
+    return GR_OK;
+}
+
+GENRESULT DACOM_API FRPSDL::UnlockVb(void* Handle) {
+    auto it = vertexBuffers_.find(Handle);
+    if (it != vertexBuffers_.end()) it->second->dirty = true;
+    return GR_OK;
+}
+
+GENRESULT DACOM_API FRPSDL::UnsupportedVertexBufferOperation(void* Handle) {
+    (void)Handle;
+    return static_cast<GENRESULT>(0xFFFFFFF9);
+}
+
+GENRESULT DACOM_API FRPSDL::SelectVb(void* Handle) {
+    if (vertexBuffers_.find(Handle) == vertexBuffers_.end()) return GR_GENERIC;
+    selectedVb_ = Handle;
+    return GR_OK;
+}
+
+GENRESULT DACOM_API FRPSDL::GetVbInfo(void* Handle, unsigned int* OutFvf, unsigned int* OutCount) {
+    auto it = vertexBuffers_.find(Handle);
+    if (it == vertexBuffers_.end()) return GR_GENERIC;
+    if (OutFvf) *OutFvf = it->second->fvf;
+    if (OutCount) *OutCount = it->second->capacity;
+    return GR_OK;
+}
+
+GENRESULT DACOM_API FRPSDL::IsVbValid(void* Handle) {
+    return (vertexBuffers_.find(Handle) != vertexBuffers_.end()) ? GR_OK : GR_GENERIC;
+}
+
+// IGammaControl
+GENRESULT DACOM_API FRPSDL::SetGammaFunction(unsigned int Channel, float Gamma, float Offset,
+                                             float Contrast, float Bias) {
+    (void)Channel; (void)Gamma; (void)Offset; (void)Contrast; (void)Bias;
+    return GR_OK;
+}
+
+GENRESULT DACOM_API FRPSDL::SetGammaRamp(unsigned int Flags, const unsigned short* Ramp) {
+    (void)Flags;
+    if (Ramp) std::memcpy(gammaRamp_, Ramp, sizeof(gammaRamp_));
+    return GR_OK;
+}
+
+GENRESULT DACOM_API FRPSDL::GetGammaRamp(unsigned int Flags, unsigned short* OutRamp) {
+    (void)Flags;
+    if (OutRamp) std::memcpy(OutRamp, gammaRamp_, sizeof(gammaRamp_));
+    return GR_OK;
+}
+
+GENRESULT DACOM_API FRPSDL::SetGammaEnable(unsigned char Enable) {
+    gammaEnable_ = Enable;
+    return GR_OK;
+}
+
+GENRESULT DACOM_API FRPSDL::GetGammaEnable() {
+    return static_cast<GENRESULT>(gammaEnable_);
+}
+
+// IRPTexture
+GENRESULT DACOM_API FRPSDL::PrintScreen(void* FileSystem, const char* Path) {
+    (void)FileSystem; (void)Path;
+    return GR_OK;
+}
+
+GENRESULT DACOM_API FRPSDL::LoadTexture(IFileSystem* FileSystem, const char* Path, void** OutHandle) {
+    if (!FileSystem || !Path || !OutHandle) return GR_INVALID_PARMS;
+    *OutHandle = nullptr;
+
+    FFileSystemDesc desc{};
+    desc.Size = 0x34;
+    desc.ComponentName = "FileSystem";
+    desc.Path = Path;
+    desc.Access = 0x80000000u;
+    desc.ShareMode = 1;
+    desc.Creation = 3;
+    desc.Flags = 0x08000080u;
+    desc.Field30 = static_cast<unsigned long>(-1);
+
+    intptr_t file = FileSystem->OpenByDesc(&desc);
+    if (file == -1) return static_cast<GENRESULT>(-7);
+
+    unsigned long fileSize = FileSystem->GetSize(static_cast<unsigned long>(file), nullptr);
+    if (fileSize == 0 || fileSize == static_cast<unsigned long>(-1)) {
+        FileSystem->CloseFile(static_cast<unsigned long>(file));
+        return GR_GENERIC;
+    }
+
+    std::vector<uint8_t> bytes(fileSize);
+    unsigned long bytesRead = 0;
+    int ok = FileSystem->Read(static_cast<unsigned long>(file), bytes.data(), fileSize, &bytesRead, 0);
+    FileSystem->CloseFile(static_cast<unsigned long>(file));
+    if (!ok || bytesRead == 0) return GR_GENERIC;
+
+    DecodedImage decoded;
+    D3DXIMAGE_INFO info{};
+    if (!DecodeImageFromMemory(bytes.data(), bytesRead, &decoded, &info)) {
+        return GR_GENERIC;
+    }
+
+    unsigned int fmt = info.Format;
+    void* handle = nullptr;
+    if (CreateTexture(static_cast<int>(decoded.width), static_cast<int>(decoded.height),
+                      &fmt, static_cast<unsigned int>(info.MipLevels), 0, &handle) < 0) {
+        return GR_GENERIC;
+    }
+    auto* tex = static_cast<FTextureObj*>(handle);
+    tex->rgba = std::move(decoded.rgba);
+    tex->dirty = true;
+    *OutHandle = tex;
+    return GR_OK;
+}
+
+GENRESULT DACOM_API FRPSDL::LoadSurfaceData(void* Handle, int Level, unsigned int Format, const void* Pixels) {
+    auto it = textures_.find(Handle);
+    if (it == textures_.end() || !Pixels) return GR_GENERIC;
+    if (Level != 0) return GR_OK;
+    FTextureObj* tex = it->second;
+    if (!ConvertPixelsToRgba8(Format, static_cast<uint32_t>(tex->width), static_cast<uint32_t>(tex->height),
+                              0, Pixels, &tex->rgba)) {
+        return GR_GENERIC;
+    }
+    tex->dirty = true;
+    return GR_OK;
+}
+
+GENRESULT DACOM_API FRPSDL::GetImageInfo(_D3DXIMAGE_INFO* OutInfo, unsigned int Size, const void* Bytes) {
+    if (!OutInfo || !Bytes || Size == 0) return GR_INVALID_PARMS;
+    return InspectImageFromMemory(Bytes, Size, OutInfo) ? GR_OK : GR_GENERIC;
+}
+
+GENRESULT DACOM_API FRPSDL::LoadCubemap(IFileSystem* FileSystem, const char* Path, void** OutHandle) {
+    return LoadTexture(FileSystem, Path, OutHandle);
+}
+
+// DACOM Factory registration for "DirectX8"
+namespace {
+
+class FRpsdlFactory final : public IComponentFactory {
+public:
+    unsigned long RefCount = 1;
+
+    GENRESULT DACOM_API QueryInterface(const char* InterfaceName, void** OutInterface) override {
+        if (!OutInterface) return GR_INVALID_PARMS;
+        *OutInterface = nullptr;
+        if (std::strcmp(InterfaceName, Iids::ComponentFactory) == 0 ||
+            std::strcmp(InterfaceName, Iids::DAComponent) == 0) {
+            *OutInterface = static_cast<IComponentFactory*>(this);
+            AddRef();
+            return GR_OK;
+        }
+        return GR_INTERFACE_UNSUPPORTED;
+    }
+
+    unsigned long DACOM_API AddRef() override { return ++RefCount; }
+    unsigned long DACOM_API Release() override { return --RefCount; }
+
+    GENRESULT DACOM_API CreateInstance(AGGDESC* Desc, void** Instance) override {
+        if (!Desc || !Instance) return GR_INVALID_PARMS;
+        *Instance = nullptr;
+        if (Desc->interface_name && std::strcmp(Desc->interface_name, kRp8ComponentName) != 0) {
+            return GR_INTERFACE_UNSUPPORTED;
+        }
+        struct FSystemAgg {
+            unsigned long Size;
+            const char* Name;
+            IDAComponent* Outer;
+            IDAComponent** InnerOut;
+        };
+        auto* agg = reinterpret_cast<FSystemAgg*>(Desc);
+        auto* pipeline = new FRPSDL();
+        if (agg->Outer && agg->InnerOut) {
+            *agg->InnerOut = static_cast<IAggregateComponent*>(pipeline);
+            pipeline->AddRef();
+        }
+        *Instance = static_cast<IRenderPipeline*>(pipeline);
+        return GR_OK;
+    }
+};
+
+FRpsdlFactory G_RpsdlFactory;
+bool G_RpsdlRegistered = false;
+
+} // namespace
+
+} // namespace rpsdl
+
+extern "C" void Init_rpsdl() {
+    if (rpsdl::G_RpsdlRegistered) return;
+    ICOManager* dacom = DACOM_Acquire();
+    if (dacom) {
+        dacom->RegisterComponent(&rpsdl::G_RpsdlFactory, kRp8ComponentName, 0);
+        rpsdl::G_RpsdlRegistered = true;
+    }
+}
+
+namespace rpsdl {
+bool FRPSDL::ReadFramebufferCenterPixel(uint8_t outRgba[4]) const {
+#if defined(RPSDL_HAVE_OPENGL)
+    if (!glContext_ || !outRgba) return false;
+    glReadPixels(vpW_ / 2, vpH_ / 2, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, outRgba);
+    return true;
+#else
+    (void)outRgba;
+    return false;
+#endif
+}
+} // namespace rpsdl

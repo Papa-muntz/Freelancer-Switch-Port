@@ -148,8 +148,12 @@ void CmnPhySys::FLControllerGolemParms_Init(FLControllerGolemParms& Parms)
 // IVP_Event_Sim (the per-PSI context every controller's slot 4, do_simulation_controller,
 // receives) is declared in src/IVP/ivp_physics/ivp_controller.h next to IVP_Controller, with
 // the layout evidence (FUN_063499c0 builds it, FUN_063496a0 dispatches it).
+#ifndef FL_PORT
 static_assert(offsetof(IVP_Event_Sim, i_delta_time) == 0x04, "IVP_Event_Sim+0x04");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(IVP_Event_Sim, environment) == 0x08, "IVP_Event_Sim+0x08");
+#endif
 
 // IVP_Controller_Golem is DECLARED in src/IVP/ivp_physics/ivp_controller.h since 2026-09-24
 // (claude-code:w6-rpc). Until then this file declared the whole thing as FLControllerGolem,
@@ -265,28 +269,72 @@ public:
     virtual int beam_to_target(IVP_Event_Sim const* EventSim, int Reason) override;
 };
 
+#ifndef FL_PORT
 static_assert(sizeof(IVP_Time) == 8, "IVP_Time is the 8 bytes retail copies verbatim");
+#endif
+#ifndef FL_PORT
 static_assert(sizeof(FLControllerGolem) == 0xd0, "FLControllerGolem is operator_new(0xd0) at .text:06288f67");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(IVP_Controller_Motion, CurrentTargetPosition) == 0x04, "golem+0x04");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(IVP_Controller_Motion, CurrentTargetQuat) == 0x14, "golem+0x14");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(IVP_Controller_Motion, MaxTranslationForce) == 0x24, "golem+0x24");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(IVP_Controller_Motion, MaxTorque) == 0x34, "golem+0x34");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(IVP_Controller_Motion, ForceFactor) == 0x44, "golem+0x44");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(IVP_Controller_Motion, AngularDampFactor) == 0x50, "golem+0x50");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(IVP_Controller_Motion, Environment) == 0x54, "golem+0x54");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(IVP_Controller_Motion, Body) == 0x58, "golem+0x58");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(IVP_Controller_Motion, Core) == 0x5c, "golem+0x5c");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(IVP_Controller_Golem, SmoothedPositionErrorSq) == 0x60, "golem+0x60");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(IVP_Controller_Golem, TargetPositionTime) == 0x64, "golem+0x64");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(IVP_Controller_Golem, TargetQuatTime) == 0x6c, "golem+0x6c");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(IVP_Controller_Golem, InvRotDeltaTime) == 0x74, "golem+0x74");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(IVP_Controller_Golem, bHasTargetRotQuat) == 0x78, "golem+0x78");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(IVP_Controller_Golem, TargetQuat) == 0x7c, "golem+0x7c");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(IVP_Controller_Golem, TargetRotQuat) == 0x8c, "golem+0x8c");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(IVP_Controller_Golem, TargetPosition) == 0x9c, "golem+0x9c");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(IVP_Controller_Golem, TargetSpeed) == 0xac, "golem+0xac");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(IVP_Controller_Golem, MaxDeltaPosition) == 0xbc, "golem+0xbc");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(IVP_Controller_Golem, Field_0xcc) == 0xcc, "golem+0xcc");
+#endif
 
 // Slot 2 (LAB_06285a60, the shared DAT_0658a9e8 vector) is IVP_Controller_Independent's since
 // 2026-09-25 -- see ivp_controller.h/.cpp; the golem no longer declares it.

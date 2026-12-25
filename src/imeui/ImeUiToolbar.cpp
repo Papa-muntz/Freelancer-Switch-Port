@@ -17,7 +17,9 @@ struct FIMEToolbarVertex
     unsigned Color;
     unsigned Reserved[3];
 };
+#ifndef FL_PORT
 static_assert(sizeof(FIMEToolbarVertex) == 0x20, "IME draw-fan vertex stride");
+#endif
 
 static double GToolbarLastTick = 0.0; // DAT_0671cee0; written only by this function.
 static unsigned GToolbarPhase = 0;   // DAT_0671cfc0; zero-initialized retail .data.

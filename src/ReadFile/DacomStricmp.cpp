@@ -6,9 +6,17 @@
 
 // Keep DACOM's imported comparator separate from CRT's similarly named declaration.
 
+#if defined(_WIN32) && !defined(FL_PORT)
 extern "C" __declspec(dllimport) int __cdecl stricmp(const char* Left, const char* Right);
+#else
+#include <strings.h>
+#endif
 
 int CallDacomStricmp(const char* Left, const char* Right)
 {
+#if defined(_WIN32) && !defined(FL_PORT)
     return stricmp(Left, Right);
+#else
+    return strcasecmp(Left, Right);
+#endif
 }

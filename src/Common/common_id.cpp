@@ -32,7 +32,9 @@ struct FFlidCrcState
     unsigned int RunningCrc;
 };
 
+#ifndef FL_PORT
 static_assert(sizeof(FFlidCrcState) == 0x41c, "CFLIDMaker CRC state must be 0x41c");
+#endif
 
 CFLIDMaker* CFLIDMaker::m_pTheMaker = nullptr;
 

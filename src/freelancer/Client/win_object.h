@@ -59,7 +59,15 @@ private:
     WinObject& operator=(WinObject const&) = delete;
 };
 
+#ifndef FL_PORT
 static_assert(sizeof(WinObject) == 0xac, "retail WinObject is 0xac bytes");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(WinObject, MeshHolder) == 0x7c, "WinObject +0x7c mesh holder");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(WinObject, DrawFlags) == 0xa4, "WinObject +0xa4 draw flags");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(WinObject, TintRgba) == 0xa5, "WinObject +0xa5 tint");
+#endif

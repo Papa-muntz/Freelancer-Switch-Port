@@ -11,8 +11,15 @@
 #include "game_options.h"
 
 #include <ctype.h>
+#include <io.h>
 #include <stdlib.h>
 #include <string.h>
+#ifdef FL_PORT
+#include <cstdio>
+#endif
+#ifdef __SWITCH__
+#include <unistd.h>
+#endif
 
 // DAT_00679bc0. Zero-initialised like retail's .bss copy; FUN_005621a0 fills it.
 // (The definition lives in window.cpp next to CreateGameWindow.)
@@ -70,8 +77,20 @@ void LoadStartupConfig(DisplaySettings* Options, const FClientCommandLine* Comma
     int MovieCount = 0;
 
     INI_Reader Reader;
+#ifdef FL_PORT
+    std::fprintf(stderr, "[LoadStartupConfig] Opening %s...\n", Options->ini_path.Text);
+#ifdef __SWITCH__
+    fsync(fileno(stderr));
+#endif
+#endif
     if (Reader.open(Options->ini_path.Text, false))
     {
+#ifdef FL_PORT
+        std::fprintf(stderr, "[LoadStartupConfig] Open OK, reading headers...\n");
+#ifdef __SWITCH__
+        fsync(fileno(stderr));
+#endif
+#endif
         if (Reader.read_header())
         {
             do
@@ -191,6 +210,24 @@ void LoadStartupConfig(DisplaySettings* Options, const FClientCommandLine* Comma
         else if (Letter == 'X')
             G_bFpExceptionTrap = bPlus;
     }
+
+#ifdef FL_PORT
+    std::fprintf(stderr, "[LoadStartupConfig] Parsed INI, checking data_path=%s...\n", Options->data_path.Text);
+#ifdef __SWITCH__
+    fsync(fileno(stderr));
+#endif
+    // On Switch/portable layouts, Freelancer.ini may say "..\DATA" while DATA lives in the app folder.
+    // Check raw POSIX access() for "..\DATA" so VFS_ResolvePath's "../" fallback does not mask it.
+    if (Options->data_path.Text[0] != '\0' && access(Options->data_path.Text, 0) != 0 &&
+        _access("DATA", 0) == 0)
+    {
+        Options->data_path.Length = CopyBoundedString(Options->data_path.Text, 0x104, "DATA");
+    }
+    std::fprintf(stderr, "[LoadStartupConfig] Done! data_path=%s\n", Options->data_path.Text);
+#ifdef __SWITCH__
+    fsync(fileno(stderr));
+#endif
+#endif
 
     // 0x0056252f..0x005626a3 is the inlined INI_Reader destructor.
 }

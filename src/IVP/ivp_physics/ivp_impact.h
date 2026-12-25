@@ -37,9 +37,15 @@ struct IVP_Old_Sync_Rot_Z
     // FUN_063591a0 and FUN_063596b0 test it as a dword.
     int32_t WasPushedDuringImpactSystem;
 };
+#ifndef FL_PORT
 static_assert(sizeof(IVP_Old_Sync_Rot_Z) == 0x24, "retail allocation size, .text:06347251 PUSH 0x24");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(IVP_Old_Sync_Rot_Z, OldSyncQWorldFCore) == 0x10, "IVP_Old_Sync_Rot_Z+0x10");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(IVP_Old_Sync_Rot_Z, WasPushedDuringImpactSystem) == 0x20, "IVP_Old_Sync_Rot_Z+0x20");
+#endif
 
 // The impact system. Retail builds it on do_impact's stack (`&local_30`,
 // FUN_06358680 .text:063588d7-06358930): the three vectors are constructed with
@@ -89,7 +95,9 @@ public:
     // FUN_063596b0 (thiscall, no arguments; SEH frame for the stack vector).
     void recalc_all_affected_cores();
 };
+#ifndef FL_PORT
 static_assert(sizeof(void*) != 4 || sizeof(IVP_Impact_System) == 0x24, "do_impact's &local_30 .. local_c");
+#endif
 
 // FUN_06358680 (cdecl, plain RET): Ipion IVP_Mindist::do_impact. The only
 // caller is FUN_06358cb0 (.text:06358d36).

@@ -188,14 +188,15 @@ unsigned short MarshalBuffer::get_U16()
 
 void MarshalBuffer::put_U32(unsigned long Value)
 {
-    put_void(&Value, 4);
+    uint32_t Val32 = static_cast<uint32_t>(Value);
+    put_void(&Val32, 4);
 }
 
 unsigned long MarshalBuffer::get_U32()
 {
-    unsigned long V = (unsigned long)(std::uintptr_t)this;
+    uint32_t V = static_cast<uint32_t>(reinterpret_cast<std::uintptr_t>(this));
     get_void(&V, 4);
-    return V;
+    return static_cast<unsigned long>(V);
 }
 
 void MarshalBuffer::put_int(int Value)
@@ -217,7 +218,7 @@ void MarshalBuffer::put_float(float Value)
 
 float MarshalBuffer::get_float()
 {
-    unsigned long Bits = (unsigned long)(std::uintptr_t)this;
+    uint32_t Bits = static_cast<uint32_t>(reinterpret_cast<std::uintptr_t>(this));
     get_void(&Bits, 4);
     float V;
     memcpy(&V, &Bits, sizeof(V));
@@ -356,10 +357,20 @@ void MarshalBuffer::put_wstring(const wchar_t* Str)
     Remaining -= 4;
     NumWritten += 4;
 
-    unsigned int const ByteLen = CharLen * 2;
-    if (ByteLen > 0)
+    if (CharLen > 0)
     {
-        put_void(Str, (int)ByteLen);
+        if constexpr (sizeof(wchar_t) == 2)
+        {
+            put_void(Str, (int)(CharLen * 2));
+        }
+        else
+        {
+            for (unsigned int i = 0; i < CharLen; ++i)
+            {
+                uint16_t Unit = static_cast<uint16_t>(Str[i]);
+                put_void(&Unit, 2);
+            }
+        }
     }
 }
 
@@ -371,7 +382,7 @@ wchar_t* MarshalBuffer::get_wstring()
     unsigned int CharLen = (unsigned int)(std::uintptr_t)this;
     if (Remaining >= 4)
     {
-        CharLen = *(unsigned int*)Cursor;
+        memcpy(&CharLen, Cursor, 4);
         Cursor += 4;
         Remaining -= 4;
     }
@@ -379,8 +390,30 @@ wchar_t* MarshalBuffer::get_wstring()
     if (CharLen == 0xFFFFFFFF || CharLen >= 0x4000)
         return nullptr;
 
-    wchar_t* Result = (wchar_t*)malloc(CharLen * 2 + 2);
-    get_void(Result, (int)(CharLen * 2));
+    wchar_t* Result = (wchar_t*)malloc((size_t)(CharLen + 1) * sizeof(wchar_t));
+    if constexpr (sizeof(wchar_t) == 2)
+    {
+        get_void(Result, (int)(CharLen * 2));
+    }
+    else
+    {
+        int const ByteLen = (int)(CharLen * 2);
+        if (ByteLen > 0 && ByteLen <= Remaining)
+        {
+            for (unsigned int i = 0; i < CharLen; ++i)
+            {
+                uint16_t Unit = 0;
+                memcpy(&Unit, Cursor, 2);
+                Cursor += 2;
+                Result[i] = static_cast<wchar_t>(Unit);
+            }
+            Remaining -= ByteLen;
+        }
+        else if (CharLen > 0)
+        {
+            memset(Result, 0, (size_t)CharLen * sizeof(wchar_t));
+        }
+    }
     Result[CharLen] = 0;
     return Result;
 }
@@ -393,8 +426,19 @@ void MarshalBuffer::put_image(const unsigned short& V) { put_void(&V, 2); }
 void MarshalBuffer::get_image(unsigned short* V)       { get_void(V, 2); }
 void MarshalBuffer::put_image(const int& V)            { put_void(&V, 4); }
 void MarshalBuffer::get_image(int* V)                  { get_void(V, 4); }
-void MarshalBuffer::put_image(const unsigned long& V)  { put_void(&V, 4); }
-void MarshalBuffer::get_image(unsigned long* V)        { get_void(V, 4); }
+void MarshalBuffer::put_image(const unsigned long& V)
+{
+    uint32_t Val32 = static_cast<uint32_t>(V);
+    put_void(&Val32, 4);
+}
+void MarshalBuffer::get_image(unsigned long* V)
+{
+    if (Remaining < 4)
+        return;
+    uint32_t Val32 = 0;
+    get_void(&Val32, 4);
+    *V = static_cast<unsigned long>(Val32);
+}
 void MarshalBuffer::put_image(const float& V)          { put_void(&V, 4); }
 void MarshalBuffer::get_image(float* V)                { get_void(V, 4); }
 

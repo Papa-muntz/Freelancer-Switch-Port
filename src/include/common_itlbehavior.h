@@ -254,15 +254,33 @@ public:
                                  // same semantics as DockBehaviorFields::Flag29.
     unsigned char Pad2a[0x2c - 0x2a]; // +0x2a, alignment only
 };
+#ifndef FL_PORT
 static_assert(offsetof(InstantTradeLaneBehaviorFields, CachedHandle08) == 0x08, "InstantTradeLaneBehaviorFields::CachedHandle08 offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(InstantTradeLaneBehaviorFields, ModeSelector0xc) == 0x0c, "InstantTradeLaneBehaviorFields::ModeSelector0xc offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(InstantTradeLaneBehaviorFields, UpdateResult10) == 0x10, "InstantTradeLaneBehaviorFields::UpdateResult10 offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(InstantTradeLaneBehaviorFields, TargetPtr14) == 0x14, "InstantTradeLaneBehaviorFields::TargetPtr14 offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(InstantTradeLaneBehaviorFields, BehaviorMgrPtr20) == 0x20, "InstantTradeLaneBehaviorFields::BehaviorMgrPtr20 offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(InstantTradeLaneBehaviorFields, NavHelperPtr24) == 0x24, "InstantTradeLaneBehaviorFields::NavHelperPtr24 offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(InstantTradeLaneBehaviorFields, Flags28) == 0x28, "InstantTradeLaneBehaviorFields::Flags28 offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(InstantTradeLaneBehaviorFields, Flag29) == 0x29, "InstantTradeLaneBehaviorFields::Flag29 offset");
+#endif
+#ifndef FL_PORT
 static_assert(sizeof(InstantTradeLaneBehaviorFields) == 0x2c, "InstantTradeLaneBehaviorFields size (own data ends right before the RequestCB secondary vtable ptr at +0x2c)");
+#endif
 
 class InstantTradeLaneBehavior : public InstantTradeLaneBehaviorFields, public IObjAffect::RequestCB
 {
@@ -488,13 +506,33 @@ public:
                                  // CShip::go_tradelane's `float Speed`.
 };
 
+#ifndef FL_PORT
 static_assert(offsetof(InstantTradeLaneBehavior, State30) == 0x30, "InstantTradeLaneBehavior::State30 offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(InstantTradeLaneBehavior, SubObjPtr34) == 0x34, "InstantTradeLaneBehavior::SubObjPtr34 offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(InstantTradeLaneBehavior, LanePtr38) == 0x38, "InstantTradeLaneBehavior::LanePtr38 offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(InstantTradeLaneBehavior, LaneStart3c) == 0x3c, "InstantTradeLaneBehavior::LaneStart3c offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(InstantTradeLaneBehavior, LaneEnd48) == 0x48, "InstantTradeLaneBehavior::LaneEnd48 offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(InstantTradeLaneBehavior, Flags54) == 0x54, "InstantTradeLaneBehavior::Flags54 offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(InstantTradeLaneBehavior, Flag55) == 0x55, "InstantTradeLaneBehavior::Flag55 offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(InstantTradeLaneBehavior, Flag56) == 0x56, "InstantTradeLaneBehavior::Flag56 offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(InstantTradeLaneBehavior, Field58) == 0x58, "InstantTradeLaneBehavior::Field58 offset");
+#endif
+#ifndef FL_PORT
 static_assert(sizeof(InstantTradeLaneBehavior) == 0x5c, "InstantTradeLaneBehavior size -- CONFIRMED via operator_new(0x5c) in the factory (item 1514), not just the largest field referenced");
+#endif

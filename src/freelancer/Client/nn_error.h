@@ -66,11 +66,21 @@ private:
     void Dismiss();
 };
 
+#ifndef FL_PORT
 static_assert(sizeof(NnError) == 0x344, "retail NN_Error is 0x344 bytes (operator_new 00474908)");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(NnError, bCursorDrawFlag) == 0x330, "NN_Error +0x330");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(NnError, Text) == 0x334, "NN_Error +0x334 Text");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(NnError, OkayButton) == 0x338, "NN_Error +0x338 okay button");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(NnError, Title) == 0x340, "NN_Error +0x340 title");
+#endif
 
 // FUN_00473c00 (cdecl) -- unless one is registered, build an NN_Error under Parent, centre it,
 // hide the title (flags &= 0xfc), set the explanation to Ids and capture the mouse. Returns at

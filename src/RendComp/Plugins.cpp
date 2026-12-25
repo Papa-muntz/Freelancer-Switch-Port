@@ -115,7 +115,7 @@ public:
     }
 
     // formerly Slot4
-    int DACOM_API CloneHandle(void* /*Handle*/) override
+    intptr_t DACOM_API CloneHandle(void* /*Handle*/) override
     {
         return (int)G_HandleFail;
     }
@@ -843,14 +843,14 @@ public:
     // LAB_06c214d0 (RET 8): handle -1 or 0 -> -1. The clone (FUN_06c24aa0) writes into the
     // cleared argument slot; a negative result or a null clone -> -1, else the clone.
     // formerly Slot4
-    int DACOM_API CloneHandle(void* Handle) override
+    intptr_t DACOM_API CloneHandle(void* Handle) override
     {
         if (Handle == (void*)G_HandleFail || Handle == nullptr)
             return (int)G_HandleFail;
         FTriMeshArch* Clone = nullptr;
         if (((FTriMeshArch*)Handle)->Clone(&Clone) < 0 || Clone == nullptr)
             return (int)G_HandleFail;
-        return (int)((intptr_t)Clone);
+        return (intptr_t)Clone;
     }
 
     // formerly Slot7
@@ -893,13 +893,13 @@ public:
         return 0;
     }
 
-    int DACOM_API Claim(void* File) override
+    intptr_t DACOM_API Claim(void* File) override
     {
         FTriMeshArch* Arch = new FTriMeshArch();
         if (Arch->ResetMesh() >= 0 &&
             Arch->Load((IFileSystem*)File, G_Pipeline, G_VbManager,
                        G_MaterialLibrary, Tristrips) >= 0)
-            return (int)((intptr_t)Arch);
+            return (intptr_t)Arch;
         delete Arch;
         return (int)G_HandleFail;
     }
@@ -1082,7 +1082,7 @@ public:
         unsigned long ReadCount = 0;
         FileDescInit(&Desc, "Radius", "FileSystem");
         bool bRead = false;
-        int Handle = File->OpenByDesc(&Desc);
+        intptr_t Handle = File->OpenByDesc(&Desc);
         if (Handle != -1)
         {
             float Value = 0.0f;
@@ -1103,7 +1103,7 @@ public:
         Handle = File->OpenByDesc(&Desc);
         if (Handle != -1)
         {
-            unsigned long Value = 0;
+            uint32_t Value = 0;
             if (File->Read((unsigned long)Handle, &Value, 4, &ReadCount, 0) != 0 &&
                 ReadCount == 4)
             {
@@ -1121,10 +1121,10 @@ public:
 
         if (Sides != 0)
         {
-            Materials = (IMaterial**)new unsigned char[Sides * 4];
-            std::memset(Materials, 0, Sides * 4);
-            MaterialNames = (char**)new unsigned char[Sides * 4];
-            std::memset(MaterialNames, 0, Sides * 4);
+            Materials = (IMaterial**)new unsigned char[Sides * sizeof(IMaterial*)];
+            std::memset(Materials, 0, Sides * sizeof(IMaterial*));
+            MaterialNames = (char**)new unsigned char[Sides * sizeof(char*)];
+            std::memset(MaterialNames, 0, Sides * sizeof(char*));
 
             char Buffer[0x80];
             for (unsigned long Index = 0; Index < Sides; ++Index)
@@ -2403,7 +2403,7 @@ public:
         return 0;
     }
 
-    int DACOM_API Claim(void* File) override
+    intptr_t DACOM_API Claim(void* File) override
     {
         FSphereHandle* Handle = new (std::nothrow) FSphereHandle();
         if (Handle == nullptr)
@@ -2411,7 +2411,7 @@ public:
         if (Handle->ResetChecked() >= 0 &&
             Handle->Load((IFileSystem*)File, G_Pipeline, G_VbManager,
                          G_MaterialLibrary) >= 0)
-            return (int)((intptr_t)Handle);
+            return (intptr_t)Handle;
         delete Handle;
         return -1;
     }

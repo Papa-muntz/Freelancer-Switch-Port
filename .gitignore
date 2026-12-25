@@ -47,8 +47,9 @@ DLLS/
 /rds1enu.msi
 
 # Local agent instructions and state (not published)
-/AGENTS.md
+AGENTS.md
 /CLAUDE.md
+docs/SWITCH_DEV_HANDOFF.md
 .claude/
 .agent-tools/
 coordination/
@@ -76,3 +77,11 @@ Desktop.ini
 
 # Throwaway RE scratch: per-investigation emulators, listing dumps, audit dumps.
 tools/_*
+
+# Switch port / local artifacts
+DATA 2/
+src/DATA.zip
+build/
+build_switch/
+.gigatool/
+bin/PerfOptions.ini

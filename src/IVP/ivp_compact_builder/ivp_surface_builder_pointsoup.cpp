@@ -253,7 +253,7 @@ IVP_Template_Polygon* IVP_SurfaceBuilder_Pointsoup::planes_to_template(IVP_U_Vec
     }
     delete LineHash;
 
-    Templ->lines = static_cast<IVP_Template_Line*>(::operator new(static_cast<size_t>(Templ->n_lines) * 4));
+    Templ->lines = static_cast<IVP_Template_Line*>(::operator new(static_cast<size_t>(Templ->n_lines) * sizeof(IVP_Template_Line)));
     for (int32_t I = 0; I < Lines.n_elems; ++I)
     {
         IVP_Template_Line* const Line = Lines.elems[I];
@@ -456,7 +456,7 @@ IVP_Compact_Ledge* IVP_SurfaceBuilder_Pointsoup::convert_pointsoup_to_compact_le
 {
     const int32_t NInput = Points->n_elems;
     IVP_U_Vector<IVP_U_Float_Point> Reduced(
-        NInput != 0 ? static_cast<IVP_U_Float_Point**>(malloc(static_cast<size_t>(NInput) * 4)) : nullptr, NInput);
+        NInput != 0 ? static_cast<IVP_U_Float_Point**>(malloc(static_cast<size_t>(NInput) * sizeof(IVP_U_Float_Point*))) : nullptr, NInput);
     double* const Coords = static_cast<double*>(calloc(static_cast<size_t>(Points->n_elems) * 4, 8));
     {
         FPointsoupPointHash Hash(0x400);
@@ -688,7 +688,9 @@ IVP_Compact_Ledge* IVP_SurfaceBuilder_Pointsoup::single_tri_to_compact_ledge(con
 // points -> null; exactly 3 -> single_tri_to_compact_ledge; else the qhull path.
 IVP_Compact_Ledge* IVP_SurfaceBuilder_Pointsoup::convert_pointsoup_to_compact_ledge(IVP_U_Vector<IVP_U_Float_Point>* Points)
 {
+#if defined(_M_IX86) || (defined(_WIN32) && !defined(FL_PORT))
     _control87(_PC_64, _MCW_PC);
+#endif
     const int32_t Count = Points->n_elems;
     if (Count < 3)
     {

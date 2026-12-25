@@ -66,7 +66,9 @@ struct FFlashLight
     Vector Pos;                // +0x70
 };
 
+#ifndef FL_PORT
 static_assert(sizeof(FFlashLight) == 0x7c, "FlashLight sizeof 0x7c");
+#endif
 
 // The heap pair each list node of FFlashLightSet holds (operator new(8) at 0x0055832c).
 struct FFlashLightEntry

@@ -60,8 +60,8 @@ struct IRenderer2 : IDAComponent
 
 struct IRenderComponent : IDAComponent
 {
-    virtual int DACOM_API Claim(void* File) = 0;
-    virtual int DACOM_API CloneHandle(void* Handle) = 0; // formerly Slot4
+    virtual intptr_t DACOM_API Claim(void* File) = 0;
+    virtual intptr_t DACOM_API CloneHandle(void* Handle) = 0; // formerly Slot4
     virtual int DACOM_API DestroyHandle(void* Handle) = 0;
     virtual int DACOM_API QueryHandle(void* Handle, const char* Iid, void** Out) = 0; // formerly Slot6
     virtual int DACOM_API CreateMeshInstance(void* InstId, void* Handle) = 0; // formerly Slot7
@@ -150,7 +150,7 @@ struct FVmeshDataHeader
     unsigned char Flags;        // +0x00 bit0 set = facegroup-relative indices (FUN_06c2d5a0);
                                 //        clear = "mesh in old format" (FUN_06c2dd20 refuses it)
     unsigned char Unread01[3];  // +0x01..+0x03 unread
-    unsigned long PrimitiveType; // +0x04 IMaterial::Submit PrimType (LAB_06c319e0), IMesh Slot13
+    uint32_t PrimitiveType;     // +0x04 IMaterial::Submit PrimType (LAB_06c319e0), IMesh Slot13
     unsigned short FaceGroups;  // +0x08
     unsigned short Indices;     // +0x0A
     unsigned short Fvf;         // +0x0C
@@ -160,15 +160,15 @@ struct FVmeshDataHeader
 // VMeshRef record 0x3C. +0x00 unread. +0x04 is the VMeshData CRC (LAB_06c317b0).
 struct FVmeshRef
 {
-    unsigned long Unread00;     // +0x00 unread
-    unsigned long Crc;          // +0x04 VMeshData key (LAB_06c317b0)
+    uint32_t Unread00;          // +0x00 unread
+    uint32_t Crc;               // +0x04 VMeshData key (LAB_06c317b0)
     unsigned short VertexStart; // +0x08 FUN_06c31500 / FUN_06c31950
     unsigned short VertexCount; // +0x0A
     unsigned short IndexStart;  // +0x0C FUN_06c31950 / LAB_06c319e0
     unsigned short IndexCount;  // +0x0E IRenderableMesh Slot5/Slot6 (LAB_06c30f70 / LAB_06c30f10)
     unsigned short FacegroupStart; // +0x10
     unsigned short FacegroupCount; // +0x12
-    unsigned long Box14[6];     // +0x14 copied out whole by FUN_06c310a0 (IRC Slot13)
+    uint32_t Box14[6];          // +0x14 copied out whole by FUN_06c310a0 (IRC Slot13)
     float Extra2C[3];           // +0x2C center (FUN_06c310c0 / FUN_06c310f0)
     float Extra38;              // +0x38 radius (FUN_06c310c0 / SetInstanceExtent)
 };
@@ -176,7 +176,7 @@ struct FVmeshRef
 // Facegroup 0xC (header +0x10 + 12 * index).
 struct FVmeshFacegroup
 {
-    unsigned long MaterialCrc;  // +0x00 IMaterialLibrary Slot16 key (LAB_06c317b0)
+    uint32_t MaterialCrc;       // +0x00 IMaterialLibrary Slot16 key (LAB_06c317b0)
     unsigned short VertexBegin; // +0x04 added onto each index (FUN_06c2d5a0), Submit Start
     unsigned short VertexEnd;   // +0x06 Submit Count = End - Begin + 1 (LAB_06c319e0)
     unsigned short IndexCount;  // +0x08
@@ -188,7 +188,7 @@ struct FVwireDataHeader
 {
     unsigned short Unread00;    // +0x00
     unsigned short Unread02;    // +0x02
-    unsigned long Crc;          // +0x04 VMeshData key (FUN_06c2f7e0 / FUN_06c2f820)
+    uint32_t Crc;               // +0x04 VMeshData key (FUN_06c2f7e0 / FUN_06c2f820)
     unsigned short IbBias;      // +0x08 added to VMeshData+0x14 for select_ib (FUN_06c2f820)
     unsigned short RemapCount;  // +0x0A unread in RendComp (the exe part cache reads it)
     unsigned short Count;       // +0x0C index count: CopyIndices and the draw count
@@ -196,8 +196,16 @@ struct FVwireDataHeader
 };
 #pragma pack(pop)
 
+#ifndef FL_PORT
 static_assert(sizeof(FVmeshDataHeader) == 0x10, "VMeshData header 0x10");
+#endif
 
+#ifndef FL_PORT
 static_assert(sizeof(FVmeshRef) == 0x3C, "VMeshRef 0x3C");
+#endif
+#ifndef FL_PORT
 static_assert(sizeof(FVmeshFacegroup) == 0xC, "facegroup 0xC");
+#endif
+#ifndef FL_PORT
 static_assert(sizeof(FVwireDataHeader) == 0x10, "VWireData header 0x10");
+#endif

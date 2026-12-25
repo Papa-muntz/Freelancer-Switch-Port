@@ -54,8 +54,12 @@ public:
     int Command; // +0xec -- the slot 23 argument sent on a click
 };
 
+#ifndef FL_PORT
 static_assert(sizeof(TextMsgButton) == 0xf0, "retail TextMsgButton is 0xf0 bytes");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(TextMsgButton, Command) == 0xec, "TextMsgButton +0xec command");
+#endif
 
 class TypeSelect : public Win3D, public EventHandler
 {
@@ -74,7 +78,7 @@ public:
     // slot 13 FUN_00566500 -- JMP FUN_0059e5c0
     void Draw() override;
     // slot 23 FUN_00566bd0 (RET 0xc)
-    bool Slot23(unsigned Msg, unsigned A, unsigned B) override;
+    bool Slot23(unsigned Msg, uintptr_t A, uintptr_t B) override;
 
     // Event::Handler slot 0 at +0x7c, FUN_00566fc0 (RET 4) -- 0xf -> FUN_00471f30(0), true.
     bool OnEvent(unsigned MsgId) override;
@@ -101,16 +105,36 @@ private:
     unsigned char ProbeMultiplayerAvailable();
 };
 
+#ifndef FL_PORT
 static_assert(offsetof(TypeSelect, NextState) == 0x80, "TypeSelect +0x80 next state");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(TypeSelect, Buttons) == 0x84, "TypeSelect +0x84 buttons");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(TypeSelect, Statics) == 0x534, "TypeSelect +0x534 statics");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(TypeSelect, Version) == 0x548, "TypeSelect +0x548 version");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(TypeSelect, SensApi) == 0x54c, "TypeSelect +0x54c sensapi");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(TypeSelect, AnimTime) == 0x560, "TypeSelect +0x560 anim time");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(TypeSelect, PendingCommand) == 0x568, "TypeSelect +0x568 command");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(TypeSelect, bAnimating) == 0x56c, "TypeSelect +0x56c animating");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(TypeSelect, Phase) == 0x570, "TypeSelect +0x570 phase");
+#endif
+#ifndef FL_PORT
 static_assert(sizeof(TypeSelect) == 0x578, "retail TypeSelect is 0x578 bytes");
+#endif
 
 // DAT_0067b780.
 TypeSelect& GetTypeSelect();

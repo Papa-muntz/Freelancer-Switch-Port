@@ -104,21 +104,57 @@ public:
     FLootTarget Target;             // +0x174
 };
 
+#ifndef FL_PORT
 static_assert(sizeof(LootBehavior::FLootTarget) == 0x0c, "LootBehavior::FLootTarget size");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(LootBehavior, TypeId) == 0x04, "LootBehavior::TypeId offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(LootBehavior, ModeSelector0xc) == 0x0c, "LootBehavior::ModeSelector0xc offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(LootBehavior, UpdateResult10) == 0x10, "LootBehavior::UpdateResult10 offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(LootBehavior, OwnerContext) == 0x14, "LootBehavior::OwnerContext offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(LootBehavior, DeltaTime) == 0x1c, "LootBehavior::DeltaTime offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(LootBehavior, BehaviorMgrPtr) == 0x20, "LootBehavior::BehaviorMgrPtr offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(LootBehavior, NavHelper) == 0x24, "LootBehavior::NavHelper offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(LootBehavior, Flags28) == 0x28, "LootBehavior::Flags28 offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(LootBehavior, Flag29) == 0x29, "LootBehavior::Flag29 offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(LootBehavior, Move) == 0x2c, "LootBehavior::Move offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(LootBehavior, Face) == 0xa4, "LootBehavior::Face offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(LootBehavior, bHasTractor164) == 0x164, "LootBehavior::bHasTractor164 offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(LootBehavior, TractorReach168) == 0x168, "LootBehavior::TractorReach168 offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(LootBehavior, Flag16c) == 0x16c, "LootBehavior::Flag16c offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(LootBehavior, Field170) == 0x170, "LootBehavior::Field170 offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(LootBehavior, Target) == 0x174, "LootBehavior::Target offset");
+#endif
+#ifndef FL_PORT
 static_assert(sizeof(LootBehavior) == 0x180, "LootBehavior size must match operator_new(0x180) at 062d1df7");
+#endif

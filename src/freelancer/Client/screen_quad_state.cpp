@@ -79,7 +79,9 @@ namespace
         void* TextureHandle;               // +0x20
         int BlendMode;                     // +0x24
     };
+#ifndef FL_PORT
     static_assert(sizeof(FScreenQuadBatchNode) == 0x28, "batch node 0x28");
+#endif
 
     // DAT_00616498 batch container (map value body). Free list at +0x00,
     // live list at +0x0c, current at +0x18, 5-dword material key at +0x1c.
@@ -92,7 +94,7 @@ namespace
         FScreenQuadBatchNode* LiveTail; // +0x10
         int LiveCount;                  // +0x14
         FScreenQuadBatchNode* Current;  // +0x18
-        unsigned MatKey[5];             // +0x1c..+0x2c (key[0]=tex; [1..4]=UV floats)
+        unsigned long MatKey[5];        // +0x1c..+0x2c (key[0]=tex; [1..4]=UV floats)
         int Sentinel;                   // +0x30 = -1
     };
 
@@ -192,7 +194,7 @@ namespace
         FScreenQuadBatchNode* Node = Pool->FreeHead;
         if (Node == nullptr)
         {
-            Node = static_cast<FScreenQuadBatchNode*>(operator new(0x28u, std::nothrow));
+            Node = static_cast<FScreenQuadBatchNode*>(operator new(sizeof(FScreenQuadBatchNode), std::nothrow));
             if (Node == nullptr)
                 return nullptr;
             InitBatchNode(Node);
@@ -373,7 +375,7 @@ namespace
                                               bool bFind)
     {
         for (int Index = 0; Index < 5; ++Index)
-            C->MatKey[Index] = static_cast<unsigned>(Frame[Index]);
+            C->MatKey[Index] = Frame[Index];
         void* const Texture = reinterpret_cast<void*>(static_cast<uintptr_t>(C->MatKey[0]));
         if (C->Current != nullptr && C->Current->TextureHandle != Texture)
         {
@@ -420,7 +422,7 @@ namespace
 
         // 0x00403091..0x004030ab: a new entry takes the default frame as its key.
         for (int Index = 0; Index < 5; ++Index)
-            C->MatKey[Index] = static_cast<unsigned>(G_ScreenQuadDefaultFrame[Index]);
+            C->MatKey[Index] = G_ScreenQuadDefaultFrame[Index];
         void* const Texture = reinterpret_cast<void*>(static_cast<uintptr_t>(C->MatKey[0]));
 
         // 0x004030ad..0x004030cf: a current node of another texture is replaced by the first
@@ -453,26 +455,30 @@ namespace
     // returns null).
     float BatchU0(FScreenQuadBatchContainer* C)
     {
+        uint32_t const Bits = static_cast<uint32_t>(C->MatKey[1]);
         float V = 0.0f;
-        memcpy(&V, &C->MatKey[1], sizeof(V));
+        memcpy(&V, &Bits, sizeof(V));
         return V;
     }
     float BatchV0(FScreenQuadBatchContainer* C)
     {
+        uint32_t const Bits = static_cast<uint32_t>(C->MatKey[2]);
         float V = 0.0f;
-        memcpy(&V, &C->MatKey[2], sizeof(V));
+        memcpy(&V, &Bits, sizeof(V));
         return V;
     }
     float BatchU1(FScreenQuadBatchContainer* C)
     {
+        uint32_t const Bits = static_cast<uint32_t>(C->MatKey[3]);
         float V = 0.0f;
-        memcpy(&V, &C->MatKey[3], sizeof(V));
+        memcpy(&V, &Bits, sizeof(V));
         return V;
     }
     float BatchV1(FScreenQuadBatchContainer* C)
     {
+        uint32_t const Bits = static_cast<uint32_t>(C->MatKey[4]);
         float V = 0.0f;
-        memcpy(&V, &C->MatKey[4], sizeof(V));
+        memcpy(&V, &Bits, sizeof(V));
         return V;
     }
     // The record append retail inlines (FUN_004038f0 0x00403bd9..0x00403c97 /
@@ -488,9 +494,9 @@ namespace
         {
             Node->RecordCapacity = Count + 1 + 0x20;
             FScreenQuadRecord* const Grown = static_cast<FScreenQuadRecord*>(
-                operator new(static_cast<size_t>(Node->RecordCapacity) * 0x2cu));
+                operator new(static_cast<size_t>(Node->RecordCapacity) * sizeof(FScreenQuadRecord)));
             if (Node->Records != nullptr)
-                memcpy(Grown, Node->Records, static_cast<size_t>(Count) * 0x2cu);
+                memcpy(Grown, Node->Records, static_cast<size_t>(Count) * sizeof(FScreenQuadRecord));
             operator delete(Node->Records);   // FUN_005b7e1d
             Node->Records = Grown;
         }
@@ -993,9 +999,9 @@ void ScreenQuadEnqueueIcon(ICamera* Cam, float const* Position, unsigned long Ar
         {
             Node->RecordCapacity = Count + 1 + 0x20;
             FScreenQuadRecord* const Grown = static_cast<FScreenQuadRecord*>(
-                operator new(static_cast<size_t>(Node->RecordCapacity) * 0x2cu));
+                operator new(static_cast<size_t>(Node->RecordCapacity) * sizeof(FScreenQuadRecord)));
             if (Node->Records != nullptr)
-                memcpy(Grown, Node->Records, static_cast<size_t>(Count) * 0x2cu);
+                memcpy(Grown, Node->Records, static_cast<size_t>(Count) * sizeof(FScreenQuadRecord));
             operator delete(Node->Records);   // FUN_005b7e1d
             Node->Records = Grown;
         }
@@ -1064,9 +1070,9 @@ void ScreenQuadEnqueueIcon(ICamera* Cam, float const* Position, unsigned long Ar
     {
         Node->RotVertCapacity = Count + 4 + 0x20;
         FScreenQuadGpuVert* const Grown = static_cast<FScreenQuadGpuVert*>(
-            operator new(static_cast<size_t>(Node->RotVertCapacity) * 0x20u));
+            operator new(static_cast<size_t>(Node->RotVertCapacity) * sizeof(FScreenQuadGpuVert)));
         if (Node->RotatedVerts != nullptr)
-            memcpy(Grown, Node->RotatedVerts, static_cast<size_t>(Count) * 0x20u);
+            memcpy(Grown, Node->RotatedVerts, static_cast<size_t>(Count) * sizeof(FScreenQuadGpuVert));
         operator delete(Node->RotatedVerts);   // FUN_005b7e1d
         Node->RotatedVerts = Grown;
     }
@@ -1243,12 +1249,17 @@ void __cdecl ScreenQuadDrawBigImageTile(void* TextureHandle, unsigned long Packe
 
     // 0x00404a2a..0x00404a53: the frame {handle, UvQuad[0], UvQuad[7], UvQuad[6], UvQuad[1]}
     // (u0, v0, u1, v1), copied as dwords.
+    uint32_t UvBits[4] = {};
+    memcpy(&UvBits[0], &UvQuad[0], sizeof(uint32_t));
+    memcpy(&UvBits[1], &UvQuad[7], sizeof(uint32_t));
+    memcpy(&UvBits[2], &UvQuad[6], sizeof(uint32_t));
+    memcpy(&UvBits[3], &UvQuad[1], sizeof(uint32_t));
     unsigned long Frame[5];
     Frame[0] = static_cast<unsigned long>(reinterpret_cast<uintptr_t>(TextureHandle));
-    memcpy(&Frame[1], &UvQuad[0], sizeof(unsigned long));
-    memcpy(&Frame[2], &UvQuad[7], sizeof(unsigned long));
-    memcpy(&Frame[3], &UvQuad[6], sizeof(unsigned long));
-    memcpy(&Frame[4], &UvQuad[1], sizeof(unsigned long));
+    Frame[1] = UvBits[0];
+    Frame[2] = UvBits[1];
+    Frame[3] = UvBits[2];
+    Frame[4] = UvBits[3];
 
     // 0x00404a57..0x00404a73: FUN_00402f40, then FUN_004045d0(frame, blend 2, bFind 0) -> ESI.
     FScreenQuadBatchNode* const Node =
@@ -1263,10 +1274,10 @@ void __cdecl ScreenQuadDrawBigImageTile(void* TextureHandle, unsigned long Packe
     float V0 = 0.0f;        // [ESP+0x64]
     float U1 = 0.0f;        // [ESP+0x68]
     float V1 = 0.0f;        // [ESP+0x6c]
-    memcpy(&U0, &Frame[1], sizeof(float));
-    memcpy(&V0, &Frame[2], sizeof(float));
-    memcpy(&U1, &Frame[3], sizeof(float));
-    memcpy(&V1, &Frame[4], sizeof(float));
+    memcpy(&U0, &UvBits[0], sizeof(float));
+    memcpy(&V0, &UvBits[1], sizeof(float));
+    memcpy(&U1, &UvBits[2], sizeof(float));
+    memcpy(&V1, &UvBits[3], sizeof(float));
 
     // 0x00404a88..0x00404ad7: FUN_00404670 on x against [0, DAT_00610850 - 1] (FILD of the
     // decremented int), span X1 - X0 stored as a float; 0 skips to 0x00404b97.

@@ -452,7 +452,8 @@ void GoodInfoList::read_Good_block(INI_Reader* Reader, GoodInfo* Info)
             GoodInfo* Hull = nullptr;
             if (Found != GGoodInfoList.ById.end())
                 Hull = Found->second;
-            Info->HullGoodId = Hull->Id; // +0x90
+            if (Hull != nullptr)
+                Info->HullGoodId = Hull->Id; // +0x90
         }
         else if (Reader->is_value("addon"))
         {
@@ -518,17 +519,20 @@ void GoodInfoList::read_Good_block(INI_Reader* Reader, GoodInfo* Info)
     {
         Info->ArchId = EquipmentArch;
         Archetype::Equipment* const Equip = Archetype::GetEquipment(EquipmentArch);
-        if (Info->IdsName == 0)
-            Info->IdsName = Equip->IdsName;
-        if (Info->IdsInfo == 0)
-            Info->IdsInfo = Equip->IdsInfo;
-        if (Equip->is_attached())
+        if (Equip != nullptr)
         {
-            if (Info->AttachmentArchetype.Value[0] == '\0' && Equip->DaArchetype.Value[0] != '\0')
-                Info->AttachmentArchetype = Equip->DaArchetype;
-            Archetype::AttachedEquipment* const Attached = (Archetype::AttachedEquipment*)Equip;
-            if (Info->HpChild.Value[0] == '\0' && Attached->HpChild.Value[0] != '\0')
-                Info->HpChild = Attached->HpChild;
+            if (Info->IdsName == 0)
+                Info->IdsName = Equip->IdsName;
+            if (Info->IdsInfo == 0)
+                Info->IdsInfo = Equip->IdsInfo;
+            if (Equip->is_attached())
+            {
+                if (Info->AttachmentArchetype.Value[0] == '\0' && Equip->DaArchetype.Value[0] != '\0')
+                    Info->AttachmentArchetype = Equip->DaArchetype;
+                Archetype::AttachedEquipment* const Attached = (Archetype::AttachedEquipment*)Equip;
+                if (Info->HpChild.Value[0] == '\0' && Attached->HpChild.Value[0] != '\0')
+                    Info->HpChild = Attached->HpChild;
+            }
         }
     }
     else

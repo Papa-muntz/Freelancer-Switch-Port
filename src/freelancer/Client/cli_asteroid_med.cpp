@@ -24,9 +24,13 @@ namespace
     // .rdata:005dc47c -- CliAsteroid.cpp's FDUMP file argument.
     char const kCliAsteroidSourceFile[] = "E:\\FL\\Scratch\\Source\\Client\\Space\\CliAsteroid.cpp";
 
+#ifndef FL_PORT
     static_assert(sizeof(FCliAsteroidCubeMap) <= sizeof(FCliAsteroid::MapAt08),
                   "the cube map must fit the retail 0x14 bytes at FCliAsteroid+0x08");
+#endif
+#ifndef FL_PORT
     static_assert(alignof(FCliAsteroidCubeMap) <= 8, "FCliAsteroid+0x08 is 8-aligned");
+#endif
 }
 
 // ===========================================================================

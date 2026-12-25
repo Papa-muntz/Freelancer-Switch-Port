@@ -45,12 +45,16 @@ static void math_sin (void) {
   memcpy(&Scale, &ScaleBits, sizeof(Scale));
   /* 56540: the compiled C/intrinsic candidates reduce huge inputs, while
      retail FSIN leaves out-of-range operands unchanged (C2). */
+#if defined(__i386__) || defined(_M_IX86)
   __asm {
     fld Input
     fmul Scale
     fsin
     fstp Result
   }
+#else
+  Result = sin(Input * Scale);
+#endif
   lua_pushnumber(Result);
 }
 
@@ -61,12 +65,16 @@ static void math_cos (void) {
   double Result;
   memcpy(&Scale, &ScaleBits, sizeof(Scale));
   /* 56560: native C/intrinsic FCOS policy differs on finite and C2 inputs. */
+#if defined(__i386__) || defined(_M_IX86)
   __asm {
     fld Input
     fmul Scale
     fcos
     fstp Result
   }
+#else
+  Result = cos(Input * Scale);
+#endif
   lua_pushnumber(Result);
 }
 
@@ -78,6 +86,7 @@ static void math_tan (void) {
   double Scale;
   double Result;
   memcpy(&Scale, &ScaleBits, sizeof(Scale));
+#if defined(__i386__) || defined(_M_IX86)
   __asm {
     fld Input
     fmul Scale
@@ -85,6 +94,9 @@ static void math_tan (void) {
     fstp st(0)
     fstp Result
   }
+#else
+  Result = tan(Input * Scale);
+#endif
   lua_pushnumber(Result);
 }
 
@@ -111,6 +123,7 @@ static void math_atan (void) {
   double Result;
   memcpy(&Scale, &ScaleBits, sizeof(Scale));
   /* Native C/intrinsic atan differs from this owned FPATAN at PC24. */
+#if defined(__i386__) || defined(_M_IX86)
   __asm {
     fld Input
     fld1
@@ -118,6 +131,9 @@ static void math_atan (void) {
     fmul Scale
     fstp Result
   }
+#else
+  Result = atan(Input) * Scale;
+#endif
   lua_pushnumber(Result);
 }
 
@@ -131,6 +147,7 @@ static void math_atan2 (void) {
   double Scale;
   double Result;
   memcpy(&Scale, &ScaleBits, sizeof(Scale));
+#if defined(__i386__) || defined(_M_IX86)
   __asm {
     fld First
     fld Second
@@ -138,6 +155,9 @@ static void math_atan2 (void) {
     fmul Scale
     fstp Result
   }
+#else
+  Result = atan2(First, Second) * Scale;
+#endif
   lua_pushnumber(Result);
 }
 
@@ -162,11 +182,15 @@ static void math_sqrt (void) {
   const double Input = luaL_check_number(1);
   double Result;
   /* Current compiled sqrt/intrinsic differs from owned FSQRT under RC_DOWN. */
+#if defined(__i386__) || defined(_M_IX86)
   __asm {
     fld Input
     fsqrt
     fstp Result
   }
+#else
+  Result = sqrt(Input);
+#endif
   lua_pushnumber(Result);
 }
 
@@ -181,6 +205,7 @@ static void math_pow (void) {
 static void math_log (void) {
   const double Input = luaL_check_number(1);
   double Result;
+#if defined(__i386__) || defined(_M_IX86)
   __asm {
     fld Input
     fldln2
@@ -188,6 +213,9 @@ static void math_log (void) {
     fyl2x
     fstp Result
   }
+#else
+  Result = log(Input);
+#endif
   lua_pushnumber(Result);
 }
 
@@ -196,6 +224,7 @@ static void math_log (void) {
 static void math_log10 (void) {
   const double Input = luaL_check_number(1);
   double Result;
+#if defined(__i386__) || defined(_M_IX86)
   __asm {
     fld Input
     fldlg2
@@ -203,6 +232,9 @@ static void math_log10 (void) {
     fyl2x
     fstp Result
   }
+#else
+  Result = log10(Input);
+#endif
   lua_pushnumber(Result);
 }
 
@@ -211,6 +243,7 @@ static void math_log10 (void) {
 static void math_exp (void) {
   const double Input = luaL_check_number(1);
   double Result;
+#if defined(__i386__) || defined(_M_IX86)
   __asm {
     fld Input
     fldl2e
@@ -226,6 +259,9 @@ static void math_exp (void) {
     fstp st(1)
     fstp Result
   }
+#else
+  Result = exp(Input);
+#endif
   lua_pushnumber(Result);
 }
 
@@ -284,7 +320,7 @@ static void math_max (void) {
 ** A normal int64 cast selects the compiler's qword converter, including
 ** its indefinite low word, instead of lrint's ambient rounding mode. */
 static int MathRetailFtol (double Value) {
-  const __int64 Converted = (__int64)Value;
+  const long long Converted = (long long)Value;
   const unsigned int Word = (unsigned int)Converted;
   int Result;
   memcpy(&Result, &Word, sizeof(Result));
@@ -302,7 +338,7 @@ static void math_random (void) {
     int Upper = MathRetailFtol(luaL_opt_number(2, 0.0));
     unsigned int WidthBits;
     int Width;
-    __int64 Sample;
+    long long Sample;
     unsigned int ResultBits;
     int Result;
     if (Upper == 0) {
@@ -313,7 +349,7 @@ static void math_random (void) {
     /* Retail SUB/INC/ADD wrap as DWORDs, then FILD reads signed words. */
     WidthBits = (unsigned int)Upper - (unsigned int)Lower + 1u;
     memcpy(&Width, &WidthBits, sizeof(Width));
-    Sample = (__int64)(Random * (double)Width);
+    Sample = (long long)(Random * (double)Width);
     ResultBits = (unsigned int)Sample + (unsigned int)Lower;
     memcpy(&Result, &ResultBits, sizeof(Result));
     lua_pushnumber((double)Result);

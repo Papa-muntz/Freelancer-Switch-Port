@@ -45,9 +45,15 @@ struct FBigImageDesc
     FBigImageDrawTile DrawTile;    // +0x28
 };
 
+#ifndef FL_PORT
 static_assert(offsetof(FBigImageDesc, Pipeline) == 0x08, "BigImage pipeline field");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FBigImageDesc, DrawTile) == 0x28, "BigImage callback field");
+#endif
+#ifndef FL_PORT
 static_assert(sizeof(FBigImageDesc) == 0x2C, "BigImage descriptor extent");
+#endif
 
 struct IBigImage2 : IDAComponent
 {

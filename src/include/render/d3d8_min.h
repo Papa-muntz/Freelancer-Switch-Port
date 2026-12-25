@@ -57,6 +57,7 @@ static_assert(sizeof(D3DRENDERSTATETYPE) == 4, "D3DRENDERSTATETYPE is one dword"
 #include "d3d8.h"
 
 
+#if defined(_M_IX86) || (defined(_WIN32) && !defined(FL_PORT))
 static_assert(sizeof(D3DPRESENT_PARAMETERS) == 0x34, "D3DPRESENT_PARAMETERS");
 static_assert(sizeof(D3DCAPS8) == 0xD4, "D3DCAPS8 DX8");
 static_assert(offsetof(D3DCAPS8, DevCaps) == 0x1C, "DevCaps");
@@ -64,6 +65,7 @@ static_assert(offsetof(D3DCAPS8, RasterCaps) == 0x24, "RasterCaps");
 static_assert(offsetof(D3DCAPS8, TextureCaps) == 0x3C, "TextureCaps");
 static_assert(offsetof(D3DCAPS8, MaxTextureWidth) == 0x58, "MaxTextureWidth");
 static_assert(offsetof(D3DCAPS8, MaxTextureHeight) == 0x5C, "MaxTextureHeight");
+#endif
 
 typedef IDirect3D8*(WINAPI* FnDirect3DCreate8)(UINT SdkVersion);
 

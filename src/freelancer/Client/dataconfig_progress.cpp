@@ -16,6 +16,9 @@
 #include "graph_library.h"
 #include "hud_element_list.h"
 #include "ids_strings.h"   // RegisterIdsResourceModule (FUN_0057d800)
+#ifdef FL_PORT
+#include "loading_screen.h"
+#endif
 #include "menu_fonts_load.h"
 #include "menu_sound_arch.h"
 #include "sound_config.h"  // LoadClientSoundCfgIni (FUN_00427a70)
@@ -25,6 +28,10 @@
 
 #include <stdlib.h>
 #include <string.h>
+#ifdef FL_PORT
+#include <cstdio>
+#include <unistd.h>
+#endif
 
 namespace
 {
@@ -109,6 +116,25 @@ namespace
     // against DALib::Data into a second buffer (ESP+0x1688). Loader results are dropped.
     void LoadClientDataValue(INI_Reader& Reader)
     {
+#ifdef FL_PORT
+        static int s_clientDataStep = 0;
+        char const* const ValStr = Reader.get_value_string();
+        if (Reader.is_value("fonts") || Reader.is_value("rich_fonts") ||
+            Reader.is_value("sounds") || Reader.is_value("voices") ||
+            Reader.is_value("effects") || Reader.is_value("effect_shapes") ||
+            Reader.is_value("debris") || Reader.is_value("intro") ||
+            Reader.is_value("HUD") || Reader.is_value("igraph"))
+        {
+            ++s_clientDataStep;
+            float const Ratio = s_clientDataStep < 40 ? (static_cast<float>(s_clientDataStep) / 40.0f) : 1.0f;
+            char StatusBuf[160];
+            if (ValStr != nullptr && ValStr[0] != '\0')
+                std::snprintf(StatusBuf, sizeof(StatusBuf), "Loading client asset: %s", ValStr);
+            else
+                std::snprintf(StatusBuf, sizeof(StatusBuf), "Loading client assets...");
+            LoadingScreenSetStatus(StatusBuf, 0.65f + Ratio * 0.14f, false);
+        }
+#endif
         char Path[MAX_PATH];
         if (Reader.is_value("fonts"))
         {
@@ -192,6 +218,11 @@ bool LoadClientIniData(char const* IniPath)
         {
             if (Reader.is_header("Data"))
             {
+#ifdef FL_PORT
+                std::fprintf(stderr, "[Boot] LoadClientIniData: [Data]...\n");
+                std::fflush(stderr);
+                fsync(fileno(stderr));
+#endif
                 // 0x005b0cd3..0x005b0efa.
                 if (Reader.read_value())
                 {
@@ -203,6 +234,11 @@ bool LoadClientIniData(char const* IniPath)
             }
             else if (Reader.is_header("Resources"))
             {
+#ifdef FL_PORT
+                std::fprintf(stderr, "[Boot] LoadClientIniData: [Resources]...\n");
+                std::fflush(stderr);
+                fsync(fileno(stderr));
+#endif
                 // 0x005b0eff..0x005b0f96: every DLL key is LoadLibraryA'd; a failure is
                 // reported (main.cpp line 0x22c) and the null handle is still pushed onto the
                 // ids module list (FUN_0057d800 at 0x005b0f7f runs on both paths), so the
@@ -213,6 +249,16 @@ bool LoadClientIniData(char const* IniPath)
                     {
                         if (Reader.is_value("DLL"))
                         {
+#ifdef FL_PORT
+                            static int s_resDllStep = 0;
+                            ++s_resDllStep;
+                            float const Ratio = s_resDllStep < 8 ? (static_cast<float>(s_resDllStep) / 8.0f) : 1.0f;
+                            char const* const DllVal = Reader.get_value_string();
+                            char StatusBuf[160];
+                            std::snprintf(StatusBuf, sizeof(StatusBuf), "Loading string table: %s",
+                                          DllVal != nullptr ? DllVal : "DLL");
+                            LoadingScreenSetStatus(StatusBuf, 0.79f + Ratio * 0.05f, false);
+#endif
                             HMODULE const Module = LoadLibraryA(Reader.get_value_string());
                             if (Module == nullptr)
                             {
@@ -231,6 +277,12 @@ bool LoadClientIniData(char const* IniPath)
 
         // 0x005b0fad..0x005b0fc9: still inside the open success -- FUN_00427a70 on
         // GetFileSysPath("audio\\SoundCFG.ini", 0).
+#ifdef FL_PORT
+        std::fprintf(stderr, "[Boot] LoadClientIniData: SoundCFG...\n");
+        std::fflush(stderr);
+        fsync(fileno(stderr));
+        LoadingScreenSetStatus("Loading audio configuration: audio/SoundCFG.ini", 0.85f, true);
+#endif
         char SoundCfgPath[MAX_PATH];
         GetFileSysPath(SoundCfgPath, "audio\\SoundCFG.ini", nullptr);
         LoadClientSoundCfgIni(SoundCfgPath);

@@ -133,7 +133,9 @@ namespace
         float DistSq;           // +0x04  sort key
         void* Object;           // +0x08  Gameobj* / FNebulaEffect* / FCliAsteroid* / FTexturePanels*
     };
+#ifndef FL_PORT
     static_assert(sizeof(FZItem) == 0xc, "Zitem sizeof 0xc");
+#endif
 
     // ZItemNebula, vftable 0x005dc01c -- sizeof 0xc (FUN_0051ec80(0xc) at 0x0051b8b5 /
     // 0x0051b935 / 0x0051b97b), Object = the StarSys nebula.
@@ -146,7 +148,9 @@ namespace
         // LAB_00517320: return 2.
         int Slot04() override { return 2; }
     };
+#ifndef FL_PORT
     static_assert(sizeof(FZItemNebula) == 0xc, "ZItemNebula sizeof 0xc");
+#endif
 
     // ZItemGameObject, vftable 0x005dc364.
     struct FZItemGameObject final : FZItem
@@ -159,7 +163,9 @@ namespace
         int Slot04() override;
         unsigned LodWord;       // +0x0c  packed LOD
     };
+#ifndef FL_PORT
     static_assert(sizeof(FZItemGameObject) == 0x10, "ZItemGameObject sizeof 0x10");
+#endif
 
     // ZItemAsteroidField, vftable 0x005dc034.
     struct FZItemAsteroidField final : FZItem
@@ -170,7 +176,9 @@ namespace
         int Slot04() override { return 2; }
         unsigned LodWord;       // +0x0c  piece index
     };
+#ifndef FL_PORT
     static_assert(sizeof(FZItemAsteroidField) == 0x10, "ZItemAsteroidField sizeof 0x10");
+#endif
 
     // ZItemPlanetRing, vftable 0x005dc06c (the object is the ring's FTexturePanels).
     struct FZItemPlanetRing final : FZItem
@@ -182,7 +190,9 @@ namespace
         int Slot04() override { return 2; }
         unsigned LodWord;       // +0x0c  piece index
     };
+#ifndef FL_PORT
     static_assert(sizeof(FZItemPlanetRing) == 0x10, "ZItemPlanetRing sizeof 0x10");
+#endif
 
     struct FDrawBucket
     {
@@ -191,8 +201,8 @@ namespace
 
     // DAT_00675350 / DAT_00675340 -- Heap {ElementSize 0x10 / 0xc, FreeList 0, MaxFreeCount -1,
     // CurrentFreeCount 0}, set by the static initializers LAB_0051ec20 / LAB_0051ec50.
-    Heap G_DrawNodeHeap(0x10u, -1);
-    Heap G_DrawNodeHeap12(0xcu, -1);
+    Heap G_DrawNodeHeap(sizeof(FZItemGameObject), -1);
+    Heap G_DrawNodeHeap12(sizeof(FZItemNebula), -1);
     // DAT_006752f0..0x0067533f -- five 0x10-byte vectors (LAB_0051ecb0 constructs them).
     FDrawBucket G_Buckets[kDrawBucketCount];
 
@@ -200,9 +210,9 @@ namespace
     // malloc (all three as tail jumps). Every caller passes 0xc or 0x10.
     void* ZItemAlloc(size_t Size)
     {
-        if (Size == 0xc)
+        if (Size == sizeof(FZItemNebula))
             return G_DrawNodeHeap12.Malloc();
-        if (Size == 0x10)
+        if (Size == sizeof(FZItemGameObject))
             return G_DrawNodeHeap.Malloc();
         return malloc(Size);
     }
@@ -259,8 +269,12 @@ namespace
         int CellZ;                // +0x18
         int HalfSize;             // +0x1c
     };
+#ifndef FL_PORT
     static_assert(sizeof(FLightGridPayload) == 0x14, "payload node 0x14");
+#endif
+#ifndef FL_PORT
     static_assert(sizeof(FLightGridNode) == 0x20, "tree node 0x20");
+#endif
 
     FLightGridNode G_LightGridRoot = {};
     // DAT_00675578 — 256×0x14 payload pool; free head DAT_00676978.
@@ -315,7 +329,7 @@ namespace
     // to bucket 2 through FUN_0051f140.
     void PushNebulaZItem(float Score, void* Nebula)
     {
-        void* const Mem = ZItemAlloc(0xc);
+        void* const Mem = ZItemAlloc(sizeof(FZItemNebula));
         FZItem* Node = nullptr;
         if (Mem != nullptr)
         {
@@ -578,18 +592,26 @@ namespace
         return Node;
     }
 
-    // FUN_00537d20 — insert light record into the XZ quadtree (thiscall on pool owner).
-    void LightGridInsert(FLightGridNode* Node, int const* Record5)
+    struct FLightGridInsertRecord
     {
-        if (Node == nullptr || Record5 == nullptr)
+        FEngineLight* Light;
+        int Ix;
+        int Iz;
+        int Range;
+    };
+
+    // FUN_00537d20 — insert light record into the XZ quadtree (thiscall on pool owner).
+    void LightGridInsert(FLightGridNode* Node, FLightGridInsertRecord const* Record)
+    {
+        if (Node == nullptr || Record == nullptr)
             return;
 
-        int Radius = Record5[4];
+        int Radius = Record->Range;
         FLightGridNode* Cur = Node;
         while (Radius <= Cur->HalfSize)
         {
-            int RelX = Record5[2] - Cur->CellX;
-            int RelZ = Record5[3] - Cur->CellZ;
+            int RelX = Record->Ix - Cur->CellX;
+            int RelZ = Record->Iz - Cur->CellZ;
 
             if (RelX < Radius)
             {
@@ -607,7 +629,7 @@ namespace
                         Child->CellZ = Cur->CellZ - Half;
                         Cur->Child[1] = Child;
                     }
-                    LightGridInsert(Child, Record5);
+                    LightGridInsert(Child, Record);
                 }
             AfterChild1:
                 if (-RelZ < Radius)
@@ -624,7 +646,7 @@ namespace
                         Child->CellZ = Cur->CellZ + Half;
                         Cur->Child[3] = Child;
                     }
-                    LightGridInsert(Child, Record5);
+                    LightGridInsert(Child, Record);
                 }
             }
         AfterChild3:
@@ -644,7 +666,7 @@ namespace
                     Child->CellZ = Cur->CellZ - Half;
                     Cur->Child[0] = Child;
                 }
-                LightGridInsert(Child, Record5);
+                LightGridInsert(Child, Record);
             }
         AfterChild0:
             if (Radius <= -RelZ)
@@ -662,7 +684,7 @@ namespace
                     Child->CellZ = Cur->CellZ + Half;
                     Cur->Child[2] = Child;
                 }
-                Radius = Record5[4];
+                Radius = Record->Range;
                 Cur = Child;
             }
         }
@@ -671,12 +693,11 @@ namespace
         if (Payload == nullptr)
             return;
         Payload->Next = Cur->Payload;
-        Payload->Light = reinterpret_cast<FEngineLight*>(static_cast<uintptr_t>(
-            static_cast<unsigned>(Record5[1])));
-        Payload->Ix = Record5[2];
-        Payload->Iz = Record5[3];
-        Payload->Range = Record5[4];
-        // Listing copies 5 dwords then sets Next = old head — Light already from Record5[1].
+        Payload->Light = Record->Light;
+        Payload->Ix = Record->Ix;
+        Payload->Iz = Record->Iz;
+        Payload->Range = Record->Range;
+        // Listing copies 5 dwords then sets Next = old head — Light already from Record.
         Cur->Payload = Payload;
     }
 
@@ -692,13 +713,12 @@ namespace
         {
             if ((Light->Flags & 8u) == 0)
                 continue;
-            int Record[5];
-            Record[0] = 0;
-            Record[1] = static_cast<int>(reinterpret_cast<uintptr_t>(Light));
-            Record[2] = static_cast<int>(Light->Position[0]);
-            Record[3] = static_cast<int>(Light->Position[2]);
-            Record[4] = static_cast<int>(Light->D3d.Range);
-            LightGridInsert(&G_LightGridRoot, Record);
+            FLightGridInsertRecord Record;
+            Record.Light = Light;
+            Record.Ix = static_cast<int>(Light->Position[0]);
+            Record.Iz = static_cast<int>(Light->Position[2]);
+            Record.Range = static_cast<int>(Light->D3d.Range);
+            LightGridInsert(&G_LightGridRoot, &Record);
         }
     }
 } // namespace
@@ -896,7 +916,7 @@ namespace
     //   a3 the containing nebula (Gameobj +0x38; nebula vtable PTR_DAT_005dacbc),
     //   a4 the float lerp factor (Gameobj +0x3c), a5 Flag (FUN_00537f40's last arg).
     void StarSysApplyObjectLighting(float const* Pos3, float Radius, void* Camera,
-                                    unsigned DrawStateA, unsigned DrawStateB,
+                                    uintptr_t DrawStateA, unsigned DrawStateB,
                                     unsigned char Flag)
     {
         Win3DDisable(kWin3DFog); // 0x005554d8 FUN_00421ed0(0xb60)
@@ -920,7 +940,7 @@ namespace
 
         // 00555578: EBX = &DAT_0067986c; 00555576/0055557d: no nebula -> straight to the tail.
         unsigned char const* AmbientPtr = G_AmbientWorkRgb;
-        FNebulaEffect* const Nebula = (FNebulaEffect*)(uintptr_t)DrawStateA;
+        FNebulaEffect* const Nebula = (FNebulaEffect*)DrawStateA;
         if (Nebula != nullptr)
         {
 
@@ -991,7 +1011,9 @@ namespace
         unsigned char* Particle; // +0x10  companion +8
         FGameLight* Light;       // +0x14  companion +0xc
     };
+#ifndef FL_PORT
     static_assert(sizeof(FSweepEffectNode) == 0x18, "effect list node 0x18");
+#endif
 
     // FUN_004fd040 (thiscall on the list, GameObject+0x28; callers 0x005265ea, 0x005399d2) --
     // walk from the sentinel's next ([+4]->[0]) until the node is the sentinel again (re-read
@@ -1086,7 +1108,8 @@ namespace
     void PushTypedNode(unsigned Bucket, EDrawNodeKind Kind, void* Object, float DistSq,
                        unsigned PieceOrLod)
     {
-        void* const Mem = ZItemAlloc(0x10);
+        void* const Mem = ZItemAlloc(Kind == kDrawNodeAsteroidFar ? sizeof(FZItemAsteroidField)
+                                                                  : sizeof(FZItemPlanetRing));
         FZItem* Node = nullptr;
         if (Mem != nullptr)
         {
@@ -1196,12 +1219,12 @@ namespace
         if (G_FieldController != nullptr)
         {
             unsigned EncloseBits = 0;
-            const unsigned DrawStateA = Go->Slot18c(&EncloseBits);
+            const uintptr_t DrawStateA = Go->Slot18c(&EncloseBits);
             float Enclose = 0.0f;
             memcpy(&Enclose, &EncloseBits, sizeof(float));
 
             float E;
-            if (reinterpret_cast<void*>(static_cast<uintptr_t>(DrawStateA)) != G_FieldController)
+            if (reinterpret_cast<void*>(DrawStateA) != G_FieldController)
             {
                 // 0x0051f4c3..0x0051f4de: another enclosure -- above 0.25 (double 0x005cbf58)
                 // is dropped (TEST AH,0x41 / JZ); otherwise E = 0.0f.
@@ -2199,7 +2222,7 @@ double SpaceEffectPerfOneMinus()
     return EffectPerfOneMinus();
 }
 
-void SpaceApplyObjectLighting(float const* Pos3, float Radius, void* Camera, unsigned DrawStateA,
+void SpaceApplyObjectLighting(float const* Pos3, float Radius, void* Camera, uintptr_t DrawStateA,
                               unsigned DrawStateB, unsigned char Flag)
 {
     // FUN_005554d0 -- the body is StarSysApplyObjectLighting above.

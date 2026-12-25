@@ -25,8 +25,12 @@
 #include <math.h>
 #include <string.h>
 
+#ifndef FL_PORT
 static_assert(sizeof(FHudDamageIndicatorPart) == 0x2c, "retail damage-indicator part is 0x2c");
+#endif
+#ifndef FL_PORT
 static_assert(sizeof(HUD_DamageIndicator) == 0x414, "retail HUD_DamageIndicator is 0x414 bytes");
+#endif
 
 namespace
 {

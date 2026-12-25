@@ -56,7 +56,9 @@ struct ThornCameraProperties
     float FarPlane;  // +0x08
     float Aspect;    // +0x0c
 };
+#ifndef FL_PORT
 static_assert(sizeof(ThornCameraProperties) == 0x10, "camera tail is four floats");
+#endif
 
 // ---------------------------------------------------------------------------
 // HardpointInfo — sizeof 0x48. From HardpointSummary::get_info stride.
@@ -76,11 +78,19 @@ struct HardpointInfo
     char Pad[0x10];             // +0x38..+0x47
 };
 
+#ifndef FL_PORT
 static_assert(sizeof(HardpointInfo) == 0x48, "HardpointInfo sizeof 0x48");
+#endif
 
+#ifndef FL_PORT
 static_assert(offsetof(HardpointInfo, Position) == 0x04, "hardpoint position at +0x04");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(HardpointInfo, Orient) == 0x10, "hardpoint orientation at +0x10");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(HardpointInfo, ParentInstance) == 0x34, "parent instance at +0x34");
+#endif
 
 // ---------------------------------------------------------------------------
 // Hardpoint lookup -- 0xae940 / 0xae960 / 0xaeb70 / 0xaeba0.
@@ -133,7 +143,9 @@ struct COMMON_API SetpointProperties
     int Posture;                // +0x20  0=stand,1=sitlow,2=sithigh,3=special, -1 default/unset
 };
 
+#ifndef FL_PORT
 static_assert(sizeof(SetpointProperties) == 0x24, "SetpointProperties sizeof 0x24");
+#endif
 
 // ---------------------------------------------------------------------------
 // Room sub-structures
@@ -160,7 +172,9 @@ struct COMMON_API RoomCameraInfo
     float FarPlane;             // +0x3C  default 1000000.0
 };
 
+#ifndef FL_PORT
 static_assert(sizeof(RoomCameraInfo) == 0x40, "RoomCameraInfo sizeof 0x40");
+#endif
 
 // SetpointInfo — named position in a room (from Thorn type 7 or INI).
 struct COMMON_API SetpointInfo
@@ -232,7 +246,9 @@ struct COMMON_API ShipPlaceInfo
     char const* LaunchingScript; // +0x3c  [PlayerShipPlacement] "launching_script" only
 };
 
+#ifndef FL_PORT
 static_assert(sizeof(ShipPlaceInfo) == 0x40, "ShipPlaceInfo sizeof 0x40");
+#endif
 
 // RoomButtonInfo — button/hotspot in a room.
 struct COMMON_API RoomButtonInfo
@@ -258,7 +274,9 @@ struct COMMON_API RoomButtonInfo
     char const* StateTransition[4]; // +0x1c/0x20/0x24/0x28  "state_transition=", up to 4 entries
 };
 
+#ifndef FL_PORT
 static_assert(sizeof(RoomButtonInfo) == 0x2c, "RoomButtonInfo sizeof 0x2c");
+#endif
 
 // RoomLightInfo — light entity from Thorn type 5.
 struct COMMON_API RoomLightInfo
@@ -309,12 +327,24 @@ struct COMMON_API RoomLightInfo
     // +0xA5..+0xA7: trailing compiler alignment padding, not addressed by any retail code path.
 };
 
+#ifndef FL_PORT
 static_assert(sizeof(RoomLightInfo) == 0xA8, "RoomLightInfo sizeof 0xA8");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(RoomLightInfo, Direction) == 0x30, "RoomLightInfo+0x30 direction");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(RoomLightInfo, Mode) == 0x3C, "RoomLightInfo+0x3C mode");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(RoomLightInfo, Color) == 0x40, "RoomLightInfo+0x40 colour");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(RoomLightInfo, Opaque4C) == 0x4C, "RoomLightInfo+0x4C opaque tail");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(RoomLightInfo, Type) == 0xA4, "RoomLightInfo+0xA4 type byte");
+#endif
 
 // RoomPropInfo — furniture/prop from Thorn type 1 (COMPOUND).
 struct COMMON_API RoomPropInfo
@@ -349,7 +379,9 @@ struct COMMON_API RoomPropInfo
 };
 
 // operator= (0x062612b0) block-copies 0x15 dwords.
+#ifndef FL_PORT
 static_assert(sizeof(RoomPropInfo) == 0x54, "RoomPropInfo sizeof 0x54");
+#endif
 
 // ExhaustNozzleInfo — engine exhaust nozzle offset.
 struct COMMON_API ExhaustNozzleInfo
@@ -367,8 +399,12 @@ struct COMMON_API ExhaustNozzleInfo
     Transform Offset;            // +0x0C  hardpoint Orient then Position
 };
 
+#ifndef FL_PORT
 static_assert(offsetof(ExhaustNozzleInfo, Offset) == 0x0C, "ExhaustNozzleInfo+0xC transform");
+#endif
+#ifndef FL_PORT
 static_assert(sizeof(ExhaustNozzleInfo) == 0x3C, "ExhaustNozzleInfo sizeof 0x3C");
+#endif
 
 // ---------------------------------------------------------------------------
 // HardpointSummary — runtime hardpoint enumeration from compound instances
@@ -417,7 +453,9 @@ private:
 };
 
 // freelancer.exe FUN_00457f10 allocates operator new(0x20) for one.
+#ifndef FL_PORT
 static_assert(sizeof(HardpointSummary) == 0x20, "HardpointSummary sizeof 0x20");
+#endif
 
 // ---------------------------------------------------------------------------
 // MissionVendorProperties / NewsBroadcastProperties / CharacterProperties
@@ -540,7 +578,9 @@ public:
 };
 
 // 0x14 header + three FmtStr at 0x18 each = 0x5C, plus the icon id.
+#ifndef FL_PORT
 static_assert(sizeof(MissionVendorProperties) == 0x60, "MissionVendorProperties sizeof 0x60");
+#endif
 
 // Retail Common.dll class carrying a client's accept/decline response (with an optional
 // FmtStr reason) to a mission vendor offer -- re-derived from its ctor/dtor/clear/destroy/
@@ -572,7 +612,9 @@ public:
     FmtStr Reason;         // +0x0C  sizeof 0x18
 };
 
+#ifndef FL_PORT
 static_assert(sizeof(MissionVendorAcceptance) == 0x24, "MissionVendorAcceptance sizeof 0x24");
+#endif
 
 class COMMON_API NewsBroadcastProperties
 {
@@ -613,7 +655,9 @@ public:
     unsigned LogoTextureId;     // +0x5C  CreateID() of NewsBroadcastDescription::AudioName
 };
 
+#ifndef FL_PORT
 static_assert(sizeof(NewsBroadcastProperties) == 0x60, "NewsBroadcastProperties sizeof 0x60");
+#endif
 
 class COMMON_API CharacterProperties
 {
@@ -720,7 +764,9 @@ public:
     char* Name;             // +0x10  heap-owned (malloc_strcpy/malloc_strfree)
 };
 
+#ifndef FL_PORT
 static_assert(sizeof(AmbientScriptProperties) == 0x14, "AmbientScriptProperties sizeof 0x14");
+#endif
 
 // ---------------------------------------------------------------------------
 // AmbientScriptInfo -- retail Common.dll exports four members and nothing else
@@ -759,7 +805,9 @@ struct COMMON_API AmbientScriptInfo
     unsigned Priority;      // +0x08  CreateID(priority token), 0 without one; RtcSlider gate
 };
 
+#ifndef FL_PORT
 static_assert(sizeof(AmbientScriptInfo) == 0x0c, "AmbientScriptInfo sizeof 0x0c");
+#endif
 
 // ---------------------------------------------------------------------------
 // CostumeHint / BaseHint — serializable hint structs
@@ -791,8 +839,12 @@ struct COMMON_API BaseHint
     unsigned Kind;              // +0x04
 };
 
+#ifndef FL_PORT
 static_assert(sizeof(BaseHint) == 0x08, "BaseHint sizeof 0x08 (vtable + Kind)");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(BaseHint, Kind) == 0x04, "BaseHint+0x04 kind");
+#endif
 
 struct COMMON_API CostumeHint : public BaseHint
 {
@@ -813,8 +865,12 @@ struct COMMON_API CostumeHint : public BaseHint
     Costume Cost;               // +0x08..+0x3B
 };
 
+#ifndef FL_PORT
 static_assert(sizeof(CostumeHint) == 0x3C, "CostumeHint sizeof 0x3C (BaseHint + Costume)");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(CostumeHint, Cost) == 0x08, "CostumeHint+0x08 costume");
+#endif
 
 // ---------------------------------------------------------------------------
 // CBase — lightweight CObject-holding base. Retail ctor/copy-ctor (0x48250/0x48260)
@@ -887,7 +943,9 @@ private:
     BaseWatcher* Next;          // +0x04  next in watcher chain
 };
 
+#ifndef FL_PORT
 static_assert(sizeof(BaseWatcher) == 0x08, "BaseWatcher sizeof 0x08 (two 4-byte pointers)");
+#endif
 
 // ---------------------------------------------------------------------------
 // EquipDesc — sizeof 0x20. ctor 0xa9ae0. Hardpoint "BAY" = internal cargo.
@@ -970,7 +1028,9 @@ struct COMMON_API EquipDesc
     unsigned Owner;                 // +0x1C
 };
 
+#ifndef FL_PORT
 static_assert(sizeof(EquipDesc) == 0x20, "EquipDesc sizeof 0x20");
+#endif
 
 // Retail Common.dll exports every member of this STL instantiation (VC6 std::list, 55
 // members, imported by name by FreeLancer.exe, Server.dll and rpclocal.dll). The port
@@ -1041,8 +1101,12 @@ struct COMMON_API EquipDescVector
     EquipDesc* Cap;      // +0x0C
 };
 
+#ifndef FL_PORT
 static_assert(sizeof(EquipDescVector) == 0x10, "EquipDescVector sizeof 0x10");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(EquipDescVector, Begin) == 4, "EquipDescVector+4 begin");
+#endif
 
 // ---------------------------------------------------------------------------
 // EquipDescList — retail Common.dll class, imported by freelancer.exe as a
@@ -1168,7 +1232,9 @@ struct COMMON_API GoodDesc
     float Field0C;     // +0x0C  default 1.0 -- uncertain; always tracks Price's default
 };
 
+#ifndef FL_PORT
 static_assert(sizeof(GoodDesc) == 0x10, "GoodDesc sizeof 0x10");
+#endif
 
 // OwnerList<GoodDesc>::free releases each element through ??3GoodDesc (.text:0627be93).
 template <>
@@ -1285,8 +1351,12 @@ public:
     GoodDescList RequestedGoods;    // +0x20
 };
 
+#ifndef FL_PORT
 static_assert(sizeof(GoodDescList) == 0x14, "GoodDescList sizeof 0x14");
+#endif
+#ifndef FL_PORT
 static_assert(sizeof(TradeResponseInfo) == 0x34, "TradeResponseInfo sizeof 0x34 (retail layout)");
+#endif
 
 // ---------------------------------------------------------------------------
 // GoodInfo — retail operator_new(0xC0). Port is not layout-compatible (no VC6
@@ -1610,14 +1680,30 @@ public:
     Csys FinalFrames[64];            // +0xE2C
 };
 
+#ifndef FL_PORT
 static_assert(offsetof(FlashLightSetInfo, Mode) == 0x1C, "FlashLightSetInfo Mode at +0x1C");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FlashLightSetInfo, HardpointNames) == 0x20, "FlashLightSetInfo HardpointNames at +0x20");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FlashLightSetInfo, SetpointNames) == 0x120, "FlashLightSetInfo SetpointNames at +0x120");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FlashLightSetInfo, LightFrames) == 0x220, "FlashLightSetInfo LightFrames at +0x220");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FlashLightSetInfo, NumLights) == 0xE20, "FlashLightSetInfo NumLights at +0xE20");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FlashLightSetInfo, Cursor) == 0xE28, "FlashLightSetInfo Cursor at +0xE28");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FlashLightSetInfo, FinalFrames) == 0xE2C, "FlashLightSetInfo FinalFrames at +0xE2C");
+#endif
+#ifndef FL_PORT
 static_assert(sizeof(FlashLightSetInfo) == 0x1A2C, "FlashLightSetInfo sizeof 0x1A2C");
+#endif
 
 // ---------------------------------------------------------------------------
 // RoomData -- one room of a base (E:\FL\Scratch\Source\Common\RoomData.cpp). Retail

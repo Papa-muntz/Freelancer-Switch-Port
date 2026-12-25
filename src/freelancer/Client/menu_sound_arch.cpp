@@ -90,13 +90,27 @@ namespace
         char Nickname[64];
     };
 
+#ifndef FL_PORT
     static_assert(offsetof(FClientSoundArch, NicknameId) == 4, "id @ +4");
+#endif
+#ifndef FL_PORT
     static_assert(offsetof(FClientSoundArch, File) == 8, "file @ +8");
+#endif
+#ifndef FL_PORT
     static_assert(offsetof(FClientSoundArch, SmArchId) == 0xC, "sm @ +0xC");
+#endif
+#ifndef FL_PORT
     static_assert(offsetof(FClientSoundArch, RangeMin) == 0x10, "range @ +0x10");
+#endif
+#ifndef FL_PORT
     static_assert(offsetof(FClientSoundArch, Flags) == 0x18, "flags @ +0x18");
+#endif
+#ifndef FL_PORT
     static_assert(offsetof(FClientSoundArch, Linked) == 0x24, "linked @ +0x24");
+#endif
+#ifndef FL_PORT
     static_assert(offsetof(FClientSoundArch, UseCount) == 0x2A, "use @ +0x2A");
+#endif
 
     struct FSoundSource;
 
@@ -111,7 +125,9 @@ namespace
         FSoundSource* Value;
     };
 
+#ifndef FL_PORT
     static_assert(sizeof(FPlayingSourceNode) == 0xc, "list node 0xc");
+#endif
 
     // DAT_00667c6c (the allocator byte) / DAT_00667c70 (head node) / DAT_00667c74 (size). The
     // constructor is the static initializer LAB_004278a0, the destructor its atexit handler
@@ -222,14 +238,30 @@ namespace
         FPlayingSourceNode* ListNode; // +0x2C  this source's node in DAT_00667c70, null when idle
     };
 
+#ifndef FL_PORT
     static_assert(offsetof(FSoundSource, Flags) == 0xC, "src flags @ +0xC");
+#endif
+#ifndef FL_PORT
     static_assert(offsetof(FSoundSource, Pitch) == 0x10, "src pitch @ +0x10");
+#endif
+#ifndef FL_PORT
     static_assert(offsetof(FSoundSource, Arch) == 0x18, "src arch @ +0x18");
+#endif
+#ifndef FL_PORT
     static_assert(offsetof(FSoundSource, AttenuationDb) == 0x1C, "src dB @ +0x1C");
+#endif
+#ifndef FL_PORT
     static_assert(offsetof(FSoundSource, Pan) == 0x20, "src pan @ +0x20");
+#endif
+#ifndef FL_PORT
     static_assert(offsetof(FSoundSource, RefCount) == 0x24, "src ref @ +0x24");
+#endif
+#ifndef FL_PORT
     static_assert(offsetof(FSoundSource, ListNode) == 0x2C, "src list @ +0x2C");
+#endif
+#ifndef FL_PORT
     static_assert(sizeof(FSoundSource) == 0x30, "Sound::Source is 0x30 (pool DAT_00667a44)");
+#endif
 
     // DAT_00667cc0 -- SoundArch.cpp's archetype registry: a VC6 std::set<SoundArch> ordered by
     // the nickname id at +0x04 (unsigned: FUN_0042c300 0x0042c320 CMP [node+0x10] / JNC), head
@@ -246,14 +278,6 @@ namespace
     // Declared before the three pools so it is built first, as in retail's initializer table
     // (0x0060f144 LAB_004278a0, then 0x0060f148 / 0x0060f14c / 0x0060f150).
     FPlayingSourceList G_PlayingSources;
-
-    // The three Common.dll Heap pools of Sound.cpp, {element size, 0, -1, 0} each, built by
-    // the static initializers LAB_00428ef0 / LAB_00428f20 / LAB_00428f50 (the Heap ctor
-    // inlined). FUN_00428f80 / FUN_00428fc0 dispatch on the element size; FUN_004284f0 shrinks
-    // all three.
-    Heap G_SourceHeap(0x30u, -1);   // DAT_00667a44 -- Sound::Source
-    Heap G_Source3DHeap(0x64u, -1); // DAT_00667a34 -- Sound::Source3D
-    Heap G_StreamedHeap(0x40u, -1); // DAT_00667a24 -- Sound::StreamedSource
 
     // DAT_00667cbc — live Sound::Source instance count (ctor INC / dtor DEC; FUN_004284f0 warns if != 0).
     int G_AliveSoundSourceCount = 0;
@@ -297,9 +321,15 @@ namespace
         unsigned char Pad3D[3];
     };
 
+#ifndef FL_PORT
     static_assert(offsetof(FStreamedSource, StreamHandle) == 0x30, "streamed @ +0x30");
+#endif
+#ifndef FL_PORT
     static_assert(offsetof(FStreamedSource, bFadeOut) == 0x3C, "fade-out @ +0x3C");
+#endif
+#ifndef FL_PORT
     static_assert(sizeof(FStreamedSource) == 0x40, "Sound::StreamedSource is 0x40 (pool DAT_00667a24)");
+#endif
 
     // DAT_00667cb0 / DAT_00667cb4 -- the background music and ambience. FUN_004288e0 stores the
     // __RTDynamicCast of its play handle to Sound::StreamedSource here.
@@ -342,6 +372,7 @@ namespace
                 float Y;
                 float Z;
                 // Only the Z product is rounded to float before adding the old position.
+#if defined(__i386__) || defined(_M_IX86)
                 __asm
                 {
                     mov eax, Position
@@ -361,6 +392,12 @@ namespace
                     fadd dword ptr [eax + 8]
                     fstp Z
                 }
+#else
+                X = Position[0] + DeltaSeconds * Position[6];
+                Y = Position[1] + DeltaSeconds * Position[7];
+                ZStep = DeltaSeconds * Position[8];
+                Z = Position[2] + ZStep;
+#endif
                 Spatial[0] = X;
                 Spatial[1] = Y;
                 Spatial[2] = Z;
@@ -374,9 +411,21 @@ namespace
         int Source3dId;    // +0x60  attached engine instance, -1 = free
     };
 
+#ifndef FL_PORT
     static_assert(offsetof(FSpatialSource, Spatial) == 0x30, "3d block @ +0x30");
+#endif
+#ifndef FL_PORT
     static_assert(offsetof(FSpatialSource, Source3dId) == 0x60, "attach @ +0x60");
+#endif
+#ifndef FL_PORT
     static_assert(sizeof(FSpatialSource) == 0x64, "Sound::Source3D is 0x64 (pool DAT_00667a34)");
+#endif
+
+    // The three Common.dll Heap pools of Sound.cpp, sized to the actual LP64 objects
+    // (retail 0x30 / 0x64 / 0x40).
+    Heap G_SourceHeap(sizeof(FSoundSource), -1);      // DAT_00667a44 -- Sound::Source
+    Heap G_Source3DHeap(sizeof(FSpatialSource), -1);  // DAT_00667a34 -- Sound::Source3D
+    Heap G_StreamedHeap(sizeof(FStreamedSource), -1); // DAT_00667a24 -- Sound::StreamedSource
 
     // --- Sound.cpp globals ---
 
@@ -1144,10 +1193,9 @@ namespace
         FClientSoundArch* Target = Arch;
         // 0x0042bfad..0x0042bfbf: any Lod above 0 -- no upper bound -- picks the ID_String at
         // this + 0x18 + Lod * 4 (lod1 +0x1c, lod2 +0x20).
-        if (Lod > 0)
+        if (Lod > 0 && Lod <= 2)
         {
-            unsigned const LodId = *reinterpret_cast<unsigned const*>(
-                reinterpret_cast<unsigned char const*>(Arch) + 0x18 + Lod * 4);
+            unsigned const LodId = Arch->Lod[Lod - 1];
             if (LodId != 0 && LodId != Arch->NicknameId)
             {
                 if (LodId == G_SoundNoneId)
@@ -1325,12 +1373,16 @@ namespace
             float SourceDb = AttenuationDb;
             float CombinedDb;
             // Retail rounds this sum to float, but keeps the following category sum in x87.
+#if defined(__i386__) || defined(_M_IX86)
             __asm
             {
                 fild ArchDb
                 fadd SourceDb
                 fstp CombinedDb
             }
+#else
+            CombinedDb = static_cast<float>(ArchDb) + SourceDb;
+#endif
             float Base = 0.f;
             float ModeDb = 0.f;
             bool bDuck = false;
@@ -1365,6 +1417,7 @@ namespace
                 break;
             }
             unsigned char bSilent;
+#if defined(__i386__) || defined(_M_IX86)
             __asm
             {
                 fld Base
@@ -1379,6 +1432,10 @@ namespace
                 test ah, 41h
                 setnp bSilent
             }
+#else
+            const double TotalDb = static_cast<double>(Base) + (bDuck ? G_DuckCurrentDb : 0.0) + ModeDb + CombinedDb;
+            bSilent = (TotalDb <= kSilenceDb) ? 1 : 0;
+#endif
             if (bSilent != 0)
             {
                 MixerScale = kMixerNoScore;
@@ -1396,6 +1453,7 @@ namespace
         GetPosition(&Pos);
         float DistSq;
         // No intermediate float stores: retail adds Z squared, Y squared, then X squared.
+#if defined(__i386__) || defined(_M_IX86)
         __asm
         {
             mov eax, Listener
@@ -1419,11 +1477,18 @@ namespace
             fstp st(0)
             fstp st(0)
         }
+#else
+        const float dx = Listener[0] - Pos.X;
+        const float dy = Listener[1] - Pos.Y;
+        const float dz = Listener[2] - Pos.Z;
+        DistSq = dx * dx + dy * dy + dz * dz;
+#endif
 
         float MaxRange;
         if (GetMaxDistance(&MaxRange) == GR_OK)
         {
             unsigned char bOutside;
+#if defined(__i386__) || defined(_M_IX86)
             __asm
             {
                 fld MaxRange
@@ -1433,6 +1498,9 @@ namespace
                 test ah, 5
                 setnp bOutside
             }
+#else
+            bOutside = (MaxRange * MaxRange < DistSq) ? 1 : 0;
+#endif
             if (bOutside != 0)
             {
                 MixerScale = kMixerNoScore;
@@ -1453,6 +1521,7 @@ namespace
         double const Ten = 10.0;
         float Score;
         // A float inverse-sqrt intermediate or libm log10 changes retail's final rounding.
+#if defined(__i386__) || defined(_M_IX86)
         __asm
         {
             fld MinRange
@@ -1470,6 +1539,11 @@ namespace
             fstp st(1)
             fstp Score
         }
+#else
+        const double invDist = static_cast<double>(Guess) * (ThreeHalves - Half * DistSq * Guess * Guess);
+        const double ratio = static_cast<double>(MinRange) * invDist;
+        Score = (ratio > 0.0) ? static_cast<float>(Ten * log10(ratio)) : -1000.0f;
+#endif
         MixerScale = Score;
     }
 
@@ -1875,11 +1949,11 @@ namespace
     // other size from malloc (the 0x50 CliThrusterSound and the 0x68 engine emitter).
     void* SoundSourceAlloc(unsigned Size)
     {
-        if (Size == 0x30u)
+        if (Size == sizeof(FSoundSource))
             return G_SourceHeap.Malloc();
-        if (Size == 0x40u)
+        if (Size == sizeof(FStreamedSource))
             return G_StreamedHeap.Malloc();
-        if (Size == 0x64u)
+        if (Size == sizeof(FSpatialSource))
             return G_Source3DHeap.Malloc();
         return malloc(Size);
     }
@@ -1888,17 +1962,17 @@ namespace
     // that size, free() for any other.
     void SoundSourceFree(void* Ptr, unsigned Size)
     {
-        if (Size == 0x30u)
+        if (Size == sizeof(FSoundSource))
         {
             G_SourceHeap.Free(Ptr);
             return;
         }
-        if (Size == 0x40u)
+        if (Size == sizeof(FStreamedSource))
         {
             G_StreamedHeap.Free(Ptr);
             return;
         }
-        if (Size == 0x64u)
+        if (Size == sizeof(FSpatialSource))
         {
             G_Source3DHeap.Free(Ptr);
             return;
@@ -2516,15 +2590,19 @@ namespace
             SourceTeardown(this);
             void* const Self = this;
             if ((bDelete & 1) != 0)
-                SoundSourceFree(Self, 0x68u);
+                SoundSourceFree(Self, sizeof(FEquipSoundEmitter));
             return Self;
         }
 
         Archetype::ISound* EmitterArch; // retail +0x64
     };
 
+#ifndef FL_PORT
     static_assert(offsetof(FEquipSoundEmitter, EmitterArch) == 0x64, "emitter arch @ +0x64");
+#endif
+#ifndef FL_PORT
     static_assert(sizeof(FEquipSoundEmitter) == 0x68, "engine emitter is 0x68");
+#endif
 
     // CliThrusterSound (RTTI .?AVCliThrusterSound@@, vtable 005ddbfc): a Sound::Source (base
     // ctor FUN_00429040(1)) grown to 0x50 (Heap FUN_00428f80(0x50) / FUN_00428fc0(this, 0x50)).
@@ -2588,7 +2666,7 @@ namespace
             SourceTeardown(this);
             void* const Self = this;
             if ((bDelete & 1) != 0)
-                SoundSourceFree(Self, 0x50u);
+                SoundSourceFree(Self, sizeof(FThrusterSoundSource));
             return Self;
         }
 
@@ -2612,9 +2690,15 @@ namespace
         Archetype::ISound* ExteriorArch; // retail +0x4c  EXTERIOR_SOUND_NAME
     };
 
+#ifndef FL_PORT
     static_assert(offsetof(FThrusterSoundSource, Ship) == 0x30, "thruster ship @ +0x30");
+#endif
+#ifndef FL_PORT
     static_assert(offsetof(FThrusterSoundSource, bExterior) == 0x44, "thruster mode @ +0x44");
+#endif
+#ifndef FL_PORT
     static_assert(sizeof(FThrusterSoundSource) == 0x50, "CliThrusterSound is 0x50");
+#endif
 
     // FUN_0042ae40 on one of the ThrusterEquipConsts ID_Strings.
     Archetype::ISound* ThrusterLookupArch(ID_String const& Name)
@@ -2651,7 +2735,7 @@ ISoundSource* CreateClientThrusterSound(FClientEquippedObj* Ship)
 {
     // 0x00545535..0x0054554f: FUN_00428f80(0x50) (malloc), null -> null; else
     // FUN_0052efb0(Ship).
-    void* const Block = SoundSourceAlloc(0x50u);
+    void* const Block = SoundSourceAlloc(sizeof(FThrusterSoundSource));
     if (Block == nullptr)
         return nullptr;
 
@@ -2998,7 +3082,7 @@ void* CreateClientSoundSource3D()
 {
     // LAB_00503420: FUN_00428f80(0x64) (the pool DAT_00667a34); null -> null, else
     // FUN_00428790 (JMP) on the block.
-    void* const Block = SoundSourceAlloc(0x64u);
+    void* const Block = SoundSourceAlloc(sizeof(FSpatialSource));
     if (Block == nullptr)
         return nullptr;
     return static_cast<ISoundSource*>(new (Block) FSpatialSource(BlockFlagByte(Block)));
@@ -3008,7 +3092,7 @@ void* CreateClientSoundSource()
 {
     // LAB_00513460: FUN_00428f80(0x30) (the pool DAT_00667a44); null -> null, else
     // FUN_00429040(1) on the block.
-    void* const Block = SoundSourceAlloc(0x30u);
+    void* const Block = SoundSourceAlloc(sizeof(FSoundSource));
     if (Block == nullptr)
         return nullptr;
     return static_cast<ISoundSource*>(new (Block) FSoundSource(1, BlockFlagByte(Block)));
@@ -3019,7 +3103,7 @@ void* CreateClientEquipSoundEmitter(void* Arch)
     // The caller's FUN_00428f80(0x68) (malloc) with its null test (e.g. 0x00529086..
     // 0x00529092): a failed allocation gives a null emitter and the constructor is not run.
     // Every caller passes a found archetype (FUN_0042ae40 tested non-null).
-    void* const Block = SoundSourceAlloc(0x68u);
+    void* const Block = SoundSourceAlloc(sizeof(FEquipSoundEmitter));
     if (Block == nullptr)
         return nullptr;
     FEquipSoundEmitter* const Emitter = new (Block)

@@ -15,7 +15,7 @@
 
 // SoundManager.dll internals. The ABI other modules see is src/include/soundmanager.h.
 
-static const unsigned long kAggDescSize = 0x14;
+static const unsigned long kAggDescSize = sizeof(AGGDESC);
 static const unsigned long kRegisterPriority = 0x40000000;
 
 static const char kComponentName[] = "SoundManager";
@@ -345,6 +345,7 @@ public:
     FSoundInner Inner;              // +0x140
 };
 
+#if defined(_M_IX86) || (defined(_WIN32) && !defined(FL_PORT))
 static_assert(sizeof(FSoundArchetype) == 0x30, "archetype is 0x30");
 static_assert(offsetof(FSoundArchetype, nChannels) == 0x04, "arch nChannels +4");
 static_assert(offsetof(FSoundArchetype, Buffer) == 0x24, "arch Buffer +0x24");
@@ -377,3 +378,4 @@ static_assert(offsetof(FSoundManager, Controlling) == 0x13C, "Controlling +0x13C
 static_assert(offsetof(FSoundManager, Inner) == 0x140, "Inner +0x140");
 static_assert(sizeof(FSoundManager) == 0x14C, "object is 0x14C");
 static_assert(sizeof(FSoundInner) == 0x0C, "inner is 0x0C");
+#endif

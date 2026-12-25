@@ -258,7 +258,7 @@ unsigned long DACOM_API FVMeshWire::FInner::Release()
 int DACOM_API FVMeshWire::CreateArchetype(void* Archetype, void* FileSystem)
 {
     IFileSystem* File = (IFileSystem*)FileSystem;
-    const int Result = File->OpenNode("VMeshWire");
+    const intptr_t Result = File->OpenNode("VMeshWire");
     if (Result == 0)
         return Result;
 
@@ -274,7 +274,7 @@ int DACOM_API FVMeshWire::CreateArchetype(void* Archetype, void* FileSystem)
     Desc.Field30 = 0xFFFFFFFF;
     void* Blob = nullptr;
     int bRead = 0;
-    const int Handle = File->OpenByDesc(&Desc);
+    const intptr_t Handle = File->OpenByDesc(&Desc);
     if (Handle != -1)
     {
         const unsigned long Size = File->GetSize((unsigned long)Handle, 0);
@@ -384,7 +384,7 @@ int DACOM_API FVMeshWire::QueryInstance(void* Instance, const char* Iid, void** 
 GENRESULT DACOM_API VMeshWireFactoryCreate(FDacomFactory* This, AGGDESC* Desc, void** Out)
 {
     FWireAggDesc* Extended = (FWireAggDesc*)Desc;
-    if (Extended->Size != 0x18 || std::strcmp(Extended->Name, This->Name) != 0)
+    if ((Extended->Size != 0x18 && Extended->Size != sizeof(*Extended)) || std::strcmp(Extended->Name, This->Name) != 0)
     {
         *Out = nullptr;
         return GR_INTERFACE_UNSUPPORTED;

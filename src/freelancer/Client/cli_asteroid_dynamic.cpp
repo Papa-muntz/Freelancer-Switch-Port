@@ -333,7 +333,9 @@ FCliDynamicAsteroid* FCliDynamicAsteroidGameobj::GetOwner() const
 
 void FCliDynamicAsteroidGameobj::SetOwner(FCliDynamicAsteroid* Owner)
 {
+#ifndef FL_PORT
     static_assert(sizeof(FCliDynamicAsteroid*) == 4, "the +0xa8 owner is one dword");
+#endif
     std::memcpy(&bWatchListed, &Owner, sizeof(Owner));
 }
 

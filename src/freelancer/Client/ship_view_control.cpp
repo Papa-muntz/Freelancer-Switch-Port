@@ -585,11 +585,11 @@ void ShipViewControl::SetPosition(float const* NewPosition)
     Win3D::SetPosition(NewPosition);
 }
 
-bool ShipViewControl::Slot6(unsigned A)
+bool ShipViewControl::Slot6(uintptr_t A)
 {
     // LAB_005846b0 (RET 4): A is a position; true when its view box lies strictly inside the
     // Win3D camera's viewport (DAT_0067dca4..DAT_0067dcb0).
-    ComputeScreenRect(reinterpret_cast<float const*>(static_cast<uintptr_t>(A)), false);
+    ComputeScreenRect(reinterpret_cast<float const*>(A), false);
     FSpaceCamera const* const WinCamera = Win3DGetCamera();
     int const Width = WinCamera->Viewport[2] - WinCamera->Viewport[0] + 1;
     int const Height = WinCamera->Viewport[3] - WinCamera->Viewport[1] + 1;

@@ -79,7 +79,7 @@ public:
     // slot 19 FUN_005a0650
     bool MouseEvent(FWin3DMouseEvent const* Event) override;
     // slot 23 FUN_005a0840 -- 0xef01 show / 0xef02 hide
-    bool Slot23(unsigned Msg, unsigned A, unsigned B) override;
+    bool Slot23(unsigned Msg, uintptr_t A, uintptr_t B) override;
 
     // --- IDataViewOwner (vftable 0x005e5e38) ---
     // LAB_0053aaa0 -- RET 8
@@ -274,20 +274,48 @@ private:
     WinControl& operator=(WinControl const&) = delete;
 };
 
+#ifndef FL_PORT
 static_assert(sizeof(WinControl) == 0x32c, "retail WinControl is 0x32c bytes");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(WinControl, MeshHolder) == 0x80, "WinControl +0x80 mesh holder");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(WinControl, Offset) == 0xa8, "WinControl +0xa8 offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(WinControl, HalfExtents) == 0xb4, "WinControl +0xb4 half extents");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(WinControl, HitOffset) == 0xc0, "WinControl +0xc0 hit offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(WinControl, ToolTipIds) == 0xcc, "WinControl +0xcc tooltip");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(WinControl, MeshPath) == 0xd0, "WinControl +0xd0 mesh path");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(WinControl, HardpointName) == 0x1d0, "WinControl +0x1d0 hardpoint");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(WinControl, bCaptured) == 0x2d0, "WinControl +0x2d0 captured");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(WinControl, Field2e0) == 0x2e0, "WinControl +0x2e0");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(WinControl, PositionFlags) == 0x2f4, "WinControl +0x2f4 flags");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(WinControl, AttachOrientation) == 0x2f8, "WinControl +0x2f8 attach");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(WinControl, AttachPosition) == 0x31c, "WinControl +0x31c attach pos");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(WinControl, bAttached) == 0x328, "WinControl +0x328 attached");
+#endif
 
 // FUN_005a1340 (thiscall on HalfExtents, RET 4; wincontrol_children.cpp) -- the mesh's box via
 // FUN_0059f0d0; on success HalfExtents = {box[0], box[2], 0}. Callers pass a control's +0xb4

@@ -53,10 +53,18 @@ struct FEffectBase
     void* LinkNext;                // +0x64
     void* LinkSelf;                // +0x68
 };
+#ifndef FL_PORT
 static_assert(sizeof(FEffectBase) == 0x6c, "EffectBase through +0x68");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FEffectBase, EngineIndex) == 0x40, "EngineIndex");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FEffectBase, RefCount) == 0x58, "RefCount");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FEffectBase, EffectTypeId) == 0x5c, "EffectTypeId");
+#endif
 
 // FUN_004f79a0 — size==0x84 → Heap::Malloc on the pool DAT_00674ccc; else malloc.
 void* EffectAlloc(unsigned Size);

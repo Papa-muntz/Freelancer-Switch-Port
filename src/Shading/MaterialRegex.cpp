@@ -539,11 +539,8 @@ std::unique_ptr<FMaterialRegex> FMaterialRegex::Compile(const char* Pattern)
     std::unique_ptr<FMaterialRegex> Result(new (std::nothrow) FMaterialRegex);
     if (Result == nullptr)
         return nullptr;
-    try
-    {
-        Result->Program.resize(Count.Size);
-    }
-    catch (const std::bad_alloc&)
+    Result->Program.resize(Count.Size);
+    if (Result->Program.size() != Count.Size)
     {
         return nullptr;
     }

@@ -54,8 +54,10 @@ private:
     LoadingProgressBar& operator=(LoadingProgressBar const&) = delete;
 };
 
+#ifndef FL_PORT
 static_assert(sizeof(void*) != 4 || sizeof(LoadingProgressBar) == 0x384,
               "retail LoadingProgressBar is 0x384 bytes");
+#endif
 
 // DAT_0067c3b8.
 class LoadingScreen : public ILoadingScreen
@@ -122,3 +124,9 @@ void LoadingScreenReleaseImage();
 void LoadingScreenSetClear(unsigned char bValue);
 // FUN_00579290 -- DAT_0067c3e0 = 1, Update(-1.0f) on DAT_0067c3b8.
 void LoadingScreenStart();
+
+#ifdef FL_PORT
+// Sets the current human-readable loading stage / filename and normalized progress [0.0f .. 1.0f]
+// (pass Progress01 < 0.0f for indeterminate runtime transitions) and refreshes the screen.
+void LoadingScreenSetStatus(char const* StageText, float Progress01, bool bForcePresent = false);
+#endif

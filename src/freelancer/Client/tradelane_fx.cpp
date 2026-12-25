@@ -109,7 +109,9 @@ namespace
         FTlShipListNode* Prev;
         unsigned ShipId;
     };
+#ifndef FL_PORT
     static_assert(sizeof(FTlShipListNode) == 0xc, "ship list node 0xc");
+#endif
 
     FTlShipListNode* TlShipListHead(FTradeLaneRingRuntime* Ring)
     {

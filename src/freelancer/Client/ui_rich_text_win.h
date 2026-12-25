@@ -27,4 +27,6 @@ public:
     bool Create(Win3D* NewParent, void* Data) override;
 };
 
+#ifndef FL_PORT
 static_assert(sizeof(UiRichTextWin) == 0x498, "FUN_0059cbd0 allocates 0x498");
+#endif

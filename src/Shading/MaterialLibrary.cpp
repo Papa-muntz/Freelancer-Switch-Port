@@ -131,7 +131,9 @@ FMaterialLibrary::~FMaterialLibrary()
     CrcMap.clear();
 }
 
+#if defined(_M_IX86) || (defined(_WIN32) && !defined(FL_PORT))
 static_assert(offsetof(FMaterialLibrary, Aggregate) == 0x04, "IAggregateComponent at library+4");
+#endif
 
 GENRESULT DACOM_API FMaterialLibrary::QueryInterface(const char* Iid, void** Out)
 {
@@ -255,12 +257,12 @@ GENRESULT DACOM_API FMaterialLibrary::LoadFromFileSystem(void* FileSystem, void*
     Desc.ShareMode = 1;
     Desc.Creation = 3;
     Desc.Flags = 0x08000080;
-    Desc.Field30 = 0xFFFFFFFF;
-    const int CountHandle = FileSystemOpenByDesc(FileSystem, &Desc);
+    Desc.Field30 = static_cast<unsigned long>(-1);
+    const intptr_t CountHandle = FileSystemOpenByDesc(FileSystem, &Desc);
     if (CountHandle != -1)
     {
-        unsigned long MaterialCount;
-        unsigned long BytesRead;
+        uint32_t MaterialCount = 0;
+        unsigned long BytesRead = 0;
         FileSystemRead(FileSystem, (unsigned long)CountHandle,
                        &MaterialCount, 4, &BytesRead);
         FileSystemClose(FileSystem, (unsigned long)CountHandle);
@@ -268,7 +270,7 @@ GENRESULT DACOM_API FMaterialLibrary::LoadFromFileSystem(void* FileSystem, void*
 
     std::vector<unsigned long> LoadedMembers;
     WIN32_FIND_DATAA FindData;
-    const int FindHandle = FileSystemFindFirst(FileSystem, "*.*", &FindData);
+    const intptr_t FindHandle = FileSystemFindFirst(FileSystem, "*.*", &FindData);
     if (FindHandle != -1)
     {
         do
@@ -293,7 +295,7 @@ GENRESULT DACOM_API FMaterialLibrary::LoadFromFileSystem(void* FileSystem, void*
                 continue;
 
             Desc.Path = "Type";
-            const int TypeHandle = FileSystemOpenByDesc(FileSystem, &Desc);
+            const intptr_t TypeHandle = FileSystemOpenByDesc(FileSystem, &Desc);
             char Type[0x104];
             bool bTypeRead = false;
             if (TypeHandle != -1)
@@ -719,10 +721,12 @@ struct FGlobalMaterialRecord
 {
     unsigned char bActive;
     unsigned char Padding[3];
-    unsigned long Value;
+    uint32_t Value;
 };
 
+#if defined(_M_IX86) || (defined(_WIN32) && !defined(FL_PORT))
 static_assert(sizeof(FGlobalMaterialRecord) == 8, "global material record stride");
+#endif
 
 // Private game record storage, independent of the compiler's vector layout.
 // Byte counts preserve 32-bit shifts/wrap; each record includes uninitialized padding.
@@ -772,7 +776,7 @@ static FGlobalMaterialRecordBuffer& GlobalMaterialRecords()
         GGlobalMaterialRecords.CapacityBytes = 0;
         FGlobalMaterialRecord Empty;
         Empty.bActive = 0;
-        Empty.Value = (unsigned long)-1;
+        Empty.Value = static_cast<uint32_t>(-1);
         unsigned char* Data = new unsigned char[5 * sizeof(FGlobalMaterialRecord)];
         for (unsigned long Index = 0; Index < 5; ++Index)
         {
@@ -860,7 +864,7 @@ static void ResizeGlobalRecords(FGlobalMaterialRecordBuffer& Records, unsigned l
     {
         FGlobalMaterialRecord Empty;
         Empty.bActive = 0;
-        Empty.Value = (unsigned long)-1;
+        Empty.Value = static_cast<uint32_t>(-1);
         AppendGlobalRecords(Records, Size - OldSize, Empty);
     }
     else if (Records.Data != nullptr && Size < OldSize)
@@ -910,7 +914,7 @@ GENRESULT DACOM_API FMaterialLibrary::SetGlobalRecord(unsigned long Index,
         ResizeGlobalRecords(Records, Index + 1);
     }
     FGlobalMaterialRecord* Record = Records.Record(Index);
-    Record->Value = *Value;
+    Record->Value = static_cast<uint32_t>(*Value);
     Record->bActive = 1;
     return GR_OK;
 }
@@ -919,12 +923,12 @@ GENRESULT DACOM_API FMaterialLibrary::SetGlobalRecordValue(unsigned long Index,
                                                             const unsigned long* Value)
 {
     FGlobalMaterialRecordBuffer& Records = GlobalMaterialRecords();
-    unsigned long* RecordValue = (unsigned long*)((uintptr_t)Records.Data +
+    uint32_t* RecordValue = (uint32_t*)((uintptr_t)Records.Data +
         Index * sizeof(FGlobalMaterialRecord) + offsetof(FGlobalMaterialRecord, Value));
     // 06ecdc1c-06ecdc30: only the computed address is tested.
     if (RecordValue == nullptr)
         return (GENRESULT)-1;
-    *RecordValue = *Value;
+    *RecordValue = static_cast<uint32_t>(*Value);
     return GR_OK;
 }
 
@@ -932,7 +936,7 @@ GENRESULT DACOM_API FMaterialLibrary::GetGlobalRecordValue(unsigned long Index,
                                                             unsigned long* OutValue)
 {
     FGlobalMaterialRecordBuffer& Records = GlobalMaterialRecords();
-    const unsigned long* RecordValue = (const unsigned long*)((uintptr_t)Records.Data +
+    const uint32_t* RecordValue = (const uint32_t*)((uintptr_t)Records.Data +
         Index * sizeof(FGlobalMaterialRecord) + offsetof(FGlobalMaterialRecord, Value));
     // 06ecdc4c-06ecdc60: the caller's output is mandatory on success.
     if (RecordValue == nullptr)

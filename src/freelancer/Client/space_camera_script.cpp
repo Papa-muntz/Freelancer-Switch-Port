@@ -523,14 +523,16 @@ bool ScriptCameraActivate(FScriptCamera* Cam, const int* ViewRect4)
         void* Field0C;
         void* Field10;
     };
+#ifndef FL_PORT
     static_assert(sizeof(FScriptAggDesc) == 0x14, "retail descriptor is 0x14 bytes");
+#endif
 
     // 0x0051e4d9: DALib::Dacom is read and used with no null test.
     ICOManager* const Manager = DALib::Dacom;
 
     // 0x0051e4c9 .. 0x0051e4eb: the out slot and the three trailing descriptor dwords are zeroed.
     FScriptAggDesc Desc;
-    Desc.Size = 0x14;
+    Desc.Size = sizeof(Desc);
     Desc.Name = kScriptEngineFactory;
     Desc.Field08 = nullptr;
     Desc.Field0C = nullptr;

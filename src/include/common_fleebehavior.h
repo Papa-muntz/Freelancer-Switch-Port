@@ -144,24 +144,62 @@ public:
     pub::AI::DirectiveDockOp DockOp;  // +0xbc, 0x2c bytes, ends at +0xe8.
 };
 
+#ifndef FL_PORT
 static_assert(offsetof(FleeBehavior, CachedHandle08) == 0x08, "FleeBehavior::CachedHandle08 offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FleeBehavior, ModeSelector0xc) == 0x0c, "FleeBehavior::ModeSelector0xc offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FleeBehavior, UpdateResult10) == 0x10, "FleeBehavior::UpdateResult10 offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FleeBehavior, OwnerContextPtr14) == 0x14, "FleeBehavior::OwnerContextPtr14 offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FleeBehavior, BehaviorMgrPtr20) == 0x20, "FleeBehavior::BehaviorMgrPtr20 offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FleeBehavior, NavHelperPtr24) == 0x24, "FleeBehavior::NavHelperPtr24 offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FleeBehavior, Flags28) == 0x28, "FleeBehavior::Flags28 offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FleeBehavior, Flag29) == 0x29, "FleeBehavior::Flag29 offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FleeBehavior, Field2c) == 0x2c, "FleeBehavior::Field2c offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FleeBehavior, Field30) == 0x30, "FleeBehavior::Field30 offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FleeBehavior, Field34) == 0x34, "FleeBehavior::Field34 offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FleeBehavior, Field38) == 0x38, "FleeBehavior::Field38 offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FleeBehavior, Field3c) == 0x3c, "FleeBehavior::Field3c offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FleeBehavior, Field40) == 0x40, "FleeBehavior::Field40 offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FleeBehavior, Field44) == 0x44, "FleeBehavior::Field44 offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FleeBehavior, Field48) == 0x48, "FleeBehavior::Field48 offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FleeBehavior, GotoOp) == 0x4c, "FleeBehavior::GotoOp offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FleeBehavior, DockOp) == 0xbc, "FleeBehavior::DockOp offset");
+#endif
 
 // Retail object size: the factory pushes 0xe8 before operator new.
+#ifndef FL_PORT
 static_assert(sizeof(FleeBehavior) == 0xe8, "FleeBehavior size must match retail 0xe8");
+#endif

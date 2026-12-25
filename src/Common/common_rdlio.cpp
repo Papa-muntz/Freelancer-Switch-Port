@@ -12,6 +12,7 @@
 #include "common_text_internal.h"
 #include "dacom.h"
 
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -660,7 +661,9 @@ namespace
         int Type;               // +0x00  1 TRA, 2 text, 4 position, 5 paragraph, 6 style
         unsigned int Length;    // +0x04  payload bytes after the header
     };
+#ifndef FL_PORT
     static_assert(sizeof(FRdlRecordHeader) == 8, "FRdlRecordHeader must be 8 bytes");
+#endif
 
     // The fixed-size records (write_buffer 0632aa0e / 0632aa42 / 0632ab5d, read_buffer
     // 0632a5c5 / 0632a6eb / 0632a7d1). Type 2 (text) is a header plus Length bytes of
@@ -669,7 +672,7 @@ namespace
     struct FRdlTraRecord        // type 1, Length 8
     {
         FRdlRecordHeader Header;
-        unsigned long Attrs;    // +0x08  TRANode +0x04
+        uint32_t Attrs;         // +0x08  TRANode +0x04
         unsigned int Mask;      // +0x0c  TRANode +0x0c
     };
     struct FRdlPositionRecord   // type 4, Length 9
@@ -685,9 +688,15 @@ namespace
         unsigned short StyleId; // +0x08  StyleNode +0x04
     };
 #pragma pack(pop)
+#ifndef FL_PORT
     static_assert(sizeof(FRdlTraRecord) == 0x10, "TRA record is 0x10 bytes");
+#endif
+#ifndef FL_PORT
     static_assert(sizeof(FRdlPositionRecord) == 0x11, "position record is 0x11 bytes");
+#endif
+#ifndef FL_PORT
     static_assert(sizeof(FRdlStyleRecord) == 0xa, "style record is 0xa bytes");
+#endif
 }
 
 // 0x06325ee0 / 0x06325ef0: store the vtable, nothing else.
@@ -746,7 +755,25 @@ bool BinaryRDLReader::read_buffer(RenderDisplayList& Rdl, const char* Buffer, un
             case 2:
             {
                 TextNode Node;
-                Node.set_text((const wchar_t*)Payload, -1);
+                if constexpr (sizeof(wchar_t) == 2)
+                {
+                    Node.set_text(reinterpret_cast<const wchar_t*>(Payload), -1);
+                }
+                else
+                {
+                    unsigned int const MaxUnits = Length / 2u;
+                    std::wstring Wide;
+                    Wide.reserve(MaxUnits);
+                    for (unsigned int i = 0; i < MaxUnits; ++i)
+                    {
+                        uint16_t Unit = 0;
+                        memcpy(&Unit, Payload + i * 2u, 2);
+                        if (Unit == 0)
+                            break;
+                        Wide.push_back(static_cast<wchar_t>(Unit));
+                    }
+                    Node.set_text(Wide, -1);
+                }
                 RdlxAppendNode(Rdl, Node);
                 break;
             }
@@ -826,15 +853,36 @@ bool BinaryRDLReader::extract_text_from_buffer(wchar_t* Dest, unsigned int MaxSi
         {
             if (Type == 2)
             {
-                const wchar_t* Src = (const wchar_t*)(Cur + 8);
-                size_t SrcLen = wcslen(Src);
-                unsigned int Count = (unsigned int)(SrcLen + 1);
+                const unsigned char* SrcBytes = Cur + 8;
+                unsigned int const MaxUnits = Length / 2u;
+                unsigned int SrcLen = 0;
+                while (SrcLen < MaxUnits)
+                {
+                    uint16_t Unit = 0;
+                    memcpy(&Unit, SrcBytes + SrcLen * 2u, 2);
+                    if (Unit == 0)
+                        break;
+                    ++SrcLen;
+                }
+                unsigned int Count = SrcLen + 1u;
                 if (MaxSize - Written < Count)
                 {
                     Count = MaxSize - Written;
                 }
-                wcsncpy(OutBuf + Written, Src, Count);
-                Written = Written + Count - 1;
+                for (unsigned int i = 0; i < Count; ++i)
+                {
+                    if (i < SrcLen)
+                    {
+                        uint16_t Unit = 0;
+                        memcpy(&Unit, SrcBytes + i * 2u, 2);
+                        OutBuf[Written + i] = static_cast<wchar_t>(Unit);
+                    }
+                    else
+                    {
+                        OutBuf[Written + i] = L'\0';
+                    }
+                }
+                Written = Written + Count - 1u;
             }
             else if (Type != 1 && Type != 3 && Type != 4 && Type != 5)
             {
@@ -915,7 +963,7 @@ bool BinaryRDLWriter::write_buffer(const RenderDisplayList& Rdl, char* Dest, uns
             FRdlTraRecord* const Tra = (FRdlTraRecord*)Rec;
             Tra->Header.Type = 1;
             Tra->Header.Length = 8;
-            Tra->Attrs = AsTra->Attrs.Packed;
+            Tra->Attrs = static_cast<uint32_t>(AsTra->Attrs.Packed);
             Tra->Mask = AsTra->Mask;
             Written += sizeof(FRdlTraRecord);
         }
@@ -936,7 +984,8 @@ bool BinaryRDLWriter::write_buffer(const RenderDisplayList& Rdl, char* Dest, uns
         }
         else if (AsTextPtr != nullptr)
         {
-            const unsigned int RecLen = AsTextPtr->TextLen * 2 + 2;
+            const unsigned int CharCount = static_cast<unsigned int>(AsTextPtr->TextLen);
+            const unsigned int RecLen = CharCount * 2u + 2u;
             if (RecLen + Written + 8 > MaxSize)
             {
                 OutSize = Written;
@@ -944,13 +993,19 @@ bool BinaryRDLWriter::write_buffer(const RenderDisplayList& Rdl, char* Dest, uns
             }
             Header->Length = RecLen;
             Header->Type = 2;
-            memcpy(Rec + 8, AsTextPtr->TextPtr, RecLen - 2);
-            *(wchar_t*)(Rec + 8 + RecLen - 2) = 0;
+            for (unsigned int i = 0; i < CharCount; ++i)
+            {
+                uint16_t Unit = static_cast<uint16_t>(AsTextPtr->TextPtr[i]);
+                memcpy(Rec + 8 + i * 2u, &Unit, 2);
+            }
+            uint16_t Zero = 0;
+            memcpy(Rec + 8 + CharCount * 2u, &Zero, 2);
             Written += RecLen + 8;
         }
         else if (AsText != nullptr)
         {
-            const unsigned int RecLen = (unsigned int)AsText->Text.size() * 2 + 2;
+            const unsigned int CharCount = static_cast<unsigned int>(AsText->Text.size());
+            const unsigned int RecLen = CharCount * 2u + 2u;
             if (RecLen + Written + 8 > MaxSize)
             {
                 OutSize = Written;
@@ -960,7 +1015,13 @@ bool BinaryRDLWriter::write_buffer(const RenderDisplayList& Rdl, char* Dest, uns
             Header->Length = RecLen;
             // The string's terminator is copied too (RecLen includes it).
             const wchar_t* Src = AsText->Text.c_str();
-            memcpy(Rec + 8, Src, RecLen);
+            for (unsigned int i = 0; i < CharCount; ++i)
+            {
+                uint16_t Unit = static_cast<uint16_t>(Src[i]);
+                memcpy(Rec + 8 + i * 2u, &Unit, 2);
+            }
+            uint16_t Zero = 0;
+            memcpy(Rec + 8 + CharCount * 2u, &Zero, 2);
             Written += RecLen + 8;
         }
         else if (AsPara != nullptr)

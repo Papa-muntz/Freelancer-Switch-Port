@@ -56,6 +56,7 @@ namespace
 
     void StoreParamFloat(FThornExtendedProgress* Output, const float* Value)
     {
+#if defined(__i386__) || defined(_M_IX86)
         __asm
         {
             mov ecx, Value
@@ -63,12 +64,16 @@ namespace
             mov ecx, Output
             fstp tbyte ptr [ecx]
         }
+#else
+        ThornStoreExtendedDouble(Output, static_cast<double>(*Value));
+#endif
     }
 
     typedef std::list<FParamKey> FParamEvaluationList;
 
     bool ParamStrictLess(const float* Left, const float* Right)
     {
+#if defined(__i386__) || defined(_M_IX86)
         // FLD/FCOMP; TEST AH,05; JP takes equal/greater/unordered.
         unsigned char bLess;
         __asm
@@ -82,6 +87,9 @@ namespace
             setnp bLess
         }
         return bLess != 0;
+#else
+        return *Left < *Right;
+#endif
     }
 
     void MergeEvaluationLists(FParamEvaluationList& Destination, FParamEvaluationList& Source)
@@ -185,6 +193,7 @@ namespace
     // 2f2f0: preserve the complete extended x87 value in typed output, including
     // the caller-supplied nullable outside values. A C++ float polynomial
     // would round U²/U³ and the intermediate sums before the retail stores.
+#if defined(__i386__) || defined(_M_IX86)
     __declspec(naked) void __cdecl CatmullRom1D(const float* P0, const float* P1,
                                                const float* P2, const float* P3, float U, FThornExtendedProgress* Output)
     {
@@ -269,6 +278,32 @@ namespace
             ret
         }
     }
+#else
+    void CatmullRom1D(const float* P0, const float* P1, const float* P2, const float* P3,
+                       float U, FThornExtendedProgress* Output)
+    {
+        const double A = P0 ? *P0 : *P1;
+        const double B = *P1;
+        const double C = *P2;
+        const double D = P3 ? *P3 : *P2;
+        const double u = static_cast<double>(U);
+        const double u2 = u * u;
+        const double u3 = u2 * u;
+        const double Value = 0.5 * ((2.0 * B) + (-A + C) * u +
+                                    (2.0 * A - 5.0 * B + 4.0 * C - D) * u2 +
+                                    (-A + 3.0 * B - 3.0 * C + D) * u3);
+        ThornStoreExtendedDouble(Output, Value);
+    }
+
+    void ParamLerp(const FParamKey* Left, const FParamKey* Right, const float* T,
+                   FThornExtendedProgress* Output)
+    {
+        const double t = static_cast<double>(*T);
+        const double Value = static_cast<double>(Left->Value) +
+                             ((t - Left->T) / (Right->T - Left->T)) * (Right->Value - Left->Value);
+        ThornStoreExtendedDouble(Output, Value);
+    }
+#endif
 
     // FUN_06f21000: shared exact x87 arithmetic including helper float stores.
     GENRESULT ThornEvalCatmullRom3D(const float* P0, const float* P1, const float* P2,
@@ -286,6 +321,7 @@ namespace
         }
     };
 
+#if defined(__i386__) || defined(_M_IX86)
     // FUN_06f33df0: construction copies Value/T raw, but tangent values pass
     // through FLD/FSTP in reverse load order. Assignment is a different path.
     __declspec(naked) void __cdecl ConstructHermiteRecord(FHermiteKnot* Destination, const FHermiteKnot* Source)
@@ -404,11 +440,57 @@ namespace
             ret
         }
     }
+#else
+    void ConstructHermiteRecord(FHermiteKnot* Destination, const FHermiteKnot* Source)
+    {
+        if (Destination)
+            std::memcpy(Destination, Source, sizeof(FHermiteKnot));
+    }
+
+    void AssignHermiteRecord(FHermiteKnot* Destination, const FHermiteKnot* Source)
+    {
+        std::memcpy(Destination, Source, sizeof(FHermiteKnot));
+    }
+
+    void Hermite1D(const FHermiteKnot& A, const FHermiteKnot& B, const float* T,
+                   FThornExtendedProgress* Output)
+    {
+        const float Time = *T;
+        if (Time == A.T)
+        {
+            ThornStoreExtendedDouble(Output, static_cast<double>(A.Value));
+            return;
+        }
+        if (Time == B.T)
+        {
+            ThornStoreExtendedDouble(Output, static_cast<double>(B.Value));
+            return;
+        }
+        const float S = (Time - A.T) / (B.T - A.T);
+        uint32_t MOutBits = 0;
+        std::memcpy(&MOutBits, &A.MOut, sizeof(MOutBits));
+        if (MOutBits == 0xffffffffu)
+        {
+            ThornStoreExtendedDouble(Output, static_cast<double>(A.Value));
+            return;
+        }
+        const double s = static_cast<double>(S);
+        const double s2 = s * s;
+        const double s3 = s2 * s;
+        const double h00 = 2.0 * s3 - 3.0 * s2 + 1.0;
+        const double h10 = s3 - 2.0 * s2 + s;
+        const double h01 = -2.0 * s3 + 3.0 * s2;
+        const double h11 = s3 - s2;
+        const double Value = h00 * A.Value + h10 * A.MOut + h01 * B.Value + h11 * B.MIn;
+        ThornStoreExtendedDouble(Output, Value);
+    }
+#endif
 
     // FUN_06f30520: exact endpoint/seed/walk arithmetic, followed by an
     // ordinary typed kernel call. No C++ function is invoked inside asm.
     void HermiteEvaluate(const FHermiteKnot* Begin, int Count, const float* T, FThornExtendedProgress* Output)
     {
+#if defined(__i386__) || defined(_M_IX86)
         const FHermiteKnot* Left;
         const FHermiteKnot* Right;
         int LastIndex;
@@ -528,6 +610,35 @@ namespace
         }
         if (!bEndpoint)
             Hermite1D(*Left, *Right, T, Output);
+#else
+        if (!Begin || Count <= 0)
+            return;
+        if (Count == 1)
+        {
+            ThornStoreExtendedDouble(Output, static_cast<double>(Begin[0].Value));
+            return;
+        }
+        const float Time = *T;
+        const int LastIndex = Count - 1;
+        if (Time <= Begin[0].T)
+        {
+            ThornStoreExtendedDouble(Output, static_cast<double>(Begin[0].Value));
+            return;
+        }
+        if (Time >= Begin[LastIndex].T)
+        {
+            ThornStoreExtendedDouble(Output, static_cast<double>(Begin[LastIndex].Value));
+            return;
+        }
+        int Idx = static_cast<int>(((Time - Begin[0].T) / (Begin[LastIndex].T - Begin[0].T)) * LastIndex);
+        if (Idx < 0) Idx = 0;
+        if (Idx > LastIndex) Idx = LastIndex;
+        while (Idx > 0 && Begin[Idx].T > Time)
+            --Idx;
+        while (Idx < LastIndex && Begin[Idx + 1].T <= Time)
+            ++Idx;
+        Hermite1D(Begin[Idx], Begin[Idx + 1], T, Output);
+#endif
     }
 
     void ApplyHermiteTangents(FHermiteKnot* Knots, int Count, int TangentMode)
@@ -541,6 +652,7 @@ namespace
             FHermiteKnot* Next = &Knots[Index + 1];
             float DeltaT;
             float DeltaV;
+#if defined(__i386__) || defined(_M_IX86)
             // 300e5..30110: both differences are stored before the clamp,
             // even for a mode whose branch does not calculate a slope.
             __asm
@@ -651,6 +763,71 @@ namespace
             default:
                 break;
             }
+#else
+            DeltaT = Next->T - Current->T;
+            DeltaV = Next->Value - Current->Value;
+            if (DeltaT < G_MinDeltaT)
+            {
+                const unsigned int ClampBits = 0x38d1b717u;
+                std::memcpy(&DeltaT, &ClampBits, sizeof(ClampBits));
+            }
+            switch (TangentMode)
+            {
+            case 0:
+            {
+                const unsigned int StepBits = 0xffffffffu;
+                std::memcpy(&Current->MOut, &StepBits, sizeof(StepBits));
+                break;
+            }
+            case 1:
+            {
+                const float Slope = DeltaV / DeltaT;
+                Current->MOut = Slope;
+                Next->MIn = Slope;
+                break;
+            }
+            case 4:
+                Current->MOut = 0.0f;
+                Next->MIn = 0.0f;
+                break;
+            case 5:
+            {
+                const float Slope = DeltaV / (DeltaT * G_ScalarHalfFloat);
+                if (Current->Value <= Next->Value)
+                {
+                    Current->MOut = Slope;
+                    Next->MIn = 0.0f;
+                }
+                else
+                {
+                    Current->MOut = 0.0f;
+                    Next->MIn = Slope;
+                }
+                break;
+            }
+            case 2:
+            case 3:
+            case 6:
+            {
+                const bool bOutgoing = (TangentMode == 3) ||
+                                       (TangentMode == 6 && Current->Value >= Next->Value);
+                const float Slope = DeltaV / (DeltaT * G_ScalarHalfFloat);
+                if (bOutgoing)
+                {
+                    Current->MOut = Slope;
+                    Next->MIn = 0.0f;
+                }
+                else
+                {
+                    Current->MOut = 0.0f;
+                    Next->MIn = Slope;
+                }
+                break;
+            }
+            default:
+                break;
+            }
+#endif
         }
     }
 
@@ -778,7 +955,11 @@ namespace
             // The typed worker preserves its result in 80-bit output storage.
             // Pass the original argument address: no FP load before worker comparisons.
             EvaluateExtended(&T, &Result);
+#if defined(__i386__) || defined(_M_IX86)
             __asm { fld tbyte ptr Result }
+#else
+            return static_cast<float>(ThornLoadExtendedDouble(&Result));
+#endif
         }
 #pragma warning(pop)
 
@@ -791,8 +972,9 @@ namespace
 
         void DACOM_API WrapEvaluateToExtended(int A, int B, FThornExtendedProgress* Output) override
         {
-            int Remainder;
             float Normalized;
+#if defined(__i386__) || defined(_M_IX86)
+            int Remainder;
             // Same 2f810 signed division and mandatory argument rounding.
             __asm
             {
@@ -804,6 +986,9 @@ namespace
                 fidiv B
                 fstp dword ptr Normalized
             }
+#else
+            Normalized = static_cast<float>(A % B) / static_cast<float>(B);
+#endif
             EvaluateToExtended(&Normalized, Output);
         }
 
@@ -816,6 +1001,7 @@ namespace
                 return 0;
             float TargetT;
             unsigned char bAccepted;
+#if defined(__i386__) || defined(_M_IX86)
             const float Zero = 0.0f;
             const float One = 1.0f;
             const double EndpointZero = 0.0;
@@ -872,6 +1058,15 @@ namespace
                 mov bAccepted, 0
             ReplaceTimeDone:
             }
+#else
+            if (Id == 0)
+                TargetT = 0.0f;
+            else if (Id == 1)
+                TargetT = 1.0f;
+            else
+                TargetT = (F0 > 1.0f) ? 1.0f : ((F0 < 0.0f) ? 0.0f : F0);
+            bAccepted = ((TargetT != 0.0f || Id == 0) && (TargetT != 1.0f || Id == 1)) ? 1 : 0;
+#endif
             if (!bAccepted)
                 return 0;
             Key->T = TargetT;
@@ -903,9 +1098,10 @@ namespace
 
         int DACOM_API AddKey(float F0, float F1, float F2, float F3) override
         {
+            int TimeClass;
+#if defined(__i386__) || defined(_M_IX86)
             const float Zero = 0.0f;
             const float One = 1.0f;
-            int TimeClass;
             // 2f560..2f5f0: reject strictly outside, select only ordered
             // endpoint equality; unordered reaches new-key construction.
             __asm
@@ -942,6 +1138,16 @@ namespace
                 mov TimeClass, 1
             AddTimeDone:
             }
+#else
+            if (F0 < 0.0f || F0 > 1.0f)
+                TimeClass = -1;
+            else if (F0 == 0.0f)
+                TimeClass = 0;
+            else if (F0 == 1.0f)
+                TimeClass = 1;
+            else
+                TimeClass = 3;
+#endif
             if (TimeClass < 0)
                 return -1;
 
@@ -1031,8 +1237,9 @@ namespace
 #pragma warning(disable: 4716) // Virtual evaluator returns extended ST(0).
         float DACOM_API Slot12WrapEvaluate(int A, int B) override
         {
-            int Remainder;
             float Normalized;
+#if defined(__i386__) || defined(_M_IX86)
+            int Remainder;
             // 2f810: signed IDIV (including both hardware fault cases), then
             // integer x87 normalization and ONE float store before slot3.
             __asm
@@ -1045,6 +1252,9 @@ namespace
                 fidiv B
                 fstp dword ptr Normalized
             }
+#else
+            Normalized = static_cast<float>(A % B) / static_cast<float>(B);
+#endif
             return Evaluate(Normalized);
         }
 #pragma warning(pop)
@@ -1111,6 +1321,7 @@ namespace
                 const float* ExistingTime = &Knots_[InsertAt].T;
                 const float* NewTime = &Record.T;
                 unsigned char bInsertBefore;
+#if defined(__i386__) || defined(_M_IX86)
                 // TEST AH,41/JNP breaks on less/equal. Greater/unordered
                 // have even parity and advance; no C++ float comparison.
                 __asm
@@ -1123,6 +1334,9 @@ namespace
                     test ah, 41h
                     setnp bInsertBefore
                 }
+#else
+                bInsertBefore = (*NewTime <= *ExistingTime) ? 1 : 0;
+#endif
                 if (bInsertBefore)
                     break;
                 InsertAt = InsertAt + 1;
@@ -1243,6 +1457,7 @@ namespace
                 const float* KeyTime = &Key->T;
                 unsigned char bGreater;
                 unsigned char bEqual;
+#if defined(__i386__) || defined(_M_IX86)
                 __asm
                 {
                     mov ecx, KeyTime
@@ -1253,6 +1468,9 @@ namespace
                     test ah, 41h
                     setz bGreater
                 }
+#else
+                bGreater = (*KeyTime > *T) ? 1 : 0;
+#endif
                 if (bGreater)
                 {
                     if (Previous == EvaluationKeys_.end())
@@ -1260,6 +1478,7 @@ namespace
                     EvaluateCatmull(Previous, Key, T, Output);
                     return;
                 }
+#if defined(__i386__) || defined(_M_IX86)
                 __asm
                 {
                     mov ecx, KeyTime
@@ -1270,6 +1489,9 @@ namespace
                     test ah, 44h
                     setnp bEqual
                 }
+#else
+                bEqual = (*KeyTime == *T) ? 1 : 0;
+#endif
                 if (bEqual)
                 {
                     StoreParamFloat(Output, &Key->Value);
@@ -1292,6 +1514,7 @@ namespace
             {
                 const float* KeyTime = &Key->T;
                 unsigned char bGreater;
+#if defined(__i386__) || defined(_M_IX86)
                 __asm
                 {
                     mov ecx, KeyTime
@@ -1302,6 +1525,9 @@ namespace
                     test ah, 41h
                     setz bGreater
                 }
+#else
+                bGreater = (*KeyTime > *T) ? 1 : 0;
+#endif
                 if (bGreater)
                 {
                     if (Previous == EvaluationKeys_.end())
@@ -1325,6 +1551,7 @@ namespace
             const float* T0 = &Left->T;
             const float* T1 = &Right->T;
             float U;
+#if defined(__i386__) || defined(_M_IX86)
             // 2f266..2f285: extended subtracts/divide, then one FSTP DWORD.
             __asm
             {
@@ -1338,6 +1565,9 @@ namespace
                 fdivp st(1), st(0)
                 fstp U
             }
+#else
+            U = (*T - *T0) / (*T1 - *T0);
+#endif
             const float* P0 = nullptr;
             const float* P3 = nullptr;
             FParamEvaluationList::const_iterator Outside = Left;

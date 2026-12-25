@@ -157,7 +157,9 @@ struct FollowerDirectiveOrder
                                // argument, which Server's Ship body forwards to
                                // CShip::go_tradelane's `float` (.text:06d028c0), so a float.
 };
+#ifndef FL_PORT
 static_assert(sizeof(FollowerDirectiveOrder) == 0x10, "FollowerDirectiveOrder must match FUN_062ec610's 0x10-byte output block");
+#endif
 
 
 int BaseFollowerBehavior::Slot7()

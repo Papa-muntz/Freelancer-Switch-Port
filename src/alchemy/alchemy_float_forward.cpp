@@ -23,8 +23,7 @@ namespace AlchemyImpl
         if (Handle == -1)
             return;
         static_cast<ITextureLibrary2*>(G_TextureLibrary)->AdvanceTime(Handle, Dt);
-        static_cast<ITextureLibrary2*>(G_TextureLibrary)->GetFrame(
-            Handle, -1, reinterpret_cast<unsigned long*>(Frame));
+        AlchemyGetTextureFrame(static_cast<ITextureLibrary2*>(G_TextureLibrary), Handle, -1, Frame);
     }
 
     __declspec(noinline) double ForwardAppearanceSingleEval(

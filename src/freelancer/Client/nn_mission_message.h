@@ -78,18 +78,30 @@ private:
     NeuroNetMissionMessage& operator=(NeuroNetMissionMessage const&) = delete;
 };
 
+#ifndef FL_PORT
 static_assert(sizeof(void*) != 4 || sizeof(NeuroNetMissionMessage) == 0x36c,
               "retail NeuroNetMissionMessage is 0x36c bytes (0x0048b1d8)");
+#endif
+#ifndef FL_PORT
 static_assert(sizeof(void*) != 4 || offsetof(NeuroNetMissionMessage, CloseButton) == 0x330,
               "NeuroNetMissionMessage +0x330");
+#endif
+#ifndef FL_PORT
 static_assert(sizeof(void*) != 4 || offsetof(NeuroNetMissionMessage, DropCargoButton) == 0x340,
               "NeuroNetMissionMessage +0x340");
+#endif
+#ifndef FL_PORT
 static_assert(sizeof(void*) != 4 || offsetof(NeuroNetMissionMessage, OkButton) == 0x35c,
               "NeuroNetMissionMessage +0x35c");
+#endif
+#ifndef FL_PORT
 static_assert(sizeof(void*) != 4 || offsetof(NeuroNetMissionMessage, Kind) == 0x360,
               "NeuroNetMissionMessage +0x360");
+#endif
+#ifndef FL_PORT
 static_assert(sizeof(void*) != 4 || offsetof(NeuroNetMissionMessage, bPausedGame) == 0x368,
               "NeuroNetMissionMessage +0x368");
+#endif
 
 // FUN_0048a180 (cdecl) -- the scan notice: ScannerId (DAT_00671f78) is scanning the player's
 // GoodId (DAT_00671f74). Builds mad-lib 0x51e {good, ids 0x3ca, the player's count of it,

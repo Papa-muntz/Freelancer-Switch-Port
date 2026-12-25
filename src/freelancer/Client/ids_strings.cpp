@@ -64,7 +64,23 @@ namespace
             return false;
 
         *OutWordCount = SizeBytes >> 1;
-        *OutData = static_cast<wchar_t const*>(Data);
+        if constexpr (sizeof(wchar_t) == 2)
+        {
+            *OutData = static_cast<wchar_t const*>(Data);
+        }
+        else
+        {
+            // Convert UTF-16LE PE resource into cached wchar_t buffer
+            static std::vector<std::vector<wchar_t>> s_RawTextCache;
+            const unsigned short* Utf16 = static_cast<const unsigned short*>(Data);
+            unsigned int Words = SizeBytes >> 1;
+            std::vector<wchar_t> Converted(Words + 1);
+            for (unsigned int i = 0; i < Words; ++i)
+                Converted[i] = static_cast<wchar_t>(Utf16[i]);
+            Converted[Words] = L'\0';
+            s_RawTextCache.push_back(std::move(Converted));
+            *OutData = s_RawTextCache.back().data();
+        }
         return true;
     }
 }
@@ -127,7 +143,16 @@ unsigned int GetIdsStringW(unsigned int Ids, wchar_t* Dest, int DestChars)
     unsigned int Count = static_cast<unsigned int>(DestChars - 1);
     if (!(Count < Length))
         Count = Length;
-    wcsncpy(Dest, reinterpret_cast<wchar_t const*>(Cursor + 1), Count);
+    if constexpr (sizeof(wchar_t) == 2)
+    {
+        wcsncpy(Dest, reinterpret_cast<wchar_t const*>(Cursor + 1), Count);
+    }
+    else
+    {
+        const unsigned short* Src16 = Cursor + 1;
+        for (unsigned int i = 0; i < Count; ++i)
+            Dest[i] = static_cast<wchar_t>(Src16[i]);
+    }
     Dest[Count] = L'\0';
     return Count;
 }

@@ -15,6 +15,7 @@
 #include "x86math.h"
 
 #include <cstddef>
+#include <cstdint>
 #include <list>
 #include <map>
 #include <set>
@@ -135,7 +136,7 @@ struct FAggDesc18
     void* SystemContainer;
 };
 
-struct FDacomFactory : IComponentFactory
+struct FEngBaseDacomFactory : IComponentFactory
 {
     unsigned long RefCount;
     const char* Name;
@@ -201,7 +202,7 @@ struct FConstraintRecord
 {
     FArchetypeChild* ChildPart;
     FArchetypeChild* ParentPart;
-    unsigned long Payload[G_EngineJointPayloadDwords];  // 0x17, engine/engbase.h
+    uint32_t Payload[G_EngineJointPayloadDwords];  // 0x17, engine/engbase.h
 };
 
 // Pooled archetype handle; destroy members before returning storage.
@@ -295,7 +296,7 @@ struct FEngineInstance
     void* UserData;
     float Matrix[12];
     // FUN_06625560: type[0], rest pos[1..3], T[4..6], 3x3[7..15], axis[16..18].
-    unsigned long Relative[G_EngineJointPayloadDwords];  // 0x17, engine/engbase.h
+    uint32_t Relative[G_EngineJointPayloadDwords];  // 0x17, engine/engbase.h
     float JointState[7];
     unsigned char bWorldDirty;
     unsigned char PadD5[3];
@@ -600,9 +601,11 @@ static_assert(sizeof(void*) != 4 || sizeof(FPosQuatTypedChannel) == 0x94, "type-
 
 // &typed+0x08: the 16-byte bind descriptor. FTypedChannel keeps Kind/Field0C/Field10/Field14
 // as four consecutive dwords, which is FAnimBindOut's layout on this 32-bit target.
+#if defined(_M_IX86) || (defined(_WIN32) && !defined(FL_PORT))
 static_assert(offsetof(FTypedChannel, Field14) - offsetof(FTypedChannel, Kind) == 0xC,
               "bind descriptor is four consecutive dwords");
 static_assert(sizeof(FAnimBindOut) == 0x10, "bind descriptor is 16 bytes");
+#endif
 inline FAnimBindOut* TypedBindDesc(FTypedChannel* This)
 {
     return (FAnimBindOut*)(&This->Kind);
@@ -895,14 +898,14 @@ struct FChannelArchetypeObject : IChannelArchetype
 void EngBaseFdump(int Flags, const char* File, int Line, const char* Kind, const char* Message);
 bool EngBaseIidEqual(const char* Left, const char* Right);
 
-GENRESULT DACOM_API FactoryQueryInterface(FDacomFactory* This, const char* Iid, void** Out);
-unsigned long DACOM_API FactoryAddRef(FDacomFactory* This);
-unsigned long DACOM_API FactoryRelease(FDacomFactory* This);
+GENRESULT DACOM_API FactoryQueryInterface(FEngBaseDacomFactory* This, const char* Iid, void** Out);
+unsigned long DACOM_API FactoryAddRef(FEngBaseDacomFactory* This);
+unsigned long DACOM_API FactoryRelease(FEngBaseDacomFactory* This);
 
-GENRESULT DACOM_API EngineFactoryCreateInstance(FDacomFactory* This, AGGDESC* Desc, void** Out);
-GENRESULT DACOM_API AnimationFactoryCreateInstance(FDacomFactory* This, AGGDESC* Desc, void** Out);
-GENRESULT DACOM_API HardpointFactoryCreateInstance(FDacomFactory* This, AGGDESC* Desc, void** Out);
-GENRESULT DACOM_API ChannelArchetypeFactoryCreateInstance(FDacomFactory* This, AGGDESC* Desc,
+GENRESULT DACOM_API EngineFactoryCreateInstance(FEngBaseDacomFactory* This, AGGDESC* Desc, void** Out);
+GENRESULT DACOM_API AnimationFactoryCreateInstance(FEngBaseDacomFactory* This, AGGDESC* Desc, void** Out);
+GENRESULT DACOM_API HardpointFactoryCreateInstance(FEngBaseDacomFactory* This, AGGDESC* Desc, void** Out);
+GENRESULT DACOM_API ChannelArchetypeFactoryCreateInstance(FEngBaseDacomFactory* This, AGGDESC* Desc,
                                                          void** Out);
 
 void RegisterEngBaseComponents();

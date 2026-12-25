@@ -59,7 +59,9 @@ namespace CmnAsteroid
         float Angles[3][4];
     };
 
+#ifndef FL_PORT
     static_assert(sizeof(AxisRotations) == 0x30, "CmnAsteroid::AxisRotations sizeof 0x30");
+#endif
 
     // CmnAsteroid::closest_cube_coord (Common.dll.c 0x42ff0). Snaps Coord to the nearest
     // multiple of CubeSize plus/minus HalfSize depending on sign.
@@ -115,7 +117,9 @@ namespace CmnAsteroid
         int DynamicLootDifficulty;          // +0x24, "dynamic_loot_difficulty", clamped [1,100]
     };
 
+#ifndef FL_PORT
     static_assert(sizeof(LootableZoneEntry) == 0x28, "CmnAsteroid::LootableZoneEntry sizeof 0x28");
+#endif
 
     class CAsteroidField;
 

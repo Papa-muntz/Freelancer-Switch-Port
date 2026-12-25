@@ -41,8 +41,8 @@ void FAnimScriptSet::Init()
     Count = 0;
     Names = nullptr;
     Durations = nullptr;
-    Script = 0xffffffffu;
-    LoadScript = 0xffffffffu;
+    Script = static_cast<unsigned long>(-1);
+    LoadScript = static_cast<unsigned long>(-1);
     FillCursor = 0;
 }
 
@@ -52,8 +52,8 @@ void FAnimScriptSet::Reset()
     Count = 0;
     Names = nullptr;
     Durations = nullptr;
-    Script = 0xffffffffu;
-    LoadScript = 0xffffffffu;
+    Script = static_cast<unsigned long>(-1);
+    LoadScript = static_cast<unsigned long>(-1);
     FillCursor = 0;
 }
 
@@ -76,14 +76,14 @@ void FAnimScriptSet::Destroy()
     }
     // 0x00555ae0..0x00555afb: Count = 0, then Anim +0x10 (CloseScript) when there is a script.
     Count = 0;
-    if (Script != 0xffffffffu)
+    if (Script != static_cast<unsigned long>(-1))
     {
         DALib::Anim->CloseScript(reinterpret_cast<void*>(Script));
-        Script = 0xffffffffu;
+        Script = static_cast<unsigned long>(-1);
     }
     // 0x00555afe..0x00555b0d.
-    Script = 0xffffffffu;
-    LoadScript = 0xffffffffu;
+    Script = static_cast<unsigned long>(-1);
+    LoadScript = static_cast<unsigned long>(-1);
     Count = 0;
     Names = nullptr;
     Durations = nullptr;
@@ -107,15 +107,15 @@ int FAnimScriptSet::Load(unsigned long NewScript)
     // FUN_00555bf0. 0x00555bfa..0x00555bfd: both handles take the argument.
     Script = NewScript;
     LoadScript = NewScript;
-    if (NewScript != 0xffffffffu)
+    if (NewScript != static_cast<unsigned long>(-1))
     {
         // 0x00555c03..0x00555c1a: count the names.
         Count = 0;
         DALib::Anim->EnumScriptNames(reinterpret_cast<void*>(&CountScriptName),
                                      reinterpret_cast<void*>(NewScript), this);
         // 0x00555c1d..0x00555c39: one pointer and one float per name.
-        Names = static_cast<char**>(operator new(static_cast<size_t>(Count) * 4));
-        Durations = static_cast<float*>(operator new(static_cast<size_t>(Count) * 4));
+        Names = static_cast<char**>(operator new(static_cast<size_t>(Count) * sizeof(char*)));
+        Durations = static_cast<float*>(operator new(static_cast<size_t>(Count) * sizeof(float)));
         FillCursor = 0;
         // 0x00555c40..0x00555c58: fill them.
         DALib::Anim->EnumScriptNames(reinterpret_cast<void*>(&FillScriptName),
@@ -123,7 +123,7 @@ int FAnimScriptSet::Load(unsigned long NewScript)
     }
     // 0x00555c5b..0x00555c64.
     int Result = Count;
-    LoadScript = 0xffffffffu;
+    LoadScript = static_cast<unsigned long>(-1);
     FillCursor = 0;
     return Result;
 }
@@ -138,9 +138,9 @@ unsigned long FAnimScriptSet::Play(void* Root, int Index)
 void AnimScriptSetStopPlayback(unsigned long* Playback)
 {
     // FUN_00555ca0: Anim +0x38 then Anim +0x28 on the playback, then -1.
-    if (*Playback == 0xffffffffu)
+    if (*Playback == static_cast<unsigned long>(-1))
         return;
     DALib::Anim->StopPlayback(*Playback);
     DALib::Anim->DestroyScript(reinterpret_cast<void*>(*Playback));
-    *Playback = 0xffffffffu;
+    *Playback = static_cast<unsigned long>(-1);
 }

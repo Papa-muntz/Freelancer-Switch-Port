@@ -253,7 +253,7 @@ namespace AlchemyImpl
     {
         for (unsigned long Index = 0; Index < 16; Index += 4)
         {
-            unsigned long Word;
+            std::uint32_t Word;
             std::memcpy(&Word, Header16_ + Index, sizeof(Word));
             std::memcpy(Out16 + Index, &Word, sizeof(Word));
         }
@@ -264,7 +264,7 @@ namespace AlchemyImpl
     {
         for (unsigned long Index = 0; Index < 16; Index += 4)
         {
-            unsigned long Word;
+            std::uint32_t Word;
             std::memcpy(&Word, Header16 + Index, sizeof(Word));
             std::memcpy(Header16_ + Index, &Word, sizeof(Word));
         }

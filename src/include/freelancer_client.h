@@ -198,7 +198,9 @@ public:
     // retail listing -- meaning unrecovered.
     unsigned int Field_0x08;
 };
+#ifndef FL_PORT
 static_assert(sizeof(IClientImpl) == 0x0c, "retail Client spans .data:0067ea64..0067ea6f");
+#endif
 
 // Only the Client data object crosses this boundary; the class has no export attribute.
 #if defined(FREELANCER_EXPORTS)

@@ -79,8 +79,18 @@ public:
     void DoResultingPushes(IVP_ListManager* FrictionSystem);
 };
 
+#ifndef FL_PORT
 static_assert(offsetof(IVP_Friction_Solver, ImpulseScale) == 0x18, "IVP_Friction_Solver+0x18");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(IVP_Friction_Solver, Environment) == 0x1c, "IVP_Friction_Solver+0x1c");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(IVP_Friction_Solver, EventSim) == 0x20, "IVP_Friction_Solver+0x20");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(IVP_Friction_Solver, DistsOfSystem) == 0x24, "IVP_Friction_Solver+0x24");
+#endif
+#ifndef FL_PORT
 static_assert(sizeof(IVP_Friction_Solver) == 0x82c, "IVP_Friction_Solver is 0x82c bytes");
+#endif

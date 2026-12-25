@@ -187,7 +187,9 @@ public:
     int Length;         // +0x88  cached size (open / get_info)
 };
 
+#if defined(_M_IX86) || (defined(_WIN32) && !defined(FL_PORT))
 static_assert(sizeof(File) == 0x8C, "File sizeof 0x8C");
+#endif
 
 // ============================================================================
 // Heap — tiny fixed-size-block free-list pool allocator (0xae580/0xae5a0/0xae600).
@@ -224,7 +226,9 @@ private:
     int CurrentFreeCount;     // +0x0C  number of blocks currently on FreeList
 };
 
+#if defined(_M_IX86) || (defined(_WIN32) && !defined(FL_PORT))
 static_assert(sizeof(Heap) == 0x10, "Heap sizeof 0x10");
+#endif
 
 // ============================================================================
 // DamageEntry — single damage record

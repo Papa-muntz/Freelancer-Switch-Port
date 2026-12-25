@@ -251,7 +251,7 @@ void HUDItem::ShowToolTip()
     Info.AuxField = 0;
     Info.bLive = 0;
     Info.IdsAlt = ToolTipIds;
-    Info.Ids = static_cast<int>(reinterpret_cast<intptr_t>(this) + ToolTipIds);
+    Info.Ids = reinterpret_cast<intptr_t>(this) + ToolTipIds;
     NnToolTipFeedHover(&Info); // FUN_004be370
 
     // 0x004c8258 .. 0x004c82d7: the record's teardown (~FToolTipHoverInfo) -- FUN_004144f0,

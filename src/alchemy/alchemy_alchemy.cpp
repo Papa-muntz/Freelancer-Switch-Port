@@ -458,7 +458,7 @@ namespace AlchemyImpl
             FdumpAlchemyWarning(0x12C, kMsgDrawWithoutBegin);
             return GR_GENERIC;
         }
-        G_DrawCookie = static_cast<unsigned long>(reinterpret_cast<unsigned int>(Cookie));
+        G_DrawCookie = static_cast<unsigned long>(reinterpret_cast<std::uintptr_t>(Cookie));
         IDAComponent* Start = static_cast<IDAComponent*>(StartNode);
         if (Start == nullptr)
             Start = G_RootNode;
@@ -746,7 +746,7 @@ namespace AlchemyImpl
     GENRESULT DACOM_API FAlchemy::EnqueueAppearance(void* ListIndexRaw, void* AppearanceRaw)
     {
         const unsigned long ListIndex =
-            static_cast<unsigned long>(reinterpret_cast<unsigned int>(ListIndexRaw));
+            static_cast<unsigned long>(reinterpret_cast<std::uintptr_t>(ListIndexRaw));
         return EnqueueAppearanceToList(ListIndex, static_cast<IDAComponent*>(AppearanceRaw));
     }
 

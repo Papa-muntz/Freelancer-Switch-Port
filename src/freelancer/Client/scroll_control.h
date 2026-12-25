@@ -51,9 +51,15 @@ struct FScrollControlPart
     FTransform Hp;               // +0x74 "<part>_hp" -- the parent's hardpoint (identity if none)
 };
 
+#ifndef FL_PORT
 static_assert(sizeof(FScrollControlPart) == 0xa4, "ScrollControl part stride 0xa4");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FScrollControlPart, Xform) == 0x34, "part +0x34 transform");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FScrollControlPart, Hp) == 0x74, "part +0x74 hardpoint transform");
+#endif
 
 class ScrollControl : public WinControl
 {
@@ -142,16 +148,36 @@ private:
     ScrollControl& operator=(ScrollControl const&) = delete;
 };
 
+#ifndef FL_PORT
 static_assert(sizeof(ScrollControl) == 0x67c, "retail ScrollControl is 0x67c bytes (0x00583508)");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(ScrollControl, Back) == 0x32c, "ScrollControl +0x32c back");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(ScrollControl, Next) == 0x3d0, "ScrollControl +0x3d0 next");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(ScrollControl, Prev) == 0x474, "ScrollControl +0x474 prev");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(ScrollControl, ThumbHolder) == 0x518, "ScrollControl +0x518 thumb");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(ScrollControl, ThumbXform) == 0x5b8, "ScrollControl +0x5b8 thumb xform");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(ScrollControl, ThumbHp1) == 0x628, "ScrollControl +0x628 thumb hp1");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(ScrollControl, MinRange) == 0x658, "ScrollControl +0x658 min");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(ScrollControl, RepeatTime) == 0x670, "ScrollControl +0x670 repeat time");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(ScrollControl, bPageTowardMin) == 0x67b, "ScrollControl +0x67b");
+#endif
 
 // DAT_0067c4c4 -- set while a ScrollControl drags its thumb (0x0058304a), cleared by the dtor,
 // Update and MouseEvent; retail never reads it.

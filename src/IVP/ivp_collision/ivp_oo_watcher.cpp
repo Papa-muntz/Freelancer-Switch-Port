@@ -18,11 +18,21 @@
 #include <cstddef>
 #include <cstdlib>
 
+#ifndef FL_PORT
 static_assert(offsetof(IVP_Synapse_OO, HullPoolSlot) == 0x04, "IVP_Synapse_OO+0x04");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(IVP_Synapse_OO, object) == 0x08, "IVP_Synapse_OO+0x08");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(IVP_Synapse_OO, watcher) == 0x0c, "IVP_Synapse_OO+0x0c");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(IVP_OO_Watcher, synapses) == 0x18, "IVP_OO_Watcher+0x18");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(IVP_OO_Watcher, mindists) == 0x38, "IVP_OO_Watcher+0x38");
+#endif
 
 namespace
 {

@@ -9,6 +9,12 @@
 #include "menu_keymap_config.h" // KeyMapRouteInputMessage (FUN_00577850)
 
 #include "imeui.h"
+#ifdef FL_PORT
+#include "SwitchInput.h"
+#endif
+#ifdef __SWITCH__
+#include <switch.h>
+#endif
 
 #include <windows.h>
 
@@ -18,6 +24,23 @@
 // wParam through ExitCode (no null check, 0x005b0c18) and returns false.
 bool PumpMessages(int* exit_code)
 {
+#ifdef FL_PORT
+    if (!flinput::SwitchInput::Instance().PollEvents(1.0f / 60.0f))
+    {
+        if (exit_code != nullptr)
+            *exit_code = 0;
+        return false;
+    }
+#ifdef __SWITCH__
+    if (!appletMainLoop())
+    {
+        if (exit_code != nullptr)
+            *exit_code = 0;
+        return false;
+    }
+#endif
+#endif
+
     // 0x005b0b69: FUN_0041ef20 drains the DirectInput mouse queue first.
     MouseDispatchEvents();
     MSG Msg;

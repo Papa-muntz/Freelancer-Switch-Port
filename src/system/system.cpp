@@ -118,6 +118,7 @@ public:
     unsigned long bLoaded;
 };
 
+#if defined(_M_IX86) || (defined(_WIN32) && !defined(FL_PORT))
 static_assert(offsetof(FSystemContainer, Head) == 0x08, "Head at +8");
 static_assert(offsetof(FSystemContainer, Tail) == 0x0C, "Tail at +0xC");
 static_assert(offsetof(FSystemContainer, Inner) == 0x10, "Inner at +0x10");
@@ -126,6 +127,7 @@ static_assert(offsetof(FSystemContainer, bAggregated) == 0x20, "bAggregated at +
 static_assert(offsetof(FSystemContainer, bLoaded) == 0x24, "bLoaded at +0x24");
 static_assert(sizeof(FSystemContainer) == 0x28, "calloc(0x28, 1) @06f118f6");
 static_assert(sizeof(FComponentNode) == 0x14, "FComponentNode is 0x14");
+#endif
 
 class FSystemContainerFactory final : public IComponentFactory
 {
@@ -141,7 +143,9 @@ public:
     const char* Name;
 };
 
+#if defined(_M_IX86) || (defined(_WIN32) && !defined(FL_PORT))
 static_assert(sizeof(FSystemContainerFactory) == 0x0C, "factory is 0xC");
+#endif
 
 ICOManager* GDacom = nullptr; // DAT_06f13194
 HMODULE GModule = nullptr;    // DAT_06f13198
@@ -357,7 +361,7 @@ GENRESULT DACOM_API FSystemContainer::LoadSystemComponents()
                     continue;
 
                 FSystemAggDesc Desc;
-                Desc.Size = kAggDescSize;
+                Desc.Size = sizeof(FSystemAggDesc);
                 Desc.Name = nullptr;
                 Desc.Outer = nullptr;
                 Desc.InnerOut = nullptr;
@@ -578,7 +582,8 @@ unsigned long DACOM_API FSystemContainerFactory::Release()
 GENRESULT DACOM_API FSystemContainerFactory::CreateInstance(AGGDESC* Desc, void** Instance)
 {
     FSystemAggDesc* SystemDesc = (FSystemAggDesc*)(Desc);
-    if (SystemDesc->Size != kAggDescSize || strcmp(SystemDesc->Name, Name) != 0)
+    if ((SystemDesc->Size != kAggDescSize && SystemDesc->Size != sizeof(FSystemAggDesc)) ||
+        strcmp(SystemDesc->Name, Name) != 0)
     {
         *Instance = nullptr;
         return GR_INTERFACE_UNSUPPORTED;
@@ -616,6 +621,9 @@ static void RegisterSystemContainer(ICOManager* Dacom)
     Factory->Release();
 }
 
+#if defined(FL_PORT)
+#define DllMain DllMain_system
+#endif
 BOOL WINAPI DllMain(HINSTANCE Instance, DWORD Reason, LPVOID)
 {
     // FUN_06f117f0: DEC reason; JNZ → return 1. DETACH / THREAD_* are no-ops
@@ -629,4 +637,9 @@ BOOL WINAPI DllMain(HINSTANCE Instance, DWORD Reason, LPVOID)
         RegisterSystemContainer(DACOM_Acquire());
     }
     return TRUE;
+}
+
+extern "C" void Init_system()
+{
+    DllMain(nullptr, DLL_PROCESS_ATTACH, nullptr);
 }

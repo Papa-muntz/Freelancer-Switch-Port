@@ -50,10 +50,18 @@ struct FMouseEvent
     unsigned ButtonIndex;       // +0x20  0..7 buttons, 8 wheel
 };
 
+#ifndef FL_PORT
 static_assert(sizeof(FHudCmdRecord) == 0x1c, "FUN_00577680 copies seven dwords");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FMouseEvent, bMove) == 0x1c, "event +0x1c move flag");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FMouseEvent, ButtonIndex) == 0x20, "event +0x20 button index");
+#endif
+#ifndef FL_PORT
 static_assert(sizeof(FMouseEvent) == 0x24, "FUN_0041ef20 copies nine dwords");
+#endif
 
 // FUN_0041e890 -- WM_MOUSEMOVE: with input focus (DAT_0061685c), make sure the device exists and
 // re-activate the object (FUN_004201a0(1) inlined): the cursor jumps to the OS pointer.

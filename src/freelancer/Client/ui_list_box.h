@@ -49,5 +49,9 @@ private:
     UiListBox& operator=(UiListBox const&) = delete;
 };
 
+#ifndef FL_PORT
 static_assert(sizeof(UiListBox) == 0x8b8, "FUN_0059c810 allocates 0x8b8");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(UiListBox, LocalWidth) == 0x8b0, "UIListBox +0x8b0");
+#endif

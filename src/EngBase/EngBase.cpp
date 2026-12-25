@@ -11,6 +11,7 @@
 #include <cmath>
 #include <cstdarg>
 #include <cstddef>
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -101,6 +102,7 @@ struct FEngBaseFileSystemDesc
 
 // FEngineObject holds a real std::map (the instance-root map), so only the facet offset is
 // asserted; the retail byte layout is documented on the struct.
+#if defined(_M_IX86) || (defined(_WIN32) && !defined(FL_PORT))
 static_assert(offsetof(FEngineObject, SearchPath) == 0x04, "Engine.SearchPath");
 static_assert(sizeof(FConstraintRecord) == 0x64, "constraint record 0x64");
 static_assert(offsetof(FConstraintRecord, ChildPart) == 0x00, "constraint.ChildPart");
@@ -143,7 +145,10 @@ static_assert(sizeof(FInstanceTransform) == G_TransformObjectSize, "transform si
 static_assert(offsetof(FInstanceTransform, Matrix) == 0x04, "transform.Matrix");
 static_assert(offsetof(FInstanceTransform, Extra) == 0x34, "transform.Extra");
 static_assert(offsetof(FInstanceTransform, User) == 0x44, "transform.User");
+#endif
+#if defined(_M_IX86) || (defined(_WIN32) && !defined(FL_PORT))
 static_assert(sizeof(FAggDescC) == 0xC, "AGGDESC 0xC");
+#endif
 
 struct FInnerIidEntry
 {
@@ -203,7 +208,7 @@ static int DACOM_API EngBaseAggregationHook(void* Desc)
 
 
 
-GENRESULT DACOM_API FDacomFactory::QueryInterface(const char* Iid, void** Out)
+GENRESULT DACOM_API FEngBaseDacomFactory::QueryInterface(const char* Iid, void** Out)
 {
     if (Out != nullptr)
         *Out = nullptr;
@@ -216,13 +221,13 @@ GENRESULT DACOM_API FDacomFactory::QueryInterface(const char* Iid, void** Out)
     return GR_OK;
 }
 
-unsigned long DACOM_API FDacomFactory::AddRef()
+unsigned long DACOM_API FEngBaseDacomFactory::AddRef()
 {
     RefCount += 1;
     return RefCount;
 }
 
-unsigned long DACOM_API FDacomFactory::Release()
+unsigned long DACOM_API FEngBaseDacomFactory::Release()
 {
     if (RefCount != 0)
         RefCount -= 1;
@@ -479,9 +484,9 @@ static GENRESULT InnerQueryTable(void* Object, const char* Iid, void** Out,
 static const FInnerIidEntry G_AnimationInnerIids[] = {
     {Iids::Animation2, 0},
     {Iids::Animation, 0},
-    {Iids::Channel, 0x08},
-    {Iids::RootData, 0x0C},
-    {Iids::AggregateComponent, 0x04},
+    {Iids::Channel, static_cast<long>(2 * sizeof(void*))},
+    {Iids::RootData, static_cast<long>(3 * sizeof(void*))},
+    {Iids::AggregateComponent, static_cast<long>(sizeof(void*))},
     {nullptr, 0},
 };
 
@@ -489,8 +494,8 @@ static const FInnerIidEntry G_AnimationInnerIids[] = {
 // {IAggregateComponent, 4}, then a null iid. IAggregateComponent answers with the IEC facet.
 static const FInnerIidEntry G_HardpointInnerIids[] = {
     {Iids::Hardpoint, 0},
-    {Iids::EngineComponent, 0x04},
-    {Iids::AggregateComponent, 0x04},
+    {Iids::EngineComponent, static_cast<long>(sizeof(void*))},
+    {Iids::AggregateComponent, static_cast<long>(sizeof(void*))},
     {nullptr, 0},
 };
 
@@ -498,13 +503,42 @@ static const FInnerIidEntry G_HardpointInnerIids[] = {
 // pointer at inner +8.
 GENRESULT DACOM_API FAnimationInner::QueryInterface(const char* Iid, void** Out)
 {
-    return InnerQueryTable(Object, Iid, Out, G_AnimationInnerIids);
+    IDAComponent* Face = nullptr;
+    if (std::strcmp(Iid, Iids::Animation2) == 0 || std::strcmp(Iid, Iids::Animation) == 0)
+        Face = static_cast<IAnimation2*>(Object);
+    else if (std::strcmp(Iid, Iids::Channel) == 0)
+        Face = static_cast<IChannel*>(Object);
+    else if (std::strcmp(Iid, Iids::RootData) == 0)
+        Face = static_cast<IRootData*>(Object);
+    else if (std::strcmp(Iid, Iids::AggregateComponent) == 0)
+        Face = static_cast<IAggregateComponent*>(Object);
+    if (Face == nullptr)
+    {
+        *Out = nullptr;
+        return GR_INTERFACE_UNSUPPORTED;
+    }
+    Face->AddRef();
+    *Out = Face;
+    return GR_OK;
 }
 
 // LAB_06627e30 (inner QI, RET 0xC) over 06629844.
 GENRESULT DACOM_API FHardpointInner::QueryInterface(const char* Iid, void** Out)
 {
-    return InnerQueryTable(Object, Iid, Out, G_HardpointInnerIids);
+    IDAComponent* Face = nullptr;
+    if (std::strcmp(Iid, Iids::Hardpoint) == 0)
+        Face = static_cast<IHardpoint*>(Object);
+    else if (std::strcmp(Iid, Iids::EngineComponent) == 0 ||
+             std::strcmp(Iid, Iids::AggregateComponent) == 0)
+        Face = static_cast<IEngineComponent*>(Object);
+    if (Face == nullptr)
+    {
+        *Out = nullptr;
+        return GR_INTERFACE_UNSUPPORTED;
+    }
+    Face->AddRef();
+    *Out = Face;
+    return GR_OK;
 }
 
 // EngBase plumbs the FileSystem component around as void*; this is the one place that
@@ -514,9 +548,9 @@ static IFileSystem* AsFileSystem(void* FileSystem)
     return (IFileSystem*)FileSystem;
 }
 
-static int FileSystemOpenNode(void* FileSystem, const char* Name);
-static int FileSystemFindFirst(void* FileSystem, const char* Pattern, WIN32_FIND_DATAA* FindData);
-static int FileSystemFindNext(void* FileSystem, int FindHandle, WIN32_FIND_DATAA* FindData);
+static intptr_t FileSystemOpenNode(void* FileSystem, const char* Name);
+static intptr_t FileSystemFindFirst(void* FileSystem, const char* Pattern, WIN32_FIND_DATAA* FindData);
+static int FileSystemFindNext(void* FileSystem, intptr_t FindHandle, WIN32_FIND_DATAA* FindData);
 static void FileSystemFindClose(void* FileSystem, int FindHandle);
 
 // LAB_0661a980 / LAB_0661a990 / LAB_0661a9a0 (the IAnimation2 slots 0-2, also reached from the
@@ -540,7 +574,7 @@ static unsigned long DACOM_API AnimationRelease(FAnimationObject* This)
 
 static FAnimationObject* AnimationFromNested(void* Nested, unsigned long Offset)
 {
-    return (FAnimationObject*)((unsigned char*)Nested - Offset);
+    return (FAnimationObject*)((unsigned char*)Nested - (Offset * (sizeof(void*) / 4)));
 }
 
 // Shared engine cache; Engine2 has its own QI output slot.
@@ -760,7 +794,7 @@ static unsigned long LoadAnimScriptNames(FAnimScript* Script, void* FileSystem)
         return 0;
     StoreAnimMapNameLengths();
     WIN32_FIND_DATAA FindData;
-    const int FindHandle = Fs->FindFirst(G_NameStar,
+    const intptr_t FindHandle = Fs->FindFirst(G_NameStar,
                                       &FindData);
     if (FindHandle != -1)
     {
@@ -1187,7 +1221,7 @@ static unsigned long DACOM_API AnimationEnumFsScripts(FAnimationObject* This, vo
     }
 
     WIN32_FIND_DATAA FindData = {};
-    const int FindHandle = FileSystemFindFirst(FileSystem, G_NameStar, &FindData);
+    const intptr_t FindHandle = FileSystemFindFirst(FileSystem, G_NameStar, &FindData);
     if (FindHandle != -1)
     {
         using FnCb = void(__cdecl*)(const char*, void*);
@@ -1326,7 +1360,7 @@ static unsigned long DACOM_API TypedBindType6(FPosQuatTypedChannel* This, unsign
         {
             std::memcpy(This->Matrix, Block, sizeof(This->Matrix));
             TypedCopyVec3(This->Delta, Block + 9);
-            unsigned long Bits = 0;
+            uint32_t Bits = 0;
             std::memcpy(&Bits, &Block[9], sizeof(Bits));
             return Bits;
         }
@@ -1383,7 +1417,7 @@ static unsigned long DACOM_API TypedBindType6(FPosQuatTypedChannel* This, unsign
         This->Delta[1] = Position[1] - Xformed[1];
         This->Delta[2] = Position[2] - Xformed[2];
     }
-    unsigned long Bits = 0;
+    uint32_t Bits = 0;
     std::memcpy(&Bits, &This->Delta[1], sizeof(Bits));
     return Bits;
 }
@@ -1434,7 +1468,7 @@ static unsigned long DACOM_API TypedBindMap(FTypedChannel* This, unsigned long* 
         unsigned long MixKind = 0;
         if (Relative != nullptr)
         {
-            const unsigned long Case = Relative[0] - 1;
+            const unsigned long Case = *(const uint32_t*)Relative - 1;
             if (Case == 0 || Case == 1)
                 MixKind = 1;
             else if (Case == 2)
@@ -1463,7 +1497,7 @@ static unsigned long DACOM_API TypedBindMapType1(FScalarTypedChannel* This, unsi
         unsigned long* Relative = (unsigned long*)(
             G_AnimEngine->GetInstanceRelative((void*)(Map[3])));
         if (Relative != nullptr)
-            This->JointType = Relative[0];
+            This->JointType = *(const uint32_t*)Relative;
     }
     return bBound;
 }
@@ -1553,7 +1587,7 @@ static unsigned long DACOM_API TypedSlerpType4(FQuatTypedChannel* This, float* O
     Out[1] = Result[1];
     Out[2] = Result[2];
     Out[3] = Result[3];
-    unsigned long ScaleBits = 0;
+    uint32_t ScaleBits = 0;
     std::memcpy(&ScaleBits, &This->Scale, sizeof(ScaleBits));
     if (ScaleBits == 0x3F800000)
         return (unsigned long)((size_t)Out);
@@ -1662,7 +1696,7 @@ static unsigned long DACOM_API TypedZeroVec3(FTypedChannel* This, float* Out, fl
 // FUN_0661af70 thiscall RET 4 (Header): header[0] is the start time.
 static unsigned long DACOM_API TypedTimePlayable(FTypedChannel* This, float* Time)
 {
-    unsigned long Bits = 0;
+    uint32_t Bits = 0;
     std::memcpy(&Bits, Time, sizeof(Bits));
     if (Bits == 0xBF800000)
         return 1;
@@ -2019,7 +2053,7 @@ static unsigned long DACOM_API SetChannelOverlayPosition(FPosQuatTypedChannel* T
     This->AppliedPos[0] = Target[0];
     This->AppliedPos[1] = Target[1];
     This->AppliedPos[2] = Target[2];
-    unsigned long Bits = 0;
+    uint32_t Bits = 0;
     std::memcpy(&Bits, &Target[2], sizeof(Bits));
     return Bits;
 }
@@ -2040,7 +2074,7 @@ static unsigned long DACOM_API TypedLerpPosQuat(FPosQuatTypedChannel* This, floa
     Out[4] = Quat[1];
     Out[5] = Quat[2];
     Out[6] = Quat[3];
-    unsigned long Bits = 0;
+    uint32_t Bits = 0;
     std::memcpy(&Bits, &Quat[1], sizeof(Bits));
     return Bits;
 }
@@ -2051,7 +2085,7 @@ static unsigned long DACOM_API TypedLerpPosQuatScaled(FPosQuatTypedChannel* This
                                                       double Alpha)
 {
     This->InterpolatePose(Out, Left, Right, Alpha);
-    unsigned long ScaleBits = 0;
+    uint32_t ScaleBits = 0;
     std::memcpy(&ScaleBits, &This->Scale, sizeof(ScaleBits));
     if (ScaleBits == 0x3F800000)
         return ScaleBits;
@@ -2063,7 +2097,7 @@ static unsigned long DACOM_API TypedLerpPosQuatScaled(FPosQuatTypedChannel* This
     Out[4] = Slerped[1];
     Out[5] = Slerped[2];
     Out[6] = Slerped[3];
-    unsigned long LastBits = 0;
+    uint32_t LastBits = 0;
     std::memcpy(&LastBits, &Slerped[3], sizeof(LastBits));
     return LastBits;
 }
@@ -2107,7 +2141,7 @@ static unsigned long DACOM_API ApplyPositionQuaternionSample(FPosQuatTypedChanne
         This->AppliedQuat[1] = Composed[1];
         This->AppliedQuat[2] = Composed[2];
         This->AppliedQuat[3] = Composed[3];
-        unsigned long Bits = 0;
+        uint32_t Bits = 0;
         std::memcpy(&Bits, &Composed[3], sizeof(Bits));
         return Bits;
     }
@@ -2118,7 +2152,7 @@ static unsigned long DACOM_API ApplyPositionQuaternionSample(FPosQuatTypedChanne
         This->AppliedQuat[1] = Local[4];
         This->AppliedQuat[2] = Local[5];
         This->AppliedQuat[3] = Local[6];
-        unsigned long Bits = 0;
+        uint32_t Bits = 0;
         std::memcpy(&Bits, &Local[6], sizeof(Bits));
         return Bits;
     }
@@ -2160,7 +2194,7 @@ static unsigned long DACOM_API TypedGetType6(FTypedChannel* This)
 static unsigned long DACOM_API TypedCopySampledDword(FScalarTypedChannel* This, float* Out)
 {
     Out[0] = This->Sampled[0];
-    unsigned long Bits = 0;
+    uint32_t Bits = 0;
     std::memcpy(&Bits, &This->Sampled[0], sizeof(Bits));
     return Bits;
 }
@@ -2292,7 +2326,7 @@ static unsigned long DACOM_API TypedStepDeltaType6(FPosQuatTypedChannel* This, f
     This->StepDelta[0] = (float)((double)Dx * Inv);
     This->StepDelta[1] = (float)(Dy * Inv);
     This->StepDelta[2] = (float)(Dz * Inv);
-    unsigned long Bits = 0;
+    uint32_t Bits = 0;
     std::memcpy(&Bits, &This->StepDelta[1], sizeof(Bits));
     return Bits;
 }
@@ -2470,7 +2504,7 @@ static unsigned long DACOM_API SetChannelOverlayOrientation(FPosQuatTypedChannel
     float R3[9];
     MathMulMatrix(Acquire3DMathEngine(), R3, R2, QuatMatrix);
     MathMatrixToQuat(Acquire3DMathEngine(), This->AppliedQuat, R3);
-    unsigned long Bits = 0;
+    uint32_t Bits = 0;
     std::memcpy(&Bits, &This->AppliedQuat[3], sizeof(Bits));
     return Bits;
 }
@@ -2956,7 +2990,7 @@ static unsigned long DACOM_API HardpointRelease(FHardpointObject* This)
 
 static FHardpointObject* HardpointFromNested(void* Nested, unsigned long Offset)
 {
-    return (FHardpointObject*)((unsigned char*)Nested - Offset);
+    return (FHardpointObject*)((unsigned char*)Nested - (Offset * (sizeof(void*) / 4)));
 }
 
 static GENRESULT DACOM_API HardpointEngineComponentQueryInterface(void* Nested, const char* Iid,
@@ -3743,18 +3777,18 @@ static void ShrinkArchetypeChildren(FArchetypeHandle* Handle, std::size_t Count)
 // The IFileSystem calls every EngBase site makes inline through the vtable, without testing
 // the pointer or the arguments (until 2026-09-30 these wrappers returned 0 / -1 on a null
 // FileSystem, and two of them -- +0x70 and +0x5C -- had no caller at all and were removed).
-static int FileSystemOpenNode(void* FileSystem, const char* Name)
+static intptr_t FileSystemOpenNode(void* FileSystem, const char* Name)
 {
     return AsFileSystem(FileSystem)->OpenNode(Name); // +0x60
 }
 
-static int FileSystemFindFirst(void* FileSystem, const char* Pattern, WIN32_FIND_DATAA* FindData)
+static intptr_t FileSystemFindFirst(void* FileSystem, const char* Pattern, WIN32_FIND_DATAA* FindData)
 {
     return AsFileSystem(FileSystem)->FindFirst(Pattern, // +0x48
                                             FindData);
 }
 
-static int FileSystemFindNext(void* FileSystem, int FindHandle, WIN32_FIND_DATAA* FindData)
+static int FileSystemFindNext(void* FileSystem, intptr_t FindHandle, WIN32_FIND_DATAA* FindData)
 {
     return AsFileSystem(FileSystem)->FindNext((unsigned long)FindHandle, // +0x4C
                                             FindData);
@@ -4047,10 +4081,10 @@ static GENRESULT DACOM_API ChannelArchetypeLoad(FChannelArchetypeObject* This, v
 
     FEngBaseFileSystemDesc Desc;
     FillFileSystemDesc(&Desc, G_NameHeader, G_NameDos);
-    const int HeaderHandle = Fs->OpenByDesc((FFileSystemDesc*)(&Desc)); // +0x7C
+    const intptr_t HeaderHandle = Fs->OpenByDesc((FFileSystemDesc*)(&Desc)); // +0x7C
     if (HeaderHandle == -1)
         return (GENRESULT)0xFFFFFFFA;
-    unsigned long Header[3];
+    uint32_t Header[3] = {0, 0, 0};
     unsigned long BytesRead = 0;
     const int HeaderOk = Fs->Read((unsigned long)HeaderHandle, Header, 0xC,
                                   &BytesRead, 0); // +0x14
@@ -4064,7 +4098,7 @@ static GENRESULT DACOM_API ChannelArchetypeLoad(FChannelArchetypeObject* This, v
     This->Stride = ChannelStrideFromHeader(This->Flags, This->SampleRate);
 
     Desc.DataPath = G_NameFrames;
-    const int FramesHandle = Fs->OpenByDesc((FFileSystemDesc*)(&Desc)); // +0x7C
+    const intptr_t FramesHandle = Fs->OpenByDesc((FFileSystemDesc*)(&Desc)); // +0x7C
     if (FramesHandle == -1)
         return (GENRESULT)0xFFFFFFFA;
     const unsigned long FileSize = Fs->GetSize((unsigned long)FramesHandle, 0); // +0x28
@@ -4239,10 +4273,12 @@ static GENRESULT DACOM_API ChannelArchetypeCollectRange(FChannelArchetypeObject*
     if (Time0 == Time1)
         return (GENRESULT)0xFFFFFFFE;
 
-    long Start = 0;
-    std::memcpy(&Start, &Time0, sizeof(Start));
-    long Stop = 0;
-    std::memcpy(&Stop, &DurEps, sizeof(Stop));
+    int32_t StartBits = 0;
+    std::memcpy(&StartBits, &Time0, sizeof(StartBits));
+    long Start = StartBits;
+    int32_t StopBits = 0;
+    std::memcpy(&StopBits, &DurEps, sizeof(StopBits));
+    long Stop = StopBits;
     long Step = 1;
     if (Time0 < Time1)
     {
@@ -4634,7 +4670,7 @@ static unsigned long ReadUtfNameCrc(void* FileSystem, const char* Name, char** O
     IFileSystem* Fs = AsFileSystem(FileSystem);
     FEngBaseFileSystemDesc Desc;
     FillFileSystemDesc(&Desc, Name, nullptr);
-    const int Handle = Fs->OpenByDesc((FFileSystemDesc*)(&Desc)); // +0x7C
+    const intptr_t Handle = Fs->OpenByDesc((FFileSystemDesc*)(&Desc)); // +0x7C
     if (Handle != -1)
     {
         const unsigned long Size = Fs->GetSize((unsigned long)Handle, 0); // +0x28
@@ -4673,7 +4709,7 @@ static void LoadAnimScriptMaps(FAnimNameEntry* Entry, const char* Name, void* Fi
     Entry->Name = _strdup(Name);
     IFileSystem* Fs = AsFileSystem(FileSystem);
     WIN32_FIND_DATAA FindData;
-    const int FindHandle = Fs->FindFirst(G_NameStar, // +0x48
+    const intptr_t FindHandle = Fs->FindFirst(G_NameStar, // +0x48
                                       &FindData);
     if (FindHandle == -1)
         return;
@@ -4687,7 +4723,7 @@ static void LoadAnimScriptMaps(FAnimNameEntry* Entry, const char* Name, void* Fi
             FEngBaseFileSystemDesc Desc;
             FillFileSystemDesc(&Desc, FindData.cFileName, nullptr);
             Desc.Field30 = (unsigned long)FindHandle;
-            const int Handle = Fs->OpenByDesc((FFileSystemDesc*)(&Desc)); // +0x7C
+            const intptr_t Handle = Fs->OpenByDesc((FFileSystemDesc*)(&Desc)); // +0x7C
             if (Handle == -1)
                 continue;
             unsigned long BytesRead = 0;
@@ -4958,7 +4994,7 @@ static unsigned char DACOM_API RootDataEval(void* RootThis, unsigned long Playba
     FAnimPlayback* Playback = nullptr;
     if (FindPlaybackRecord(This, PlaybackId, &Playback) == 0)
         return 0;
-    unsigned long Arg8Bits = 0;
+    uint32_t Arg8Bits = 0;
     std::memcpy(&Arg8Bits, &Arg8, sizeof(Arg8Bits));
     const unsigned long Eval = PlaybackEvalTyped(
         Playback, Flags, Time, Scale, (unsigned long)((size_t)Arg6),
@@ -4987,7 +5023,7 @@ static bool ReadPartNameField(IFileSystem* Fs, const char* Field, char* Buffer)
 {
     FEngBaseFileSystemDesc Desc;
     FillFileSystemDesc(&Desc, Field, nullptr);
-    const int Handle = Fs->OpenByDesc((FFileSystemDesc*)(&Desc)); // +0x7C
+    const intptr_t Handle = Fs->OpenByDesc((FFileSystemDesc*)(&Desc)); // +0x7C
     if (Handle == -1)
         return false;
     unsigned long Size = Fs->GetSize((unsigned long)Handle, 0); // +0x28
@@ -5095,7 +5131,7 @@ static unsigned long JointTypeFromName(const char* Name)
     return 0xFFFFFFFF;
 }
 
-static void CopyPayloadDwords(unsigned long* Dest, const unsigned long* Source,
+static void CopyPayloadDwords(uint32_t* Dest, const uint32_t* Source,
                               unsigned long Count)
 {
     unsigned long Index = 0;
@@ -5108,9 +5144,9 @@ static void CopyPayloadDwords(unsigned long* Dest, const unsigned long* Source,
 
 // Decode the type-specific joint payload from the UTF record.
 static void RemapJointPayload(unsigned long Type, const unsigned char* UtfExtra,
-                              unsigned long* Payload)
+                              uint32_t* Payload)
 {
-    const unsigned long* Source = (const unsigned long*)UtfExtra;
+    const uint32_t* Source = (const uint32_t*)UtfExtra;
     switch (Type)
     {
     case G_JointTypeFix:
@@ -5164,7 +5200,7 @@ static FArchetypeChild* FindArchetypeChildByCrc(FArchetypeHandle* Handle, unsign
 }
 
 // The record loop of FUN_06620500 for one open Cons file (06620a75..066210c5, the part Ghidra
-static void ApplyConsFileRecords(FArchetypeHandle* Handle, IFileSystem* Fs, int File,
+static void ApplyConsFileRecords(FArchetypeHandle* Handle, IFileSystem* Fs, intptr_t File,
                                  unsigned long Type, unsigned long RecordSize, unsigned long FileSize)
 {
     unsigned long Left = FileSize / RecordSize;
@@ -5210,7 +5246,7 @@ static void ParseConsConstraints(FArchetypeHandle* Handle, IFileSystem* Fs)
     if (Fs->OpenNode(G_NameCons) == 0) // +0x60
         return;
     WIN32_FIND_DATAA FindData;
-    const int FindHandle = Fs->FindFirst(G_NameStar, // +0x48
+    const intptr_t FindHandle = Fs->FindFirst(G_NameStar, // +0x48
                                       &FindData);
     if (FindHandle != -1)
     {
@@ -5221,7 +5257,7 @@ static void ParseConsConstraints(FArchetypeHandle* Handle, IFileSystem* Fs)
             FEngBaseFileSystemDesc Desc;
             FillFileSystemDesc(&Desc, FindData.cFileName, nullptr);
             Desc.Field30 = (unsigned long)FindHandle;
-            const int File = Fs->OpenByDesc((FFileSystemDesc*)(&Desc)); // +0x7C
+            const intptr_t File = Fs->OpenByDesc((FFileSystemDesc*)(&Desc)); // +0x7C
             if (File == -1)
                 continue;
             const unsigned long FileSize = Fs->GetSize((unsigned long)File, 0); // +0x28
@@ -5260,7 +5296,7 @@ static GENRESULT ParseCmpndChildren(FEngineObject* Engine, FArchetypeHandle* Han
     }
 
     WIN32_FIND_DATAA FindData;
-    const int FindHandle = Fs->FindFirst(G_NamePartStar, // +0x48
+    const intptr_t FindHandle = Fs->FindFirst(G_NamePartStar, // +0x48
                                       &FindData);
     if (FindHandle != -1)
     {
@@ -5803,7 +5839,7 @@ static unsigned long ApplyJointToLocal(FEngineInstance* Instance, unsigned char 
 
 // FUN_0661ec90: memcpy 0x17 dwords from constraint+8 → inst+0x5C, then link.
 static unsigned char ConnectInstanceChild(FEngineInstance* Parent, FEngineInstance* Child,
-                                          const unsigned long* Payload)
+                                          const void* Payload)
 {
     Child->bWorldDirty = 1;                                             // 0661eca4 [child+0xD4]
     std::memcpy(Child->Relative, Payload, sizeof(Child->Relative));     // 0661eca8 REP MOVSD 0x17
@@ -5830,7 +5866,7 @@ static unsigned char EngineInvalidateExtentChain(FEngineInstance* This, unsigned
         Cursor = Cursor->Parent;
     while (Cursor != nullptr)
     {
-        unsigned long Bits = 0;
+        uint32_t Bits = 0;
         std::memcpy(&Bits, &Cursor->Extent, sizeof(Bits));
         if (Bits == 0xBF800000)
             break;
@@ -6567,7 +6603,7 @@ static unsigned long* DACOM_API EngineGetInstanceRelative(FEngineObject* This,
     (void)This;
     if (!IsValidInstance(Instance) || Instance->Parent == nullptr)
         return nullptr;
-    return Instance->Relative;
+    return reinterpret_cast<unsigned long*>(Instance->Relative);
 }
 
 static void CopyJointFloats(float* Dest, const float* Source, unsigned long Count)
@@ -6993,10 +7029,10 @@ static unsigned long DACOM_API HardpointConnect(FHardpointObject* This, FEngineI
         HandleB = Engine->GetInstanceArchetype(InstB);
         if (HandleB != G_InvalidArchetype && This->GetHardpoint(HandleB, NameB, DataB) != 0)
         {
-            unsigned long Payload[G_EngineJointPayloadDwords];
+            uint32_t Payload[G_EngineJointPayloadDwords];
             std::memset(Payload, 0, sizeof(Payload));
             Status = 3;
-            const unsigned long TypeB = *(unsigned long*)DataB;
+            const uint32_t TypeB = *(const uint32_t*)DataB;
             Payload[0] = TypeB;
             float* PayloadF = (float*)Payload;
             const float* PosA = (const float*)(DataA + 4);
@@ -7032,7 +7068,8 @@ static unsigned long DACOM_API HardpointConnect(FHardpointObject* This, FEngineI
                 std::memcpy(PayloadF + 19, DataB + 0x40, 2 * sizeof(float));
             }
 
-            if (Engine->CreateJoint(InstA, InstB, Payload) != 0)
+            if (Engine->CreateJoint(InstA, InstB,
+                                    reinterpret_cast<const unsigned long*>(Payload)) != 0)
                 Status = 0;
         }
     }
@@ -7145,7 +7182,7 @@ static void ReadHardpointField(IFileSystem* Fs, const char* Name, void* Dest, un
 {
     FEngBaseFileSystemDesc Desc;
     FillFileSystemDesc(&Desc, Name, nullptr);
-    const int FileHandle = Fs->OpenByDesc((FFileSystemDesc*)(&Desc)); // +0x7C
+    const intptr_t FileHandle = Fs->OpenByDesc((FFileSystemDesc*)(&Desc)); // +0x7C
     if (FileHandle == -1)
         return;
     unsigned char Temp[0xC];
@@ -7161,7 +7198,7 @@ static GENRESULT ReadHardpointOrientation(IFileSystem* Fs, const char* Name, flo
 {
     FEngBaseFileSystemDesc Desc;
     FillFileSystemDesc(&Desc, Name, nullptr);
-    const int FileHandle = Fs->OpenByDesc((FFileSystemDesc*)(&Desc)); // +0x7C
+    const intptr_t FileHandle = Fs->OpenByDesc((FFileSystemDesc*)(&Desc)); // +0x7C
     bool bRead = false;
     if (FileHandle != -1)
     {
@@ -7191,7 +7228,7 @@ static GENRESULT DACOM_API HardpointCreateArchetype(void* Nested, FArchetypeHand
         return 0;
 
     WIN32_FIND_DATAA Outer;
-    const int OuterFind = Fs->FindFirst(G_NameStar, // +0x48
+    const intptr_t OuterFind = Fs->FindFirst(G_NameStar, // +0x48
                                      &Outer);
     if (OuterFind == -1)
         return 0;
@@ -7210,7 +7247,7 @@ static GENRESULT DACOM_API HardpointCreateArchetype(void* Nested, FArchetypeHand
         }
 
         WIN32_FIND_DATAA Inner;
-        const int InnerFind = Fs->FindFirst("*.*", // +0x48
+        const intptr_t InnerFind = Fs->FindFirst("*.*", // +0x48
                                          &Inner);
         if (InnerFind != -1)
         {
@@ -7384,10 +7421,17 @@ unsigned char DACOM_API FAnimationObject::Eval(unsigned long PlaybackId, void* T
                         Arg6, Arg7, Arg8);                                   // LAB_06614b30
 }
 
-// LAB_06625380 (RET 0xC): size != 8 or a name that differs from the factory's (inline strcmp)
-GENRESULT DACOM_API EngineFactoryCreateInstance(FDacomFactory* This, AGGDESC* Desc, void** Out)
+static bool IsValidEngBaseAggDescSize(unsigned long Size)
 {
-    if (Desc->size != G_AggDescSizeEngine || std::strcmp(Desc->interface_name, This->Name) != 0)
+    return Size == 8 || Size == 0x14 || Size == 0x18 ||
+           Size == sizeof(AGGDESC) || Size == sizeof(FAggDesc18) ||
+           Size == (sizeof(FAggDesc18) + sizeof(void*));
+}
+
+// LAB_06625380 (RET 0xC): size != 8 or a name that differs from the factory's (inline strcmp)
+GENRESULT DACOM_API EngineFactoryCreateInstance(FEngBaseDacomFactory* This, AGGDESC* Desc, void** Out)
+{
+    if (!IsValidEngBaseAggDescSize(Desc->size) || std::strcmp(Desc->interface_name, This->Name) != 0)
     {
         *Out = nullptr;
         return GR_INTERFACE_UNSUPPORTED;
@@ -7414,9 +7458,9 @@ GENRESULT DACOM_API EngineFactoryCreateInstance(FDacomFactory* This, AGGDESC* De
 }
 
 // FUN_0661a750 (RET 0xC). No checks of This / Desc / Out.
-GENRESULT DACOM_API AnimationFactoryCreateInstance(FDacomFactory* This, AGGDESC* Desc, void** Out)
+GENRESULT DACOM_API AnimationFactoryCreateInstance(FEngBaseDacomFactory* This, AGGDESC* Desc, void** Out)
 {
-    if (Desc->size != G_AggDescSizeAnimation || std::strcmp(Desc->interface_name, This->Name) != 0)
+    if (!IsValidEngBaseAggDescSize(Desc->size) || std::strcmp(Desc->interface_name, This->Name) != 0)
     {
         *Out = nullptr;
         return GR_INTERFACE_UNSUPPORTED;
@@ -7465,9 +7509,9 @@ GENRESULT DACOM_API AnimationFactoryCreateInstance(FDacomFactory* This, AGGDESC*
 }
 
 // FUN_06627c40 (RET 0xC). No checks of This / Desc / Out.
-GENRESULT DACOM_API HardpointFactoryCreateInstance(FDacomFactory* This, AGGDESC* Desc, void** Out)
+GENRESULT DACOM_API HardpointFactoryCreateInstance(FEngBaseDacomFactory* This, AGGDESC* Desc, void** Out)
 {
-    if (Desc->size != G_AggDescSizeHardpoint || std::strcmp(Desc->interface_name, This->Name) != 0)
+    if (!IsValidEngBaseAggDescSize(Desc->size) || std::strcmp(Desc->interface_name, This->Name) != 0)
     {
         *Out = nullptr;
         return GR_INTERFACE_UNSUPPORTED;
@@ -7510,10 +7554,10 @@ GENRESULT DACOM_API HardpointFactoryCreateInstance(FDacomFactory* This, AGGDESC*
 }
 
 // LAB_0661e800, RET 0xC. No null checks of This / Desc / Out.
-GENRESULT DACOM_API ChannelArchetypeFactoryCreateInstance(FDacomFactory* This, AGGDESC* Desc,
+GENRESULT DACOM_API ChannelArchetypeFactoryCreateInstance(FEngBaseDacomFactory* This, AGGDESC* Desc,
                                                          void** Out)
 {
-    if (Desc->size != G_AggDescSizeChannelArchetype ||
+    if (!IsValidEngBaseAggDescSize(Desc->size) ||
         std::strcmp(Desc->interface_name, This->Name) != 0)
     {
         *Out = nullptr;
@@ -7545,7 +7589,7 @@ GENRESULT DACOM_API ChannelArchetypeFactoryCreateInstance(FDacomFactory* This, A
 
 static void* NestedThis(void* Object, unsigned long Offset)
 {
-    return (unsigned char*)Object + Offset;
+    return (unsigned char*)Object + (Offset * (sizeof(void*) / 4));
 }
 
 GENRESULT DACOM_API FEngineObject::QueryInterface(const char* Iid, void** Out)
@@ -8103,19 +8147,19 @@ GENRESULT DACOM_API FChannelArchetypeObject::CollectAt(float Time, float* OutKey
     return ChannelArchetypeCollectAt(this, Time, OutKeys, Capacity, Count);
 }
 
-struct FEngineFactory : FDacomFactory
+struct FEngineFactory : FEngBaseDacomFactory
 {
     GENRESULT DACOM_API CreateInstance(AGGDESC* Desc, void** Out) override;
 };
-struct FAnimationFactory : FDacomFactory
+struct FAnimationFactory : FEngBaseDacomFactory
 {
     GENRESULT DACOM_API CreateInstance(AGGDESC* Desc, void** Out) override;
 };
-struct FHardpointFactory : FDacomFactory
+struct FHardpointFactory : FEngBaseDacomFactory
 {
     GENRESULT DACOM_API CreateInstance(AGGDESC* Desc, void** Out) override;
 };
-struct FChannelArchetypeFactory : FDacomFactory
+struct FChannelArchetypeFactory : FEngBaseDacomFactory
 {
     GENRESULT DACOM_API CreateInstance(AGGDESC* Desc, void** Out) override;
 };
@@ -8138,7 +8182,7 @@ GENRESULT DACOM_API FChannelArchetypeFactory::CreateInstance(AGGDESC* Desc, void
 }
 
 
-static void RegisterFactory(FDacomFactory* Factory, const char* Name, unsigned long Priority)
+static void RegisterFactory(FEngBaseDacomFactory* Factory, const char* Name, unsigned long Priority)
 {
     if (Factory == nullptr)
         return;
@@ -8188,6 +8232,9 @@ void RegisterEngBaseComponents()
     }
 }
 
+#if defined(FL_PORT)
+#define DllMain DllMain_engbase
+#endif
 BOOL APIENTRY DllMain(HMODULE Module, DWORD Reason, LPVOID Reserved)
 {
     (void)Reserved;
@@ -8197,4 +8244,9 @@ BOOL APIENTRY DllMain(HMODULE Module, DWORD Reason, LPVOID Reserved)
         RegisterEngBaseComponents();
     }
     return TRUE;
+}
+
+extern "C" void Init_engbase()
+{
+    DllMain(nullptr, DLL_PROCESS_ATTACH, nullptr);
 }

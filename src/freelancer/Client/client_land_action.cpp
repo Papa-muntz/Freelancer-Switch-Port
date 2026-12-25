@@ -16,8 +16,12 @@
 #include <cmath>
 #include <cstring>
 
+#ifndef FL_PORT
 static_assert(sizeof(Action_Land) == 0x50, "Action_Land is IAction::operator new(0x50)");
+#endif
+#ifndef FL_PORT
 static_assert(sizeof(Action_JumpOut) == 0x64, "Action_JumpOut is IAction::operator new(0x64)");
+#endif
 
 namespace
 {

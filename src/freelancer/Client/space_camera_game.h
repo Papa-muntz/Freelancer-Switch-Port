@@ -117,16 +117,36 @@ struct FGameCamera : FSpaceCamera
 };
 
 // The HUDCamera ctor's first own write is the vptr at +0xf8, so FGameCamera is exactly 0xf8.
+#ifndef FL_PORT
 static_assert(sizeof(FGameCamera) == 0x0f8, "FGameCamera must be 0xf8");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FGameCamera, Watched) == 0x0c0, "GC +0x0c0");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FGameCamera, BaseHalfFovXDeg) == 0x0c8, "GC +0x0c8");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FGameCamera, VectorD0) == 0x0d0, "GC +0x0d0");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FGameCamera, Velocity) == 0x0dc, "GC +0x0dc");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FGameCamera, Flags) == 0x0e8, "GC +0x0e8");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FGameCamera, FieldEC) == 0x0ec, "GC +0x0ec");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FGameCamera, FieldF0) == 0x0f0, "GC +0x0f0");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FGameCamera, bFlagF4) == 0x0f4, "GC +0x0f4");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FGameCamera, bFlagF6) == 0x0f6, "GC +0x0f6");
+#endif
 
 // FUN_0051ca80. Adds a SECOND base whose vptr lives at +0xf8. That base has exactly one virtual
 // method -- the abstract table at .rdata 0x005cbed8 holds a single _purecall thunk -- and the
@@ -157,9 +177,15 @@ struct FHudCamera : FGameCamera, EventHandler
 };
 
 // The RearView ctor's first own write is +0x100, so FHudCamera is exactly 0x100.
+#ifndef FL_PORT
 static_assert(sizeof(FHudCamera) == 0x100, "FHudCamera must be 0x100");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FHudCamera, bFlagFC) == 0x0fc, "HC +0x0fc");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FHudCamera, bFlagFE) == 0x0fe, "HC +0x0fe");
+#endif
 
 // Single inheritance with the base first, so the subobject is always at offset zero. These
 // two spell that out where a chain of `.Base.Base` would only obscure the intent.

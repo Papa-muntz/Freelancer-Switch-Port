@@ -190,9 +190,13 @@ namespace
     {
         // OutHandle receives a pointer to RP8's 8-byte wrapper, not IDirect3DTexture8*.
         // Every retail call passes Levels = 1, Flags = 0.
-        return Pipeline->CreateTexture((int)(Width), (int)(Height),
-                                                   (unsigned int*)(Format), 1, 0,
-                                                   OutHandle);
+        unsigned int Format32 = Format != nullptr ? static_cast<unsigned int>(*Format) : 0u;
+        GENRESULT const Result = Pipeline->CreateTexture((int)(Width), (int)(Height),
+                                                         Format != nullptr ? &Format32 : nullptr, 1, 0,
+                                                         OutHandle);
+        if (Format != nullptr)
+            *Format = Format32;
+        return Result;
     }
 
     GENRESULT DestroyTexture(IRenderPipeline* Pipeline, void* Handle)
@@ -205,9 +209,10 @@ namespace
                                   const void* Pixels)
     {
         // Every retail call: level 0, trailing two arguments 0.
+        unsigned int Format32 = Format != nullptr ? static_cast<unsigned int>(*Format) : 0u;
         return Pipeline->SetTextureLevelData(
             Handle, 0, (int)(SrcW), (int)(SrcH),
-            (unsigned int)(Pitch), (unsigned int*)(Format), Pixels,
+            (unsigned int)(Pitch), Format != nullptr ? &Format32 : nullptr, Pixels,
             nullptr, nullptr);
     }
 
@@ -463,8 +468,13 @@ namespace
             Packed = Packed << 8;
             const unsigned long Blue = (unsigned long)(FtolLow((double)(Rgb[2]) * 255.0)) & 0xFFu;
             Packed = Packed | Blue;
+#ifdef FL_PORT
+            PackedRgb_ = Packed & 0x00FFFFFFul;
+            return GR_OK;
+#else
             PackedRgb_ = Packed;
             return (GENRESULT)((intptr_t)((IBigImage2*)(this)));
+#endif
         }
 
         // LAB_06f826f0.
@@ -573,7 +583,7 @@ namespace
         // function's fail local: -1 unless the tile upload returned non-zero.
         GENRESULT Initialize(FBigImageDesc* Desc)
         {
-            if (Desc->Size <= kBigImageDescSize)
+            if (Desc->Size <= kBigImageDescSize || Desc->Size == sizeof(FBigImageDesc))
                 DrawTile_ = Desc->DrawTile;
 
             GENRESULT Result = GR_GENERIC;
@@ -591,11 +601,23 @@ namespace
             Pipeline_->QueryDeviceAbility(Render::TextureSquareOnly, &AbilitySquareOnly_);
             Pipeline_->QueryDeviceAbility(Render::TextureMaxWidth, &AbilityMaxWidth_);
             Pipeline_->QueryDeviceAbility(Render::TextureMaxHeight, &AbilityMaxHeight_);
+#ifdef FL_PORT
+            if (AbilityMaxWidth_ == 0)
+                AbilityMaxWidth_ = 2048;
+            if (AbilityMaxHeight_ == 0)
+                AbilityMaxHeight_ = 2048;
+#endif
 
             ReleaseInterface(&TextureLibrary_);
             if (Pipeline_->QueryInterface(Iids::TextureLibraryA,
                                           (void**)(&TextureLibrary_)) < 0)
+            {
+#ifdef FL_PORT
+                TextureLibrary_ = nullptr;
+#else
                 return Result;
+#endif
+            }
 
             int bUploaded = 0;
             if (Desc->ImageSource != nullptr)
@@ -652,8 +674,15 @@ namespace
         int CreateTiles(unsigned long* SrcFormat, unsigned long* DstFormat, const void* Pixels,
                         unsigned long Width, unsigned long Height, unsigned long Pitch)
         {
-            if (TextureLibrary_->PickGpuFormat(SrcFormat, &FormatId_) < 0)
-                return 0;
+            if (TextureLibrary_ != nullptr)
+            {
+                if (TextureLibrary_->PickGpuFormat(SrcFormat, &FormatId_) < 0)
+                    return 0;
+            }
+            else
+            {
+                FormatId_ = (SrcFormat != nullptr) ? *SrcFormat : 7u;
+            }
 
             const unsigned long TileW = AbilityMaxWidth_;
             const unsigned long TileH = AbilityMaxHeight_;
@@ -670,8 +699,8 @@ namespace
 
             // Byte arrays preserve the wrapped DWORD extents; only handles are zeroed.
             Uvs_ = (float*)new unsigned char[TileCount_ * 32];
-            Handles_ = (void**)new unsigned char[TileCount_ * 4];
-            std::memset(Handles_, 0, TileCount_ * 4);
+            Handles_ = (void**)new unsigned char[TileCount_ * sizeof(void*)];
+            std::memset(Handles_, 0, TileCount_ * sizeof(void*));
 
             const unsigned char* Base = (const unsigned char*)(Pixels);
             long Index = 0;
@@ -922,7 +951,9 @@ namespace
         unsigned long RefCount_;          // +0x44
     };
 
+#ifndef FL_PORT
     static_assert(sizeof(FBigImage) == 0x48, "operator_new(0x48) @06f82445");
+#endif
 
     // 0xC-byte factory (operator_new(0xc) @06f8232c): vptr 06f83070, RefCount, Name.
     class FBigImageFactory : public IComponentFactory
@@ -963,7 +994,9 @@ namespace
         GENRESULT DACOM_API CreateInstance(AGGDESC* Desc, void** Out) override
         {
             FBigImageDesc* Big = (FBigImageDesc*)(Desc);
-            if (Big->Size != kBigImageDescSize || std::strcmp(Big->Name, Name_) != 0)
+            const bool bValidSize =
+                (Big->Size == kBigImageDescSize || Big->Size == sizeof(FBigImageDesc));
+            if (!bValidSize || std::strcmp(Big->Name, Name_) != 0)
             {
                 *Out = nullptr;
                 return GR_INTERFACE_UNSUPPORTED;
@@ -992,7 +1025,9 @@ namespace
         const char* Name_;       // +0x08 s_BigImage_06f840f0
     };
 
+#ifndef FL_PORT
     static_assert(sizeof(FBigImageFactory) == 0x0C, "operator_new(0xc) @06f8232c");
+#endif
 
     // FUN_06f82320: DACOM_Acquire, operator_new(0xC) (null passes a null factory on, as
     // retail does), RegisterComponent(factory, "BigImage", 0x40000000), drop the creation ref.
@@ -1006,6 +1041,10 @@ namespace
     }
 }
 
+#if defined(FL_PORT)
+#define DllMain DllMain_ximage
+#endif
+
 // FUN_06f828d0: DEC reason / JNZ -> return 1; attach registers the factory.
 BOOL WINAPI DllMain(HINSTANCE Instance, DWORD Reason, LPVOID Reserved)
 {
@@ -1015,3 +1054,10 @@ BOOL WINAPI DllMain(HINSTANCE Instance, DWORD Reason, LPVOID Reserved)
         RegisterBigImage();
     return TRUE;
 }
+
+#if defined(FL_PORT)
+extern "C" void Init_ximage()
+{
+    DllMain_ximage(nullptr, DLL_PROCESS_ATTACH, nullptr);
+}
+#endif

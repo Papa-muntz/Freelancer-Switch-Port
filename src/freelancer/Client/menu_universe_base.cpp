@@ -1089,6 +1089,8 @@ void EnterClientLocationBase(unsigned BaseId)
 
     // 0x0043b2c1..0x0043b2da: FUN_00439590 (FDUMP at 0x100), load at a zero count, count + 1.
     FLocationBaseEntry* const Entry = FindLocationBaseEntry(BaseId);
+    if (Entry == nullptr)
+        return;
     if (Entry->RefCount == 0)
         LoadLocationBase(Entry, BaseId);
     Entry->RefCount += 1;
@@ -1109,8 +1111,11 @@ void EnterClientLocationBase(unsigned BaseId)
     }
 
     // 0x0043b3bd..0x0043b3c8: FUN_0043bab0 then FUN_0043b6b0 on the start location.
+    std::fprintf(stderr, "[Location] ApplyLocationAudio(%u)...\n", StartLocation);
     ApplyLocationAudio(StartLocation);
+    std::fprintf(stderr, "[Location] ChangeClientLocation(%u)...\n", StartLocation);
     ChangeClientLocation(StartLocation);
+    std::fprintf(stderr, "[Location] ChangeClientLocation OK!\n");
 }
 
 void SetClientLocationBase(unsigned BaseId)

@@ -5,6 +5,7 @@
 // Author: Giperion.
 
 #include "MaterialAnimation.h"
+#include <cstdint>
 
 static FImaInstance* GImaHead = nullptr;
 static FImaInstance* GImaTail = nullptr;
@@ -76,7 +77,7 @@ static void InitializeMaFileDesc(FFileSystemDesc* Desc, const char* Name)
     Desc->ShareMode = 1;
     Desc->Creation = 3;
     Desc->Flags = 0x08000080;
-    Desc->Field30 = 0xFFFFFFFF;
+    Desc->Field30 = static_cast<unsigned long>(-1);
 }
 
 static void ParseMaKeys(void* FileSystem, FMaKeyBlock* Block)
@@ -85,15 +86,15 @@ static void ParseMaKeys(void* FileSystem, FMaKeyBlock* Block)
     // array reads retain their published allocation regardless of read result/size.
     IFileSystem* Fs = AsFileSystem(FileSystem);
     FFileSystemDesc Desc;
-    unsigned long BytesRead;
-    unsigned long Scalar;
+    unsigned long BytesRead = 0;
+    uint32_t Scalar = 0;
     InitializeMaFileDesc(&Desc, "MACount");
-    int Handle = Fs->OpenByDesc(&Desc);
+    intptr_t Handle = Fs->OpenByDesc(&Desc);
     if (Handle != -1)
     {
         const int ReadResult = Fs->Read(Handle, &Scalar, 4, &BytesRead, 0);
         if (ReadResult != 0 && BytesRead == 4)
-            Block->Count = Scalar;
+            Block->Count = static_cast<unsigned long>(Scalar);
         Fs->CloseFile(Handle);
     }
     if (Block->Count == 0)
@@ -103,9 +104,11 @@ static void ParseMaKeys(void* FileSystem, FMaKeyBlock* Block)
     Handle = Fs->OpenByDesc(&Desc);
     if (Handle != -1)
     {
+        Scalar = 0;
+        BytesRead = 0;
         const int ReadResult = Fs->Read(Handle, &Scalar, 4, &BytesRead, 0);
         if (ReadResult != 0 && BytesRead == 4)
-            Block->Flags = Scalar;
+            Block->Flags = static_cast<unsigned long>(Scalar);
         Fs->CloseFile(Handle);
     }
 
@@ -476,7 +479,7 @@ void* DACOM_API FMaterialAnimation::LoadAnimationGroup(void* FileSystem)
 
     FMatAnimLoadGroup* Group = nullptr;
     WIN32_FIND_DATAA FindData;
-    const int Find = FileSystemFindFirst(FileSystem, "*.*", &FindData);
+    const intptr_t Find = FileSystemFindFirst(FileSystem, "*.*", &FindData);
     if (Find != -1)
     {
         do

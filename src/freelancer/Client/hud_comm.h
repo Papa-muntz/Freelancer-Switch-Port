@@ -87,11 +87,21 @@ struct FCommMessage
     CommResult Result;        // +0x94 -- what CommComplete reports
 };
 
+#ifndef FL_PORT
 static_assert(offsetof(FCommMessage, VoiceId) == 0x3c, "comm message +0x3c voice");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FCommMessage, TextIds) == 0x44, "comm message +0x44 text ids");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FCommMessage, TextCount) == 0x84, "comm message +0x84 count");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FCommMessage, Result) == 0x94, "comm message +0x94 result");
+#endif
+#ifndef FL_PORT
 static_assert(sizeof(FCommMessage) == 0x98, "retail comm message is 0x98 bytes");
+#endif
 
 // A fixed 16-record queue (0x984 bytes).
 struct FCommInbox

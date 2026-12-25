@@ -318,13 +318,23 @@ FRandomMissionGenerator::FRandomMissionGenerator()
     : FRmGeneratorRegistration(this)
     , bLoaded(false)
     , bLinked(false)
+    , bTablesLoaded(false)
     , RootNodeId(0xffffffffu)
 {
+}
+
+void FRandomMissionGenerator::EnsureStaticTablesLoaded()
+{
+    if (bTablesLoaded)
+        return;
+
     INI_Reader Reader;
+    int LoadedCount = 0;
     if (OpenContentDataIni("RandomMissions\\NpcRankToDiff.ini", &Reader))
     {
         LoadNpcRankToDifficulty(&Reader);                               // FUN_06f98540
         Reader.close();
+        ++LoadedCount;
     }
 
     // 06f9d65b-06f9d725: [Diff2Money] "Diff2Money = difficulty, money" -> FUN_06fa0860
@@ -346,27 +356,32 @@ FRandomMissionGenerator::FRandomMissionGenerator()
             } while (Reader.read_value());
         }
         Reader.close();
+        ++LoadedCount;
     }
 
     if (OpenContentDataIni("RandomMissions\\RMLootInfo.ini", &Reader))
     {
         LoadRmLootInfo(&Reader);                                        // FUN_06f566a0
         Reader.close();
+        ++LoadedCount;
     }
     if (OpenContentDataIni("RandomMissions\\SolarFormations.ini", &Reader))
     {
         LoadSolarFormations(&Reader);                                   // FUN_06f58f30
         Reader.close();
+        ++LoadedCount;
     }
     if (OpenContentDataIni("RandomMissions\\KillableSolars.ini", &Reader))
     {
         LoadKillableSolars(&Reader);                                    // FUN_06f95040
         Reader.close();
+        ++LoadedCount;
     }
     if (OpenContentDataIni("RandomMissions\\VignetteCriticalLoot.ini", &Reader))
     {
         LoadVignetteCriticalLoot(&Reader);                              // FUN_06f95890
         Reader.close();
+        ++LoadedCount;
     }
     if (OpenContentDataIni("RandomMissions\\VignetteParams.ini", &Reader))
     {
@@ -374,6 +389,15 @@ FRandomMissionGenerator::FRandomMissionGenerator()
         // vtable).
         Load(&Reader);
         Reader.close();
+        ++LoadedCount;
+    }
+
+    if (LoadedCount > 0)
+    {
+        bTablesLoaded = true;
+#ifdef FL_PORT
+        std::fprintf(stderr, "[Content] FRandomMissionGenerator loaded %d/7 static INI tables\n", LoadedCount);
+#endif
     }
 }
 
@@ -1511,6 +1535,7 @@ namespace
 // returns the dword just after the last candidate (06f9ccd2, MOV ESI,[ECX]).
 unsigned int FRandomMissionGenerator::PickOfferNode(FRmOfferQuery const* Query)
 {
+    EnsureStaticTablesLoaded();
     weighted_vector<unsigned int> Candidates;
     unsigned int const OfferGroup = static_cast<unsigned int>(Query->OfferGroup);
     for (std::vector<unsigned int>::const_iterator LeafIt = LeafNodeIds.begin();
@@ -3052,6 +3077,7 @@ void FRmAssassinateFilter::SpawnSolars(
 bool FRandomMissionGenerator::BuildOffer(FRmOfferQuery const* Query, FRmOffer** OutOffer,
                                          FRmTreePath* OutPath)
 {
+    EnsureStaticTablesLoaded();
     RegisterRmDestSystem(Query->DestSys);
     if (*OutOffer != nullptr)
     {

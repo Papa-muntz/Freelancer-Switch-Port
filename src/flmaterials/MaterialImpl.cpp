@@ -12,6 +12,7 @@
 
 #include <cctype>
 #include <cstdarg>
+#include <cstdint>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -133,31 +134,12 @@ namespace
     const double GFlmWireColorScale = 255.0;
     unsigned char FlmWireColorByte(float Component)
     {
-        unsigned short SavedControl;
-        unsigned short TruncateControl;
-        long long Converted;
-        __asm
-        {
-            fnstcw SavedControl
-            mov ax, SavedControl
-            or ax, 0x0c00
-            mov TruncateControl, ax
-            fldcw TruncateControl
-            fld Component
-            fmul GFlmWireColorScale
-            fistp Converted
-            fldcw SavedControl
-        }
-        return (unsigned char)(Converted);
+        return static_cast<unsigned char>(
+            static_cast<long long>(static_cast<double>(Component) * GFlmWireColorScale));
     }
 
 
-    // Size of one declared property descriptor.
-    const int kFlmParamDescSize = 0x4C;
-
     // Size of one per-instance texture verification record.
-    const unsigned long kFlmTextureVerifyEntrySize = 0x2C;
-
     // DAT_067013ec raw PE bits 0x34000000: 2^-23, kept unspilled in x87 bounds.
     const double kFlmVerifyEpsilon = 0x1p-23;
 
@@ -180,6 +162,9 @@ namespace
     static_assert(offsetof(FFlmMaterialParamDesc, Type0) == offsetof(FShadingPropertyRecord, Current), "current value boundary");
     static_assert(offsetof(FFlmMaterialParamDesc, Type1) == offsetof(FShadingPropertyRecord, Default), "default value boundary");
     static_assert(offsetof(FFlmMaterialParamDesc, Type2) == offsetof(FShadingPropertyRecord, Saved), "saved value boundary");
+
+    // Size of one declared property descriptor (0x4C on Win32, sizeof on LP64).
+    const size_t kFlmParamDescSize = sizeof(FFlmMaterialParamDesc);
 
     void FlmSetDescriptorEntry(FFlmMaterialParamDesc* Entry, int Type,
                                 unsigned long Flags, const char* Tag, const char* Name,
@@ -612,7 +597,7 @@ namespace
         if (OldType != NewType)
             FlmReleaseTypedValue(SubBlock);
         SubBlock[0] = (unsigned long)(NewType);
-        const int* Values = (const int*)(ValuePtr);
+        const unsigned long* Values = (const unsigned long*)(ValuePtr);
         switch (NewType)
         {
         case 1:
@@ -798,12 +783,12 @@ namespace
         const unsigned long Handle = FileSystem->OpenByDesc(&Desc);
         if (Handle == (unsigned long)(-1))
             return GR_GENERIC;
-        unsigned long RawValue;
+        uint32_t RawValue32 = 0;
         unsigned long BytesRead = 0;
-        const int ReadResult = FileSystem->Read(Handle, &RawValue, 4, &BytesRead, 0);
+        const int ReadResult = FileSystem->Read(Handle, &RawValue32, 4, &BytesRead, 0);
         const bool bRead = ReadResult != 0 && BytesRead == 4;
         if (bRead)
-            *OutValue = RawValue;
+            *OutValue = RawValue32;
         FileSystem->CloseFile(Handle);
         return bRead ? GR_OK : GR_GENERIC;
     }
@@ -875,7 +860,8 @@ namespace
         const unsigned long Handle = FsOpenForWrite(FileSystem, Path);
         if (Handle == (unsigned long)(-1))
             return 0x80004005ul;
-        const bool bOk = FsWrite(FileSystem, Handle, Value, 4);
+        uint32_t Val32 = static_cast<uint32_t>(*Value);
+        const bool bOk = FsWrite(FileSystem, Handle, &Val32, 4);
         FsClose(FileSystem, Handle);
         return bOk ? 0ul : 0x80004005ul;
     }
@@ -890,18 +876,18 @@ namespace
     // FUN_066f1fc0: typed load result is committed through Slot26 only
     // after successful I/O. Type6/default cases still commit their zero value.
     bool FlmLoadDeclaredParameter(FMaterialImpl* Material, void* FileSystem,
-                                  unsigned char* Entry, unsigned long Index)
+                                  FFlmMaterialParamDesc* Entry, unsigned long Index)
     {
         FFlmScopedTypedValue Value;
-        const unsigned long Type = *(const unsigned long*)(Entry + 0x10);
+        const unsigned long Type = Entry->Type0;
         Value.Words[0] = Type;
         if (Type == 9)
         {
-            const char* Path = *(const char* const*)(Entry + 4);
+            const char* Path = Entry->ShortTag;
             unsigned long RawValue;
             if (FlmReadPackedWord((IFileSystem*)FileSystem, Path, &RawValue) < 0)
                 return false;
-            const unsigned long Flags = *(const unsigned long*)Entry;
+            const unsigned long Flags = Entry->Path;
             const int FieldIndex = (Flags & 0x20000) == 0 && (Flags & 0x40000) != 0 ? 1 : 0;
             Value.Words[1] = FlmUnpackTwoBitField(RawValue, FieldIndex);
             Material->StoreParameterValue(Index, Entry, Value.Words);
@@ -909,7 +895,7 @@ namespace
         }
         if (Type >= 1 && Type <= 8 && Type != 6)
         {
-            const char* Path = *(const char* const*)(Entry + 4);
+            const char* Path = Entry->ShortTag;
             FFileSystemDesc Desc;
             FlmBuildFileSystemDesc(&Desc, Path);
             IFileSystem* Fs = (IFileSystem*)FileSystem;
@@ -935,12 +921,27 @@ namespace
             else
             {
                 const unsigned long Size = Type == 3 ? 12ul : Type == 4 ? 16ul : 4ul;
-                const bool bOk = FsRead(Fs, Handle, Value.Words + 1, Size);
+                uint32_t Raw32[4] = {};
+                const bool bOk = FsRead(Fs, Handle, Raw32, Size);
                 Fs->CloseFile(Handle);
                 if (!bOk)
                     return false;
-                if (Type == 8)
+                Value.Words[1] = Raw32[0];
+                if (Type == 3)
+                {
+                    Value.Words[2] = Raw32[1];
+                    Value.Words[3] = Raw32[2];
+                }
+                else if (Type == 4)
+                {
+                    Value.Words[2] = Raw32[1];
+                    Value.Words[3] = Raw32[2];
+                    Value.Words[4] = Raw32[3];
+                }
+                else if (Type == 8)
+                {
                     Value.Words[1] = (Value.Words[1] >> 4) & 0xful;
+                }
             }
         }
         Material->StoreParameterValue(Index, Entry, Value.Words);
@@ -948,34 +949,39 @@ namespace
     }
 
     bool FlmSaveParameterToFileSystem(FMaterialImpl* Material, void* FileSystem,
-                                      const unsigned char* Entry, unsigned long Index)
+                                      const FFlmMaterialParamDesc* Entry, unsigned long Index)
     {
         FFlmScopedTypedValue Value;
-        const unsigned long Type = *(const unsigned long*)(Entry + 0x10);
+        const unsigned long Type = Entry->Type0;
         Value.Words[0] = Type;
         const unsigned long* Raw = (const unsigned long*)(Material->GetParameterAddress(Index));
         if (Raw == nullptr)
             return false;
+        const uint32_t* Raw32 = (const uint32_t*)Raw;
         switch (Type)
         {
-        case 4: Value.Words[4] = Raw[3]; [[fallthrough]];
+        case 4: Value.Words[4] = Raw32[3]; [[fallthrough]];
         case 3:
-            Value.Words[3] = Raw[2];
-            Value.Words[2] = Raw[1];
-            [[fallthrough]];
-        case 1: case 2: case 8: case 9: case 10:
+            Value.Words[3] = Raw32[2];
+            Value.Words[2] = Raw32[1];
+            Value.Words[1] = Raw32[0];
+            break;
+        case 2:
+            Value.Words[1] = Raw32[0];
+            break;
+        case 1: case 8: case 9: case 10:
             Value.Words[1] = Raw[0];
             break;
         case 5: case 7:
-            FlmAssignString(Value.Words, (const char*)(Raw[0]));
+            FlmAssignString(Value.Words, *(const char* const*)Raw);
             break;
         case 6:
-            FlmAssignInterface(Value.Words, (IDAComponent*)(Raw[0]));
+            FlmAssignInterface(Value.Words, *(IDAComponent* const*)Raw);
             break;
         default:
             break;
         }
-        const char* Path = *(const char* const*)(Entry + 4);
+        const char* Path = Entry->ShortTag;
         if (Type == 6 || Type == 0 || Type > 9)
             return true;
         if (Type == 8)
@@ -984,28 +990,34 @@ namespace
             const unsigned long Handle = FsOpen(FileSystem, Path);
             if (Handle != (unsigned long)(-1))
             {
-                unsigned long ReadValue;
-                if (FsRead(FileSystem, Handle, &ReadValue, 4))
-                    Packed = ReadValue;
+                uint32_t ReadValue32 = 0;
+                if (FsRead(FileSystem, Handle, &ReadValue32, 4))
+                    Packed = ReadValue32;
                 FsClose(FileSystem, Handle);
             }
             Packed ^= (Packed ^ (Value.Words[1] << 4)) & 0xf0ul;
             // 066f28cb / 066f2924 reread the path after filesystem callbacks.
-            const char* WritePath = *(const char* const*)(Entry + 4);
+            const char* WritePath = Entry->ShortTag;
             return (long)(FlmWriteSmallConfigValue(FileSystem, WritePath, &Packed)) >= 0;
         }
         if (Type == 9)
         {
             unsigned long Packed = 0;
             FlmReadPackedWord((IFileSystem*)(FileSystem), Path, &Packed);
-            const unsigned long Flags = *(const unsigned long*)(Entry);
+            const unsigned long Flags = Entry->Path;
             const int FieldIndex = (Flags & 0x20000) == 0 && (Flags & 0x40000) != 0 ? 1 : 0;
             FlmPackTwoBitField(&Packed, Value.Words[1], FieldIndex);
             // 066f28cb / 066f2924 reread the path after filesystem callbacks.
-            const char* WritePath = *(const char* const*)(Entry + 4);
+            const char* WritePath = Entry->ShortTag;
             return (long)(FlmWriteSmallConfigValue(FileSystem, WritePath, &Packed)) >= 0;
         }
-        const void* Buffer = Value.Words + 1;
+        uint32_t Out32[4] = {
+            static_cast<uint32_t>(Value.Words[1]),
+            static_cast<uint32_t>(Value.Words[2]),
+            static_cast<uint32_t>(Value.Words[3]),
+            static_cast<uint32_t>(Value.Words[4]),
+        };
+        const void* Buffer = Out32;
         unsigned long Size = 4;
         if (Type == 3)
             Size = 12;
@@ -2072,9 +2084,7 @@ void FMaterialImpl::ReleaseMaterialResources()
 {
     for (unsigned long Index = 0; Index < TextureVerifyCount_; ++Index)
     {
-        unsigned char* Entry = (unsigned char*)(TextureBlock_) +
-                               Index * kFlmTextureVerifyEntrySize;
-        int* PlaybackGroupId = (int*)(Entry + 4);
+        int* PlaybackGroupId = &TextureBlock_[Index].PlaybackGroupId;
         if (*PlaybackGroupId != -1)
         {
             TextureLibrary_->DecRefById(*PlaybackGroupId);
@@ -2086,10 +2096,9 @@ void FMaterialImpl::ReleaseMaterialResources()
     {
         for (unsigned long Remaining = TextureVerifyCount_; Remaining != 0; --Remaining)
         {
-            unsigned char* Entry = (unsigned char*)(TextureBlock_) +
-                                   (Remaining - 1) * kFlmTextureVerifyEntrySize;
-            std::free(*(void**)(Entry));
-            *(void**)(Entry) = nullptr;
+            FFlmTextureSlot& Slot = TextureBlock_[Remaining - 1];
+            std::free(Slot.Name);
+            Slot.Name = nullptr;
         }
     }
     delete[] TextureBlock_;
@@ -2226,37 +2235,32 @@ GENRESULT DACOM_API FMaterialImpl::Initialize(IDAComponent* Outer)
 
     void* ParamBase = nullptr;
     const unsigned long ParamCount = GetParameterTable(&ParamBase);
-    unsigned char* Descriptors = (unsigned char*)(ParamBase);
+    FFlmMaterialParamDesc* Descriptors = (FFlmMaterialParamDesc*)(ParamBase);
     TextureVerifyCount_ = 0;
     for (unsigned long Index = 0; Index < ParamCount; ++Index)
     {
-        const unsigned char* Entry = Descriptors + Index * kFlmParamDescSize;
-        if (*(const unsigned long*)(Entry + 0x10) == 7)
+        if (Descriptors[Index].Type0 == 7)
             ++TextureVerifyCount_;
     }
     if (TextureVerifyCount_ != 0)
     {
-        const size_t WordCount = (size_t)(TextureVerifyCount_) *
-                                 (kFlmTextureVerifyEntrySize / sizeof(unsigned long));
-        TextureBlock_ = new unsigned long[WordCount];
+        TextureBlock_ = new FFlmTextureSlot[TextureVerifyCount_];
         for (unsigned long Index = 0; Index < TextureVerifyCount_; ++Index)
         {
-            unsigned char* Entry = (unsigned char*)(TextureBlock_) +
-                                   Index * kFlmTextureVerifyEntrySize;
-            *(void**)(Entry) = nullptr;
-            *(int*)(Entry + 4) = -1;
-            *(unsigned long*)(Entry + 8) = 0;
-            *(unsigned long*)(Entry + 0x1C) = 4;
-            *(unsigned long*)(Entry + 0x20) = 0;
-            *(unsigned long*)(Entry + 0x24) = 0;
-            Entry[0x28] = 0;
+            FFlmTextureSlot& Slot = TextureBlock_[Index];
+            Slot.Name = nullptr;
+            Slot.PlaybackGroupId = -1;
+            Slot.Handle = 0;
+            Slot.TexCoord = 4;
+            Slot.AddressU = 0;
+            Slot.AddressV = 0;
+            Slot.SingleFrame = 0;
         }
     }
     for (unsigned long Index = 0; Index < ParamCount; ++Index)
     {
-        unsigned char* Entry = Descriptors +
-                               Index * kFlmParamDescSize;
-        StoreParameterValue(Index, Entry, Entry + 0x10);
+        FFlmMaterialParamDesc* Entry = &Descriptors[Index];
+        StoreParameterValue(Index, Entry, &Entry->Type0);
     }
 
     if (Kind_ == KindHudAnim)
@@ -2277,15 +2281,15 @@ GENRESULT DACOM_API FMaterialImpl::LoadFromFileSystem(void* FileSystem)
     const unsigned long Count = GetParameterTable(&Base);
     for (unsigned long Index = 0; Index < Count; ++Index)
     {
-        unsigned char* Entry = (unsigned char*)(Base) + Index * kFlmParamDescSize;
-        if ((*Entry & 1) != 0)
+        FFlmMaterialParamDesc* Entry = (FFlmMaterialParamDesc*)(Base) + Index;
+        if ((Entry->Path & 1) != 0)
             continue;
         if (!FlmLoadDeclaredParameter(this, FileSystem, Entry, Index) &&
-            (*(const unsigned long*)(Entry) & 4) != 0)
+            (Entry->Path & 4) != 0)
         {
             const char* Instance = bInstanceNameSet_ ? InstanceName_ : "(Unnamed)";
             const char* Class = ClassName();
-            const char* Description = *(const char* const*)(Entry + 8);
+            const char* Description = Entry->Name;
             char Message[0x2000];
             FlmFormatMessage(Message, "Unable to load parameter '%s' for '%s' (%s)\n",
                       Description, Instance, Class);
@@ -2305,14 +2309,14 @@ GENRESULT DACOM_API FMaterialImpl::SaveProperties(void* FileSystem)
     GENRESULT Result = GR_OK;
     for (unsigned long Index = 0; Index < Count; ++Index)
     {
-        unsigned char* Entry = (unsigned char*)(Base) + Index * kFlmParamDescSize;
-        if ((*Entry & 1) != 0)
+        const FFlmMaterialParamDesc* Entry = (const FFlmMaterialParamDesc*)(Base) + Index;
+        if ((Entry->Path & 1) != 0)
             continue;
         if (!FlmSaveParameterToFileSystem(this, FileSystem, Entry, Index))
         {
             const char* Instance = bInstanceNameSet_ ? InstanceName_ : "(Unnamed)";
             const char* Class = ClassName();
-            const char* Description = *(const char* const*)(Entry + 8);
+            const char* Description = Entry->Name;
             char Message[0x2000];
             FlmFormatMessage(Message, "Unable to save parameter '%s' for '%s' (%s)\n",
                       Description, Instance, Class);
@@ -2430,13 +2434,12 @@ GENRESULT DACOM_API FMaterialImpl::ResolveTextures(float Delta)
         // LAB_066fff20 resolves texture records before its HUD animation tail.
         for (unsigned long Index = 0; Index < TextureVerifyCount_; ++Index)
         {
-            unsigned char* Entry = (unsigned char*)(TextureBlock_) +
-                                   Index * kFlmTextureVerifyEntrySize;
-            const int PlaybackGroupId = *(const int*)(Entry + 4);
-            unsigned long* Handle = (unsigned long*)(Entry + 8);
+            FFlmTextureSlot& Slot = TextureBlock_[Index];
+            const int PlaybackGroupId = Slot.PlaybackGroupId;
+            unsigned long* Handle = &Slot.Handle;
             if (PlaybackGroupId == -1)
                 *Handle = 0;
-            else if (Entry[0x28] == 0)
+            else if (Slot.SingleFrame == 0)
                 TextureLibrary_->GetFrame(PlaybackGroupId, -1, Handle);
         }
 
@@ -2486,13 +2489,12 @@ GENRESULT DACOM_API FMaterialImpl::ResolveTextures(float Delta)
     // LAB_066f1610: mandatory storage/library, unsigned count re-read each iteration.
     for (unsigned long Index = 0; Index < TextureVerifyCount_; ++Index)
     {
-        unsigned char* Entry = (unsigned char*)(TextureBlock_) +
-                               Index * kFlmTextureVerifyEntrySize;
-        const int PlaybackGroupId = *(const int*)(Entry + 4);
-        unsigned long* Handle = (unsigned long*)(Entry + 8);
+        FFlmTextureSlot& Slot = TextureBlock_[Index];
+        const int PlaybackGroupId = Slot.PlaybackGroupId;
+        unsigned long* Handle = &Slot.Handle;
         if (PlaybackGroupId == -1)
             *Handle = 0;
-        else if (Entry[0x28] == 0)
+        else if (Slot.SingleFrame == 0)
             TextureLibrary_->GetFrame(PlaybackGroupId, -1, Handle);
     }
     return GR_OK;
@@ -2828,23 +2830,26 @@ GENRESULT DACOM_API FMaterialImpl::GetParameterValue(unsigned long Index, void* 
     if (Raw == nullptr)
         return (GENRESULT)-1;
     const unsigned long* RawWords = (const unsigned long*)Raw;
+    const uint32_t* Raw32 = (const uint32_t*)Raw;
 
     // 066f1c29 reloads the output type after virtual Slot28 returns.
     switch (Result->Type)
     {
     case 3:
-        Result->Payload2 = RawWords[2];
-        Result->Payload1 = RawWords[1];
-        Result->Payload0 = RawWords[0];
+        Result->Payload2 = Raw32[2];
+        Result->Payload1 = Raw32[1];
+        Result->Payload0 = Raw32[0];
         return GR_OK;
     case 4:
-        Result->Payload3 = RawWords[3];
-        Result->Payload2 = RawWords[2];
-        Result->Payload1 = RawWords[1];
-        Result->Payload0 = RawWords[0];
+        Result->Payload3 = Raw32[3];
+        Result->Payload2 = Raw32[2];
+        Result->Payload1 = Raw32[1];
+        Result->Payload0 = Raw32[0];
+        return GR_OK;
+    case 2:
+        Result->Payload0 = Raw32[0];
         return GR_OK;
     case 1:
-    case 2:
     case 8:
     case 9:
     case 10:
@@ -2960,14 +2965,13 @@ GENRESULT __thiscall FMaterialImpl::Setup()
     void* ResolvedRecord; // Retail does not preclear the Slot12 output scratch.
     for (unsigned long Index = 0; Index < TextureVerifyCount_; ++Index)
     {
-        unsigned char* Entry = (unsigned char*)(TextureBlock_) +
-                               Index * kFlmTextureVerifyEntrySize;
+        FFlmTextureSlot& Slot = TextureBlock_[Index];
         ITextureLibrary2* Library = TextureLibrary_;
-        const int OldPlaybackGroupId = *(int*)(Entry + 4);
-        int* PlaybackGroupId = (int*)(Entry + 4);
-        unsigned long* ResolvedHandle = (unsigned long*)(Entry + 8);
-        const char* Name = *(const char* const*)(Entry);
-        unsigned char* SingleFrameFlag = Entry + 0x28;
+        const int OldPlaybackGroupId = Slot.PlaybackGroupId;
+        int* PlaybackGroupId = &Slot.PlaybackGroupId;
+        unsigned long* ResolvedHandle = &Slot.Handle;
+        const char* Name = Slot.Name;
+        unsigned char* SingleFrameFlag = &Slot.SingleFrame;
         *ResolvedHandle = 0;
         *PlaybackGroupId = -1;
         *SingleFrameFlag = 1;
@@ -2991,7 +2995,7 @@ GENRESULT __thiscall FMaterialImpl::Setup()
             }
             else
             {
-                Name = *(const char* const*)(Entry);
+                Name = Slot.Name;
                 bVerified = std::strcmp(Name, "(None)") == 0;
             }
         }
@@ -3000,9 +3004,7 @@ GENRESULT __thiscall FMaterialImpl::Setup()
         if (!bVerified)
         {
             char Message[0x2000];
-            Name = *(const char* const*)(
-                (const unsigned char*)(TextureBlock_) +
-                Index * kFlmTextureVerifyEntrySize);
+            Name = TextureBlock_[Index].Name;
             FlmFormatMessage(Message, "texture verify failed: %s: %s",
                          bInstanceNameSet_ ? InstanceName_ : nullptr, Name);
             FlmFdump(kFdumpNotice, kImplFile, 0x23F, "NOTICE", Message);
@@ -3015,10 +3017,11 @@ GENRESULT __thiscall FMaterialImpl::Setup()
 
 bool __thiscall FMaterialImpl::ValueWithinDeclaredRange(unsigned long Index, void* Entry, void* Value)
 {
+    (void)Index;
     // Require the declared type, then check the type-specific range.
-    const unsigned char* EntryBytes = (const unsigned char*)(Entry);
+    const FFlmMaterialParamDesc* Desc = (const FFlmMaterialParamDesc*)(Entry);
     const unsigned long* ValueWords = (const unsigned long*)(Value);
-    const unsigned long EntryType = *(const unsigned long*)(EntryBytes + 0x10);
+    const unsigned long EntryType = Desc->Type0;
     if (EntryType != ValueWords[0])
         return false;
 
@@ -3032,19 +3035,22 @@ bool __thiscall FMaterialImpl::ValueWithinDeclaredRange(unsigned long Index, voi
     else
         return true; // non-range types: retail always accepts
 
-    const float* Lo = (const float*)(EntryBytes + 0x28); // sub-block 2 ("default")
-    const float* Hi = (const float*)(EntryBytes + 0x3C); // sub-block 3 ("range")
-    const float* Val = (const float*)(ValueWords + 1);  // Value+4
-
     for (unsigned long Component = 0; Component < ComponentCount; ++Component)
     {
+        uint32_t LoBits = static_cast<uint32_t>(Desc->Value1[Component]);
+        uint32_t HiBits = static_cast<uint32_t>(Desc->Value2[Component]);
+        uint32_t ValBits = static_cast<uint32_t>(ValueWords[1 + Component]);
+        float Lo = 0.0f;
+        float Hi = 0.0f;
+        float Val = 0.0f;
+        std::memcpy(&Lo, &LoBits, sizeof(Lo));
+        std::memcpy(&Hi, &HiBits, sizeof(Hi));
+        std::memcpy(&Val, &ValBits, sizeof(Val));
         // Upper TEST AH,0x41 / JNP rejects ordered <= (upper vs value).
         // Lower TEST AH,0x1 / JZ rejects ordered >=; unordered passes both.
-        if ((double)(Val[Component]) >=
-            (double)(Hi[Component]) + kFlmVerifyEpsilon)
+        if ((double)(Val) >= (double)(Hi) + kFlmVerifyEpsilon)
             return false;
-        if ((double)(Val[Component]) <=
-            (double)(Lo[Component]) - kFlmVerifyEpsilon)
+        if ((double)(Val) <= (double)(Lo) - kFlmVerifyEpsilon)
             return false;
     }
     return true;
@@ -3060,21 +3066,24 @@ GENRESULT __thiscall FMaterialImpl::StoreParameterValue(unsigned long Index, voi
         {
             const unsigned long* SrcWords = (const unsigned long*)(Value);
             unsigned long* DestWords = (unsigned long*)(Raw);
+            uint32_t* Dest32 = (uint32_t*)(Raw);
             switch (SrcWords[0])
             {
             case 3:
-                DestWords[2] = SrcWords[3];
-                DestWords[1] = SrcWords[2];
-                DestWords[0] = SrcWords[1];
+                Dest32[2] = static_cast<uint32_t>(SrcWords[3]);
+                Dest32[1] = static_cast<uint32_t>(SrcWords[2]);
+                Dest32[0] = static_cast<uint32_t>(SrcWords[1]);
                 break;
             case 4:
-                DestWords[3] = SrcWords[4];
-                DestWords[2] = SrcWords[3];
-                DestWords[1] = SrcWords[2];
-                DestWords[0] = SrcWords[1];
+                Dest32[3] = static_cast<uint32_t>(SrcWords[4]);
+                Dest32[2] = static_cast<uint32_t>(SrcWords[3]);
+                Dest32[1] = static_cast<uint32_t>(SrcWords[2]);
+                Dest32[0] = static_cast<uint32_t>(SrcWords[1]);
+                break;
+            case 2:
+                Dest32[0] = static_cast<uint32_t>(SrcWords[1]);
                 break;
             case 1:
-            case 2:
             case 8:
             case 9:
             case 10:
@@ -3093,22 +3102,26 @@ GENRESULT __thiscall FMaterialImpl::StoreParameterValue(unsigned long Index, voi
             }
         }
 
-        const char* ShortTag = *(const char* const*)(
-            (const unsigned char*)(Entry) + 4);
-        if (ShortTag[0] == 'D' && ShortTag[1] == 'c' && ShortTag[2] == '\0')
+        const char* ShortTag = ((const FFlmMaterialParamDesc*)Entry)->ShortTag;
+        if (ShortTag != nullptr && ShortTag[0] == 'D' && ShortTag[1] == 'c' && ShortTag[2] == '\0')
         {
             MaterialBlock_[4] = MaterialBlock_[0];
             MaterialBlock_[5] = MaterialBlock_[1];
             MaterialBlock_[6] = MaterialBlock_[2];
             MaterialBlock_[7] = MaterialBlock_[3];
         }
-        else if (ShortTag[0] == 'O' && ShortTag[1] == 'c' && ShortTag[2] == '\0')
+        else if (ShortTag != nullptr && ShortTag[0] == 'O' && ShortTag[1] == 'c' && ShortTag[2] == '\0')
             RecomputeOpacityFlags(); // FUN_066fb3e0, called before color writeback
 
         if (Index == 0)
         {
-            const float* Components = (const float*)(
-                (const unsigned long*)(Value) + 1);
+            const unsigned long* SrcWords = (const unsigned long*)(Value);
+            float Components[4] = {};
+            for (int c = 0; c < 4; ++c)
+            {
+                const uint32_t Bits = static_cast<uint32_t>(SrcWords[1 + c]);
+                std::memcpy(&Components[c], &Bits, sizeof(float));
+            }
             unsigned long Red;
             unsigned long Green;
             unsigned long Blue;
@@ -3152,12 +3165,18 @@ GENRESULT __thiscall FMaterialImpl::StoreParameterValue(unsigned long Index, voi
         const unsigned long* SrcWords = (const unsigned long*)(Value);
         if (Index == 0)
         {
-            MaterialBlock_[4] = *(const float*)(&SrcWords[1]);
-            MaterialBlock_[5] = *(const float*)(&SrcWords[2]);
-            MaterialBlock_[6] = *(const float*)(&SrcWords[3]);
+            const uint32_t B0 = static_cast<uint32_t>(SrcWords[1]);
+            const uint32_t B1 = static_cast<uint32_t>(SrcWords[2]);
+            const uint32_t B2 = static_cast<uint32_t>(SrcWords[3]);
+            std::memcpy(&MaterialBlock_[4], &B0, sizeof(float));
+            std::memcpy(&MaterialBlock_[5], &B1, sizeof(float));
+            std::memcpy(&MaterialBlock_[6], &B2, sizeof(float));
             MaterialBlock_[7] = 1.0f;
             if (SrcWords[0] == 4)
-                ColorizeExtraW_ = *(const float*)(&SrcWords[4]);
+            {
+                const uint32_t B3 = static_cast<uint32_t>(SrcWords[4]);
+                std::memcpy(&ColorizeExtraW_, &B3, sizeof(float));
+            }
             return GR_OK;
         }
         if (Index == 0xA)
@@ -3172,21 +3191,24 @@ GENRESULT __thiscall FMaterialImpl::StoreParameterValue(unsigned long Index, voi
         if (Raw != nullptr)
         {
             unsigned long* DestWords = (unsigned long*)(Raw);
+            uint32_t* Dest32 = (uint32_t*)(Raw);
             switch (SrcWords[0])
             {
             case 3:
-                DestWords[2] = SrcWords[3];
-                DestWords[1] = SrcWords[2];
-                DestWords[0] = SrcWords[1];
+                Dest32[2] = static_cast<uint32_t>(SrcWords[3]);
+                Dest32[1] = static_cast<uint32_t>(SrcWords[2]);
+                Dest32[0] = static_cast<uint32_t>(SrcWords[1]);
                 break;
             case 4:
-                DestWords[3] = SrcWords[4];
-                DestWords[2] = SrcWords[3];
-                DestWords[1] = SrcWords[2];
-                DestWords[0] = SrcWords[1];
+                Dest32[3] = static_cast<uint32_t>(SrcWords[4]);
+                Dest32[2] = static_cast<uint32_t>(SrcWords[3]);
+                Dest32[1] = static_cast<uint32_t>(SrcWords[2]);
+                Dest32[0] = static_cast<uint32_t>(SrcWords[1]);
+                break;
+            case 2:
+                Dest32[0] = static_cast<uint32_t>(SrcWords[1]);
                 break;
             case 1:
-            case 2:
             case 8:
             case 9:
             case 10:
@@ -3204,9 +3226,8 @@ GENRESULT __thiscall FMaterialImpl::StoreParameterValue(unsigned long Index, voi
             }
         }
 
-        const char* ShortTag = *(const char* const*)(
-            (const unsigned char*)(Entry) + 4);
-        if (ShortTag[0] == 'D' && ShortTag[1] == 'c' && ShortTag[2] == '\0')
+        const char* ShortTag = ((const FFlmMaterialParamDesc*)Entry)->ShortTag;
+        if (ShortTag != nullptr && ShortTag[0] == 'D' && ShortTag[1] == 'c' && ShortTag[2] == '\0')
         {
             MaterialBlock_[4] = MaterialBlock_[0];
             MaterialBlock_[5] = MaterialBlock_[1];
@@ -3214,7 +3235,7 @@ GENRESULT __thiscall FMaterialImpl::StoreParameterValue(unsigned long Index, voi
             MaterialBlock_[7] = MaterialBlock_[3];
             return GR_OK;
         }
-        if (ShortTag[0] == 'O' && ShortTag[1] == 'c' && ShortTag[2] == '\0')
+        if (ShortTag != nullptr && ShortTag[0] == 'O' && ShortTag[1] == 'c' && ShortTag[2] == '\0')
             RecomputeOpacityFlags();
         return GR_OK;
     }
@@ -3224,21 +3245,24 @@ GENRESULT __thiscall FMaterialImpl::StoreParameterValue(unsigned long Index, voi
     {
         const unsigned long* SrcWords = (const unsigned long*)(Value);
         unsigned long* DestWords = (unsigned long*)(Raw);
+        uint32_t* Dest32 = (uint32_t*)(Raw);
         switch (SrcWords[0])
         {
         case 3:
-            DestWords[2] = SrcWords[3];
-            DestWords[1] = SrcWords[2];
-            DestWords[0] = SrcWords[1];
+            Dest32[2] = static_cast<uint32_t>(SrcWords[3]);
+            Dest32[1] = static_cast<uint32_t>(SrcWords[2]);
+            Dest32[0] = static_cast<uint32_t>(SrcWords[1]);
             break;
         case 4:
-            DestWords[3] = SrcWords[4];
-            DestWords[2] = SrcWords[3];
-            DestWords[1] = SrcWords[2];
-            DestWords[0] = SrcWords[1];
+            Dest32[3] = static_cast<uint32_t>(SrcWords[4]);
+            Dest32[2] = static_cast<uint32_t>(SrcWords[3]);
+            Dest32[1] = static_cast<uint32_t>(SrcWords[2]);
+            Dest32[0] = static_cast<uint32_t>(SrcWords[1]);
+            break;
+        case 2:
+            Dest32[0] = static_cast<uint32_t>(SrcWords[1]);
             break;
         case 1:
-        case 2:
         case 8:
         case 9:
         case 10:
@@ -3258,9 +3282,8 @@ GENRESULT __thiscall FMaterialImpl::StoreParameterValue(unsigned long Index, voi
     }
 
     // 066f2b21..066f2c9d: the entry and its ShortTag are required by retail.
-    const char* ShortTag = *(const char* const*)(
-        (const unsigned char*)(Entry) + 4);
-    if (ShortTag[0] == 'D' && ShortTag[1] == 'c' && ShortTag[2] == '\0')
+    const char* ShortTag = ((const FFlmMaterialParamDesc*)Entry)->ShortTag;
+    if (ShortTag != nullptr && ShortTag[0] == 'D' && ShortTag[1] == 'c' && ShortTag[2] == '\0')
     {
         MaterialBlock_[4] = MaterialBlock_[0];
         MaterialBlock_[5] = MaterialBlock_[1];
@@ -3282,7 +3305,8 @@ void FMaterialImpl::RecomputeOpacityFlags()
     if (Flag64_ != 0)
         return;
     int ActualFormat = FlmFindPixelFormatIndex(0);
-    const unsigned long Handle = TextureBlock_[2];
+    const unsigned long Handle =
+        (TextureBlock_ != nullptr && TextureVerifyCount_ != 0) ? TextureBlock_[0].Handle : 0;
     if (Handle == 0)
         return;
     if (Pipeline_->GetTextureFormat((void*)(Handle), &ActualFormat) < 0)
@@ -3368,10 +3392,10 @@ void* __thiscall FMaterialImpl::GetParameterAddress(unsigned long Index)
         case 3: Result = &MaterialBlock_[8]; break;   // this+0x40 (Specular Color)
         case 4: Result = &MaterialBlock_[16]; break;  // this+0x60 (Specular Power)
         case 5: Result = &MaterialBlock_[3]; break;   // this+0x2C (Ambient alpha / Opacity)
-        case 6: Result = TextureBlock_; break;        // *TextureBlock_ (this+0x18)
-        case 7: Result = (void*)((uintptr_t)(TextureBlock_) + 0x1c); break;
-        case 8: Result = (void*)((uintptr_t)(TextureBlock_) + 0x20); break;
-        case 9: Result = (void*)((uintptr_t)(TextureBlock_) + 0x24); break;
+        case 6: Result = &TextureBlock_[0].Name; break;     // *TextureBlock_ (this+0x18)
+        case 7: Result = &TextureBlock_[0].TexCoord; break;
+        case 8: Result = &TextureBlock_[0].AddressU; break;
+        case 9: Result = &TextureBlock_[0].AddressV; break;
         case 10: Result = &ColorizeOptionsFlags_; break; // this+0x6C
         default: Result = nullptr; break;
         }
@@ -3384,14 +3408,14 @@ void* __thiscall FMaterialImpl::GetParameterAddress(unsigned long Index)
         switch (Index)
         {
         case 0: Result = &NomadDiffuseColor_[0]; break;
-        case 1: Result = TextureBlock_; break;
-        case 2: Result = (void*)((uintptr_t)(TextureBlock_) + 0x1c); break;
-        case 3: Result = (void*)((uintptr_t)(TextureBlock_) + 0x20); break;
-        case 4: Result = (void*)((uintptr_t)(TextureBlock_) + 0x24); break;
-        case 5: Result = (void*)((uintptr_t)(TextureBlock_) + 0x2c); break;
-        case 6: Result = (void*)((uintptr_t)(TextureBlock_) + 0x48); break;
-        case 7: Result = (void*)((uintptr_t)(TextureBlock_) + 0x4c); break;
-        case 8: Result = (void*)((uintptr_t)(TextureBlock_) + 0x50); break;
+        case 1: Result = &TextureBlock_[0].Name; break;
+        case 2: Result = &TextureBlock_[0].TexCoord; break;
+        case 3: Result = &TextureBlock_[0].AddressU; break;
+        case 4: Result = &TextureBlock_[0].AddressV; break;
+        case 5: Result = &TextureBlock_[1].Name; break;
+        case 6: Result = &TextureBlock_[1].TexCoord; break;
+        case 7: Result = &TextureBlock_[1].AddressU; break;
+        case 8: Result = &TextureBlock_[1].AddressV; break;
         default: Result = nullptr; break;
         }
         return Result;
@@ -3410,10 +3434,10 @@ void* __thiscall FMaterialImpl::GetParameterAddress(unsigned long Index)
         case 3: Result = &MaterialBlock_[8]; break;   // this+0x40
         case 4: Result = &MaterialBlock_[16]; break;  // this+0x60
         case 5: Result = &MaterialBlock_[3]; break;   // this+0x2C
-        case 6: Result = TextureBlock_; break;        // *TextureBlock_ (this+0x18)
-        case 7: Result = (void*)((uintptr_t)(TextureBlock_) + 0x1c); break;
-        case 8: Result = (void*)((uintptr_t)(TextureBlock_) + 0x20); break;
-        case 9: Result = (void*)((uintptr_t)(TextureBlock_) + 0x24); break;
+        case 6: Result = &TextureBlock_[0].Name; break;     // *TextureBlock_ (this+0x18)
+        case 7: Result = &TextureBlock_[0].TexCoord; break;
+        case 8: Result = &TextureBlock_[0].AddressU; break;
+        case 9: Result = &TextureBlock_[0].AddressV; break;
         default: Result = nullptr; break;
         }
         return Result;
@@ -3429,19 +3453,19 @@ void FMaterialImpl::BindUnknown(const char* Why)
 }
 
 // Apply this texture entry's coordinates and wrapping to the selected stage.
-void FMaterialImpl::ApplyTssFromTextureBlock(unsigned long Stage, const unsigned long* Block)
+void FMaterialImpl::ApplyTssFromTextureBlock(unsigned long Stage, const FFlmTextureSlot* Block)
 {
-    unsigned long const Coord = (Block[7] >= 4) ? (Block[7] - 4) : 0;
+    unsigned long const Coord = (Block->TexCoord >= 4) ? (Block->TexCoord - 4) : 0;
     PipelineSetTextureStageState(Pipeline_, Stage, D3DTSS_TEXCOORDINDEX, Coord);
-    PipelineSetTextureStageState(Pipeline_, Stage, D3DTSS_ADDRESSU, Block[8] + 1);
-    PipelineSetTextureStageState(Pipeline_, Stage, D3DTSS_ADDRESSV, Block[9] + 1);
+    PipelineSetTextureStageState(Pipeline_, Stage, D3DTSS_ADDRESSU, Block->AddressU + 1);
+    PipelineSetTextureStageState(Pipeline_, Stage, D3DTSS_ADDRESSV, Block->AddressV + 1);
 }
 
-// Block+0x08, the texture handle handed to the pipeline's SetTexture (vt+0x108) right before
+// Block->Handle, the texture handle handed to the pipeline's SetTexture (vt+0x108) right before
 // the stage setup above.
-unsigned long FMaterialImpl::TextureHandleAt(const unsigned long* Block) const
+unsigned long FMaterialImpl::TextureHandleAt(const FFlmTextureSlot* Block) const
 {
-    return Block[2];
+    return Block->Handle;
 }
 
 bool FMaterialImpl::ContextWantsColorVertex(void* Context) const
@@ -3488,7 +3512,7 @@ void FMaterialImpl::BindNomad()
     if (bSecondTexture_ != 0)
     {
         // 066f8ab0..066f8ac1: the second of Nomad's two allocated texture records.
-        const unsigned long* Second = TextureBlock_ + (0x2C / 4);
+        const FFlmTextureSlot* Second = &TextureBlock_[1];
         PipelineSetTextureStageTexture(Pipeline_, StageCounter_, TextureHandleAt(Second));
         ApplyTssFromTextureBlock(StageCounter_, Second);
         PipelineSetTextureStageState(Pipeline_, StageCounter_, D3DTSS_COLOROP, 7);

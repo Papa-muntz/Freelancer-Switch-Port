@@ -157,7 +157,11 @@ void FontAtlasEnsureScratch()
     G_AtlasMaxH = 256;
 
     void* Block = std::malloc(0x20028u);
+#ifdef FL_PORT
+    memset(Block, 0, 0x20028u);
+#else
     memset(Block, 0, 0x28u);
+#endif
     G_AtlasBmi = static_cast<BITMAPINFO*>(Block);
     G_AtlasBits = reinterpret_cast<unsigned short*>(static_cast<unsigned char*>(Block) + 0x28);
 

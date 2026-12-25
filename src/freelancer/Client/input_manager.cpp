@@ -13,6 +13,9 @@
 // rounds at the same stores; the two agree except in the last bits of a double.
 
 #include "input_manager.h"
+#ifdef FL_PORT
+#include "SwitchInput.h"
+#endif
 #ifdef FREELANCER_WALK_MODE
 #include "base_walk.h"
 #endif
@@ -50,8 +53,12 @@
 #pragma comment(lib, "dinput8.lib")
 #pragma comment(lib, "dxguid.lib")
 
+#ifndef FL_PORT
 static_assert(sizeof(DIDEVICEOBJECTDATA) == 0x14, "FUN_0041fa10 walks 0x14-byte records");
+#endif
+#ifndef FL_PORT
 static_assert(sizeof(DIMOUSESTATE2) == 0x14, "FUN_0041fd90 reads 0x14 bytes into +0x2c");
+#endif
 
 namespace
 {
@@ -168,7 +175,9 @@ namespace
         float Fps;              // +0x68 "anim" [2]
         TString<32> AnimName;   // +0x6c "anim" [0] -- a printf format taking the frame
     };
+#ifndef FL_PORT
     static_assert(sizeof(FMouseCursor) == 0x90, "FUN_0041df30 allocates 0x90 bytes");
+#endif
 
     // FUN_0041e550. Fps (+0x68) is not written by retail; operator new leaves it as it finds it.
     // The port zeroes it -- it is read only after "anim" has stored it (FUN_0041dae0 tests
@@ -878,7 +887,8 @@ namespace
                 continue;
 
             char const* const Nickname = Reader.get_value_string(0);
-            FMouseCursor* const Cursor = static_cast<FMouseCursor*>(operator new(0x90));
+            FMouseCursor* const Cursor =
+                static_cast<FMouseCursor*>(operator new(sizeof(FMouseCursor)));
             CursorConstruct(Cursor);
             Cursor->Name = Nickname; // FUN_00420750
 
@@ -977,6 +987,14 @@ void ClientInputOnFocusGained()
     EnsureDevice();
     SetActive(true);
     G_bInputActive = true;
+#ifdef FL_PORT
+    if (G_CursorX == 0 && G_CursorY == 0 && G_RenderSurfaceWidth > 0 && G_RenderSurfaceHeight > 0)
+    {
+        G_CursorX = static_cast<int>(G_RenderSurfaceWidth) / 2;
+        G_CursorY = static_cast<int>(G_RenderSurfaceHeight) / 2;
+        flinput::SwitchInput::Instance().SetCursorPos(G_CursorX, G_CursorY);
+    }
+#endif
 }
 
 void ClientInputOnFocusLost()
@@ -1016,6 +1034,14 @@ void MouseSetEnabled(bool bEnable, int Width, int Height, bool bFullscreen)
     EnsureDevice();
     SetActive(true);
     G_bInputActive = true;
+#ifdef FL_PORT
+    if (G_CursorX == 0 && G_CursorY == 0 && G_RenderSurfaceWidth > 0 && G_RenderSurfaceHeight > 0)
+    {
+        G_CursorX = static_cast<int>(G_RenderSurfaceWidth) / 2;
+        G_CursorY = static_cast<int>(G_RenderSurfaceHeight) / 2;
+        flinput::SwitchInput::Instance().SetCursorPos(G_CursorX, G_CursorY);
+    }
+#endif
 }
 
 void MouseDispatchEvents()
@@ -1089,6 +1115,17 @@ void MouseFrameUpdate()
         G_Mouse.Flags = static_cast<unsigned char>((G_Mouse.Flags & ~kMouseAcquired) |
                                                    (bRead ? kMouseAcquired : 0));
 
+#ifdef FL_PORT
+        {
+            auto& sw = flinput::SwitchInput::Instance();
+            if (sw.GetLastSource() == flinput::InputSource::Touch)
+            {
+                G_CursorX = sw.GetCursorX();
+                G_CursorY = sw.GetCursorY();
+            }
+        }
+#endif
+
         int const Dx = G_CursorX - StartX;
         int const Dy = G_CursorY - StartY;
         int Wheel = G_CursorZ - StartZ;
@@ -1106,6 +1143,9 @@ void MouseFrameUpdate()
             G_Mouse.bMoved = true;
             if (ClampOrRelease(Dx, Dy))
                 SetActive(false);
+#ifdef FL_PORT
+            flinput::SwitchInput::Instance().SetCursorPos(G_CursorX, G_CursorY);
+#endif
             QueueMoveEvent();
         }
 

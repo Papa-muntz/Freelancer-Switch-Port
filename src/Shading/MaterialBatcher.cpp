@@ -312,7 +312,9 @@ FMaterialBatcher::~FMaterialBatcher()
     RpIndexBuffer = nullptr;
 }
 
+#if defined(_M_IX86) || (defined(_WIN32) && !defined(FL_PORT))
 static_assert(offsetof(FMaterialBatcher, Library) == 0x04, "IMaterialLibrary at Batcher+4");
+#endif
 
 GENRESULT DACOM_API FMaterialBatcher::QueryInterface(const char* Iid, void** Out)
 {

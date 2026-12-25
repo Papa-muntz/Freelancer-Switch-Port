@@ -88,7 +88,9 @@ struct FRenderPluginDesc
     IEngine* Engine;            // +0x0C DAT_06c37d4c
 };
 
+#if defined(_M_IX86) || (defined(_WIN32) && !defined(FL_PORT))
 static_assert(sizeof(FRenderPluginDesc) == 0x10, "render plugin AGGDESC 0x10");
+#endif
 
 struct FPluginNode
 {
@@ -167,21 +169,23 @@ struct FVmeshKey
     unsigned long Crc;
 };
 
+#if defined(_M_IX86) || (defined(_WIN32) && !defined(FL_PORT))
 static_assert(offsetof(FVmeshData, Group) == 0x28, "VMeshData+0x28 group");
 static_assert(offsetof(FVmeshData, Header) == 0x34, "VMeshData+0x34 header");
 static_assert(sizeof(FVmeshData) == 0x38, "VMeshData 0x38");
 static_assert(sizeof(FVmeshGroup) == 0x28, "VMesh group 0x28");
+#endif
 
 // FDUMP(Flags, "%s(%d) : <severity>:General:%s", File, Line, Message) exactly as retail pushes it.
 void RendCompFdumpAt(int Flags, const char* File, int Line, const char* Message);
 bool RendCompIidEqual(const char* Left, const char* Right);
 
-int FileOpenNode(void* File, const char* Name);
-int FileClose(void* File, int Handle);
-int FileRead(void* File, int Handle, void* Buffer, unsigned long Size, unsigned long* ReadOut);
-unsigned long FileGetSize(void* File, int Handle);
+intptr_t FileOpenNode(void* File, const char* Name);
+int FileClose(void* File, intptr_t Handle);
+int FileRead(void* File, intptr_t Handle, void* Buffer, unsigned long Size, unsigned long* ReadOut);
+unsigned long FileGetSize(void* File, intptr_t Handle);
 int FileGetCurrentPath(void* File, char* Out, unsigned long MaxChars);
-int FileOpenByName(void* File, const char* ChildName);
+intptr_t FileOpenByName(void* File, const char* ChildName);
 // FUN_06c24980: the 0x34 FileSystem descriptor (Path, "FileSystem", GENERIC_READ, share 1,
 // OPEN_EXISTING, 0x8000080, +0x30 = -1).
 FFileSystemDesc* FileDescInit(FFileSystemDesc* Desc, const char* Path, const char* ComponentName);

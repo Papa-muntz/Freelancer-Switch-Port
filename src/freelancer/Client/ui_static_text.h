@@ -37,6 +37,12 @@ public:
     float LocalHeight;              // +0xf0 -- payload +0x04
 };
 
+#ifndef FL_PORT
 static_assert(sizeof(UiStaticText) == 0xf4, "retail UIStaticText is 0xf4 bytes");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(UiStaticText, LocalWidth) == 0xec, "UIStaticText +0xec");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(UiStaticText, LocalHeight) == 0xf0, "UIStaticText +0xf0");
+#endif

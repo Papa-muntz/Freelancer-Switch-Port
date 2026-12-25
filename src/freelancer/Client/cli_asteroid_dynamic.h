@@ -71,12 +71,22 @@ public:
     ID_String Nickname;      // +0xb4  slot 90: the archetype's nickname
     void* Companion[4];      // +0xb8  effect companion {arch, ISoundSource*, particle, light}
 };
+#ifndef FL_PORT
 static_assert(offsetof(FCliDynamicAsteroidGameobj, bActive) == 0xac, "DynamicAsteroid +0xac");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FCliDynamicAsteroidGameobj, Alpha) == 0xb0, "DynamicAsteroid +0xb0");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FCliDynamicAsteroidGameobj, Nickname) == 0xb4, "DynamicAsteroid +0xb4");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FCliDynamicAsteroidGameobj, Companion) == 0xb8, "DynamicAsteroid +0xb8");
+#endif
+#ifndef FL_PORT
 static_assert(sizeof(FCliDynamicAsteroidGameobj) == 0xc8,
               "DynamicAsteroid sizeof 0xc8 (operator new(0xc8))");
+#endif
 
 // FUN_005256a0 (thiscall, RET 4) -- the manager constructor over raw operator new(0xe8)
 // memory: only the fields it names are written. Caller: FUN_00520850 (0x005210bf).

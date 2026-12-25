@@ -35,6 +35,7 @@ struct FBatchRecord
     FBatchRecord();
 };
 
+#if defined(_M_IX86) || (defined(_WIN32) && !defined(FL_PORT))
 static_assert(sizeof(FBatchRecord) == 0xF0, "retail batch payload size 0xF0");
 static_assert(offsetof(FBatchRecord, Context) == 4, "queued context starts at +4");
 static_assert(sizeof(FMaterialSubmitContext) == 0x24, "queued context is nine words");
@@ -47,6 +48,7 @@ static_assert(sizeof(FVbListing) == 12 && sizeof(FIbScratch) == 8, "queued listi
 static_assert(offsetof(FBatchRecord, VertexBufferListing) == 0xCC, "owned VB listing +0xCC");
 static_assert(offsetof(FBatchRecord, IndexBufferScratch) == 0xD8, "owned IB scratch +0xD8");
 static_assert(offsetof(FBatchRecord, Flags) == 0xE0, "flags follow optional snapshots");
+#endif
 
 struct FBatchQueuedRecord
 {

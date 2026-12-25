@@ -93,6 +93,17 @@ bool FlmLookupIdValue(int Id, void** Out);
 struct I3DMathEngine;
 I3DMathEngine* FlmCreateMathEngine();
 
+struct FFlmTextureSlot
+{
+    char* Name;                // retail +0x00
+    int PlaybackGroupId;       // retail +0x04
+    unsigned long Handle;      // retail +0x08
+    unsigned long TexCoord;    // retail +0x1C (Block[7])
+    unsigned long AddressU;    // retail +0x20 (Block[8])
+    unsigned long AddressV;    // retail +0x24 (Block[9])
+    unsigned char SingleFrame; // retail +0x28
+};
+
 class FMaterialImpl : public IMaterial
 {
 public:
@@ -167,8 +178,8 @@ private:
                                      unsigned long IbStart, unsigned long IndexSpan,
                                      unsigned long Flags);
 
-    void ApplyTssFromTextureBlock(unsigned long Stage, const unsigned long* Block);
-    unsigned long TextureHandleAt(const unsigned long* Block) const;
+    void ApplyTssFromTextureBlock(unsigned long Stage, const FFlmTextureSlot* Block);
+    unsigned long TextureHandleAt(const FFlmTextureSlot* Block) const;
     bool ContextWantsColorVertex(void* Context) const;
     float CompareField2C() const;
 
@@ -193,7 +204,7 @@ private:
     IVertexBufferManager* VertexBufferManager_;
     IRPDraw* RpDraw_;
     IMaterialLibrary* MaterialLibrary_;
-    unsigned long* TextureBlock_;
+    FFlmTextureSlot* TextureBlock_;
     float MaterialBlock_[17];
     unsigned char Flag64_;
     unsigned char Flag65_;

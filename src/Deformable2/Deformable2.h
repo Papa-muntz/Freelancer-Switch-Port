@@ -52,7 +52,9 @@ struct FUtfHeader
     unsigned long Pad34;
 };
 
+#ifndef FL_PORT
 static_assert(sizeof(FUtfHeader) == 0x38, "UTF header must be 0x38");
+#endif
 
 // FUN_065f3e80 / FUN_065f36c0 FileSystem AGGDESC 0x34
 // FileSystem desc and IFileSystem itself come from ReadFile.dll's published ABI
@@ -74,7 +76,9 @@ struct FFaceGroup
     unsigned long UvBoneIndex; // +0x20 FUN_065f7590: -1 none; 0 = EyeMaterial
 };
 
+#ifndef FL_PORT
 static_assert(sizeof(FFaceGroup) == 0x24, "face group must be 0x24");
+#endif
 
 // FUN_065f8480 zip of 9 Geometry streams. Draw lookup by BoneId, not vertex UV offset.
 struct FUvDeformRecord
@@ -121,7 +125,9 @@ struct FSkinVertex
     FSkinPair* Pairs;
 };
 
+#ifndef FL_PORT
 static_assert(sizeof(FSkinVertex) == 8, "skin vertex must be 8");
+#endif
 
 // FUN_065f89e0 / FUN_065f96b0: per-bone std::vector<ushort> of vertex indices (invert, not skin apply).
 struct FBoneVertexList
@@ -133,7 +139,9 @@ struct FBoneVertexList
     unsigned short* CapacityEnd;
 };
 
+#ifndef FL_PORT
 static_assert(sizeof(FBoneVertexList) == 0x10, "bone vertex list must be 0x10");
+#endif
 
 // FUN_065f75f0: per-vertex vector<uint> of Point_indices slots (mesh+0x64).
 struct FVertexRemapList
@@ -144,7 +152,9 @@ struct FVertexRemapList
     unsigned int* CapacityEnd;
 };
 
+#ifndef FL_PORT
 static_assert(sizeof(FVertexRemapList) == 0x10, "vertex remap list must be 0x10");
+#endif
 
 struct FDeformPart;
 struct FLodHolder;
@@ -221,6 +231,7 @@ struct FMeshArchetype : FDeformMesh
     float SphereRadius;         // +0x80
 };
 
+#ifndef FL_PORT
 static_assert(sizeof(FMeshArchetype) == 0x84, "mesh archetype must be 0x84");
 static_assert(offsetof(FMeshArchetype, Field_0x20) == 0x20, "never-written field +20");
 static_assert(offsetof(FMeshArchetype, SkinPairs) == 0x2C, "skin pairs +2C");
@@ -235,6 +246,7 @@ static_assert(offsetof(FMeshArchetype, RemapStart) == 0x64, "vertex remap +64");
 static_assert(offsetof(FMeshArchetype, SphereReady) == 0x71, "sphere cache flag +71");
 static_assert(offsetof(FMeshArchetype, SphereCenter) == 0x74, "sphere center +74");
 static_assert(offsetof(FMeshArchetype, SphereRadius) == 0x80, "sphere radius +80");
+#endif
 
 
 // FUN_065fdcc0 IVMeshLibrary wrapper 0x14. Vtable PTR_LAB_066013dc.
@@ -251,7 +263,9 @@ struct FVmeshWrapper : FDeformMesh
     IVMeshPart* VMeshPart;
 };
 
+#ifndef FL_PORT
 static_assert(sizeof(FVmeshWrapper) == 0x14, "VMesh wrapper must be 0x14");
+#endif
 
 // The EyeMaterial classes (LAB_065fe070 operator new(0x78)) live in EyeMaterial.h/.cpp.
 
@@ -390,8 +404,10 @@ struct FSkeleton
     int RefCount;
 };
 
+#ifndef FL_PORT
 static_assert(sizeof(FSkeleton) == 0x1E88, "skeleton must be 0x1e88");
 static_assert(offsetof(FSkeleton, EngineHandle) == 0x1E80, "skel handle +1e80");
+#endif
 
 // Engine transform callback: local pose, dirty flags and computed world pose.
 struct FBoneRuntime : IInstanceTransform
@@ -422,10 +438,12 @@ struct FBoneRuntime : IInstanceTransform
     unsigned long DACOM_API MarkWorldDirty(void* InInstance) override; // formerly Slot13
 };
 
+#ifndef FL_PORT
 static_assert(sizeof(FBoneRuntime) == 0x70, "bone runtime must be 0x70");
 static_assert(offsetof(FBoneRuntime, LocalTransform) == 0x0C, "bone local transform +0c");
 static_assert(offsetof(FBoneRuntime, Flags) == 0x3C, "bone flag byte +3c");
 static_assert(offsetof(FBoneRuntime, Matrix) == 0x40, "bone world matrix +40");
+#endif
 
 // FUN_065f1550 LOD/skel holder 0x10.
 struct FLodHolder
@@ -438,7 +456,9 @@ struct FLodHolder
     unsigned char AttachSkeleton(FSkeleton* Skel); // formerly AttachLodSkeleton
 };
 
+#ifndef FL_PORT
 static_assert(sizeof(FLodHolder) == 0x10, "LOD holder must be 0x10");
+#endif
 
 // FUN_065f9f00 / FUN_065fadb0: 12-stride Golub SVD (IK Jacobian ≤ 4×3).
 static const int G_SvdMaxDim = 12;
@@ -468,8 +488,10 @@ struct FIkListNode
     FIkListNode* Next; // +0x10
 };
 
+#ifndef FL_PORT
 static_assert(sizeof(FIkListNode) == 0x14, "IK list node must be 0x14");
 static_assert(offsetof(FIkListNode, Extra8) == 0x08, "list node extra +8");
+#endif
 
 // IK event owns its typed channels and serves as their owner callback.
 struct FIkEvent : IChannelOwner
@@ -502,12 +524,14 @@ struct FIkEvent : IChannelOwner
     int JointCount;          // +0x40 FUN_065fb030
 };
 
+#ifndef FL_PORT
 static_assert(sizeof(FIkEvent) == 0x44, "IK event must be 0x44");
 static_assert(offsetof(FIkEvent, JointIds) == 0x08, "IK joints +8");
 static_assert(offsetof(FIkEvent, Flags28) == 0x28, "IK flags +28");
 static_assert(offsetof(FIkEvent, Flags34) == 0x34, "IK flags34 +34");
 static_assert(offsetof(FIkEvent, Damp38) == 0x38, "IK damp +38");
 static_assert(offsetof(FIkEvent, JointCount) == 0x40, "IK joint count +40");
+#endif
 
 // LAB_065fb540 arg4: +0 skip DLS; +0xC joint for +0xC4/+0xD4.
 struct FIkApplyGate
@@ -526,7 +550,9 @@ struct FIkMathDesc
     void* Extra;
 };
 
+#ifndef FL_PORT
 static_assert(sizeof(FIkMathDesc) == 0xC, "3DMathEngine desc must be 0xC");
+#endif
 
 // Material-context VB listing followed by its allocation capacity.
 struct FDeformVbDesc
@@ -543,8 +569,10 @@ struct FDeformIbDesc
     int Capacity;
 };
 
+#ifndef FL_PORT
 static_assert(sizeof(FDeformVbDesc) == 0x10, "part VB descriptor is 0x10");
 static_assert(sizeof(FDeformIbDesc) == 0xC, "part IB descriptor is 0xC");
+#endif
 
 // FUN_065f6720 constructs it (13 zero dwords, then byte +0x30 |= 1).
 struct FDeformPart
@@ -565,10 +593,12 @@ struct FDeformPart
     void Reset(); // formerly DestroyPart
 };
 
+#ifndef FL_PORT
 static_assert(offsetof(FDeformPart, Vb) == 0x14, "part VB descriptor +0x14");
 static_assert(offsetof(FDeformPart, Ib) == 0x24, "part IB descriptor +0x24");
 static_assert(offsetof(FDeformPart, Flags) == 0x30, "part flags +0x30");
 static_assert(sizeof(FDeformPart) == 0x34, "part is 0x34");
+#endif
 
 // Playback notifications forward to the caller-provided channel sink.
 struct FDeformInstance : IChannelSink
@@ -592,6 +622,7 @@ struct FDeformInstance : IChannelSink
                           void* Context) override;                           // LAB_065f52b0
 };
 
+#ifndef FL_PORT
 static_assert(sizeof(FDeformableFactory) == 0x0C, "factory must be 0xC");
 static_assert(sizeof(FDeformableObject) == 0x18, "component must be 0x18");
 static_assert(offsetof(FDeformableObject, Controlling) == 0x08, "deformable Controlling +8");
@@ -620,3 +651,4 @@ static_assert(offsetof(FDeformInstance, ListHead) == 0x0C, "instance list head +
 static_assert(offsetof(FDeformInstance, ListTail) == 0x10, "instance list tail +10");
 static_assert(offsetof(FDeformInstance, Offset20) == 0x20, "instance offset +20");
 static_assert(offsetof(FDeformInstance, Offset24) == 0x24, "instance offset +24");
+#endif

@@ -70,9 +70,21 @@ private:
     UiTextMsgButton& operator=(UiTextMsgButton const&) = delete;
 };
 
+#ifndef FL_PORT
 static_assert(sizeof(UiTextMsgButton) == 0x4c8, "FUN_0059c580 allocates 0x4c8");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(UiTextMsgButton, bInteractive) == 0x498, "UITextMsgButton +0x498");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(UiTextMsgButton, MessageArg) == 0x4a4, "UITextMsgButton +0x4a4");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(UiTextMsgButton, CaptionBodyList) == 0x4a8, "UITextMsgButton +0x4a8");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(UiTextMsgButton, TextBodyList) == 0x4b4, "UITextMsgButton +0x4b4");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(UiTextMsgButton, CaptionAttrs) == 0x4c0, "UITextMsgButton +0x4c0");
+#endif

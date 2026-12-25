@@ -41,7 +41,9 @@ public:
             reinterpret_cast<const char*>(this) + offset_compact_ledge);
     }
 };
+#ifndef FL_PORT
 static_assert(sizeof(IVP_Compact_Ledgetree_Node) == 0x1c, "IVP_Compact_Ledgetree_Node size");
+#endif
 
 // `class`, not `struct`: common_phyarch.h forward-declares it as a class (Ipion's own spelling),
 // and MSVC mangles the two keywords differently.
@@ -60,6 +62,8 @@ public:
             reinterpret_cast<const char*>(this) + offset_ledgetree_root);
     }
 };
+#ifndef FL_PORT
 static_assert(sizeof(IVP_Compact_Surface) == 0x24, "IVP_Compact_Surface header size");
+#endif
 
 #pragma pack(pop)

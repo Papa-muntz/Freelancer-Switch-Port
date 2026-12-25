@@ -13,6 +13,7 @@
 #include "dacom.h"
 
 #include <cstddef>
+#include <cstdint>
 
 // Digital Anvil FileSystem AGGDESC (size 0x30 or 0x34). DALib::OpenData / ReadFile.dll.c.
 struct FFileSystemDesc
@@ -37,8 +38,10 @@ struct FFileSystemDesc
 
 // Callers fill `Size` (0x30 / 0x34 for DOS and UTF, 0x40 for MEM) and the callee reads
 // only that much, so the DOS-sized prefix layout is the invariant that matters.
+#if defined(_M_IX86) || (defined(_WIN32) && !defined(FL_PORT))
 static_assert(offsetof(FFileSystemDesc, Field30) == 0x30, "DOS/UTF desc prefix is 0x34");
 static_assert(sizeof(FFileSystemDesc) == 0x40, "MEM tail extends the desc to 0x40");
+#endif
 
 // File-system instances also expose their component factory.
 struct IFileSystem : IComponentFactory
@@ -62,25 +65,25 @@ struct IFileSystem : IComponentFactory
                                   FILETIME* WriteOut) = 0; // formerly Slot34
     virtual int DACOM_API RejectOperation38(unsigned long A1, unsigned long A2, unsigned long A3,
                                  unsigned long A4) = 0; // formerly Slot38; TODO: original operation contract.
-    virtual int DACOM_API CreateMapping(unsigned long A1, unsigned long A2, unsigned long A3,
+    virtual intptr_t DACOM_API CreateMapping(unsigned long A1, unsigned long A2, unsigned long A3,
                                  unsigned long A4, unsigned long A5, unsigned long A6) = 0; // formerly Slot3C
-    virtual int DACOM_API MapFileView(unsigned long A1, unsigned long A2, unsigned long A3,
+    virtual intptr_t DACOM_API MapFileView(unsigned long A1, unsigned long A2, unsigned long A3,
                                  unsigned long A4, unsigned long A5) = 0; // formerly Slot40
     virtual int DACOM_API UnmapFileView(unsigned long A1) = 0; // formerly Slot44
-    virtual int DACOM_API FindFirst(const char* Pattern, WIN32_FIND_DATAA* FindData) = 0; // formerly Slot48
+    virtual intptr_t DACOM_API FindFirst(const char* Pattern, WIN32_FIND_DATAA* FindData) = 0; // formerly Slot48
     virtual int DACOM_API FindNext(unsigned long Handle, WIN32_FIND_DATAA* FindData) = 0; // formerly Slot4C
     virtual int DACOM_API FindClose(unsigned long Handle) = 0; // formerly Slot50
     virtual int DACOM_API RejectOperation54(const char* Name, unsigned long Extra) = 0; // formerly Slot54; TODO: original operation contract.
     virtual int DACOM_API RejectOperation58(unsigned long A1) = 0; // formerly Slot58; TODO: original operation contract.
     virtual int DACOM_API GetCurrentPath(unsigned long MaxChars, char* Out) = 0;        // +0x5C
-    virtual int DACOM_API OpenNode(const char* Name) = 0;                               // +0x60
+    virtual intptr_t DACOM_API OpenNode(const char* Name) = 0;                               // +0x60
     virtual int DACOM_API RejectOperation64(unsigned long A1) = 0; // formerly Slot64; TODO: original operation contract.
     virtual int DACOM_API RejectOperation68(unsigned long A1, unsigned long A2, unsigned long A3) = 0; // formerly Slot68; TODO: original operation contract.
     virtual int DACOM_API RejectOperation6C(unsigned long A1, unsigned long A2) = 0; // formerly Slot6C; TODO: original operation contract.
     virtual int DACOM_API GetPathAttributes(const char* Path) = 0; // formerly Slot70
     virtual int DACOM_API RejectOperation74(unsigned long A1, unsigned long A2) = 0; // formerly Slot74; TODO: original operation contract.
     virtual int DACOM_API GetFileSystemError() = 0; // formerly Slot78
-    virtual int DACOM_API OpenByDesc(FFileSystemDesc* Desc) = 0;                        // +0x7C
+    virtual intptr_t DACOM_API OpenByDesc(FFileSystemDesc* Desc) = 0;                        // +0x7C
     virtual int DACOM_API GetFilePosition(unsigned long Handle, unsigned long* HighOut) = 0; // formerly Slot80
     virtual void DACOM_API GetFileSysPath(char* Out, unsigned long MaxChars) = 0;       // +0x84
     virtual int DACOM_API GetAccessFlags() = 0; // formerly Slot88

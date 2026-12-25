@@ -47,7 +47,9 @@ namespace
         ::File File;       // +0x14  the exported File class (common_misc.h);
                            //        File.Handle is node +0x94
     };
+#ifndef FL_PORT
     static_assert(sizeof(LogEntry) == 0xA0, "ErrorHandler LogEntry sizeof 0xA0");
+#endif
 
     // Common.dll.c FUN_0630b0d0 @ 0xab0d0 -- default-reset a freshly allocated node.
     void LogEntryResetDefaults(LogEntry* E)

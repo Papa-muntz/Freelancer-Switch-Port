@@ -11,6 +11,9 @@
 #include <cstdio>
 #include <cstring>
 #include <new>
+#ifdef FL_PORT
+#include "fl_vfs.h"
+#endif
 
 extern "C"
 {
@@ -43,7 +46,9 @@ namespace
     };
     FStateGraphStorageTeardown GStateGraphStorageTeardown;
 
+#ifndef FL_PORT
     static_assert(sizeof(IStateGraph) == kStateGraphStride, "IStateGraph stride 0x72c");
+#endif
 }
 
 int CallDacomStricmp(const char* Left, const char* Right);
@@ -62,7 +67,13 @@ void __cdecl pub::StateGraph::Free()
 void __cdecl pub::StateGraph::LoadFromFile(char const* Path)
 {
     // Retail FUN_062df5d0.
+#ifdef FL_PORT
+    char ResolvedPath[512];
+    VFS_ResolvePath(Path, ResolvedPath, sizeof(ResolvedPath));
+    FILE* File = fopen(ResolvedPath, "r");
+#else
     FILE* File = fopen(Path, "r");
+#endif
     if (File == nullptr)
     {
         // .text:062df5f4..062df653.

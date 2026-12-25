@@ -88,7 +88,9 @@ namespace
         FGameobjEffectListHead* Prev;
         void* Companion[4];
     };
+#ifndef FL_PORT
     static_assert(sizeof(FGameobjEffectListHead) == 0x18, "effect list node 0x18");
+#endif
 }
 
 // ===========================================================================
@@ -213,9 +215,11 @@ namespace
     constexpr int kHitEffectSlotCount = 3;
     // 0x0053a022: MOV [ESP+0x14],0x42c80000 -- the replace-by-lowest ceiling, 100.0f.
     constexpr float kHitEffectReplaceCeiling = 100.0f;
+#ifndef FL_PORT
     static_assert(sizeof(FClientGameobj::HitEffects) / sizeof(FClientGameobj::HitEffects[0]) ==
                       kHitEffectSlotCount,
                   "HitEffects holds DAT_00613e60 slots");
+#endif
 
     // The companion of the object's archetype, or null -- CObject::get_archetype called twice
     // with a null test on the object and on the archetype, as 0x00539d27..0x00539d42 and
@@ -474,7 +478,7 @@ unsigned* FClientGameobj::Slot188(unsigned* OutLod, void* Camera, unsigned Cache
     return GameobjSubmitDrawRetail(this, OutLod, Camera, CachedLod, Matrix, Extra);
 }
 
-unsigned FClientGameobj::Slot18c(unsigned* OutB)
+uintptr_t FClientGameobj::Slot18c(unsigned* OutB)
 {
     // LAB_00524e50.
     *OutB = DrawStateB;
@@ -1033,7 +1037,9 @@ namespace
         FEquipFxNode* Prev;
         INotify* Wrapper;
     };
+#ifndef FL_PORT
     static_assert(sizeof(FEquipFxNode) == 0xc, "equip-FX node 0xc");
+#endif
 }
 
 FEquippedFuseList::FEquippedFuseList(unsigned char InAllocatorByte)
@@ -1918,7 +1924,7 @@ void FClientSolarGameobj::Slot170()
     FClientEquippedObj::Slot170();
     FNebulaEffect* const Nebula =
         StarSysFindNebula(&get_position(), reinterpret_cast<float*>(&DrawStateB), nullptr);
-    DrawStateA = static_cast<unsigned>(reinterpret_cast<uintptr_t>(Nebula));
+    DrawStateA = reinterpret_cast<uintptr_t>(Nebula);
 }
 
 void FClientSolarGameobj::update(float Dt)
@@ -2235,7 +2241,7 @@ void FClientSolarGameobj::ReadIni(INI_Reader& Reader)
     // into +0x3c (FUN_005553b0, no hint).
     FNebulaEffect* const Nebula =
         StarSysFindNebula(&get_position(), reinterpret_cast<float*>(&DrawStateB), nullptr);
-    DrawStateA = static_cast<unsigned>(reinterpret_cast<uintptr_t>(Nebula));
+    DrawStateA = reinterpret_cast<uintptr_t>(Nebula);
 }
 
 // ===========================================================================
@@ -3497,10 +3503,10 @@ void FClientShipGameobj::Slot1b8(float Dt)
 
     // 0x00545628..0x00545643: FUN_005553b0(get_position() (vt+0), &+0x3c, hint +0x38) into
     // +0x38.
-    FNebulaEffect* const Hint = reinterpret_cast<FNebulaEffect*>(static_cast<uintptr_t>(DrawStateA));
+    FNebulaEffect* const Hint = reinterpret_cast<FNebulaEffect*>(DrawStateA);
     FNebulaEffect* const Nebula =
         StarSysFindNebula(&get_position(), reinterpret_cast<float*>(&DrawStateB), Hint);
-    DrawStateA = static_cast<unsigned>(reinterpret_cast<uintptr_t>(Nebula));
+    DrawStateA = reinterpret_cast<uintptr_t>(Nebula);
 
     // 0x0054563c..0x0054565f: the clock reloaded; above the period it is reduced on the FPU
     // stack (FSUB / FCOM / TEST AH,0x41 / JZ loops while still greater) and stored once.
@@ -4374,8 +4380,12 @@ void FClientShipGameobj::AirlockIn(Vector const& Pos, Matrix const& Orient)
 
 // The launch camera's stack Csys: Matrix at +0x10, Vector at +0x34 of the frame, i.e. the
 // orientation followed directly by the position -- FUN_0054bb90's twelve floats.
+#ifndef FL_PORT
 static_assert(offsetof(Transform, Translation) == 0x24, "Csys12: position after 3x3");
+#endif
+#ifndef FL_PORT
 static_assert(sizeof(Transform) == 0x30, "Csys12: twelve floats");
+#endif
 
 void FClientShipGameobj::LaunchFromDock(FClientGameobj* DockGo, int LaunchIndex)
 {
@@ -4769,7 +4779,7 @@ namespace
             return;
         FNebulaEffect* const Nebula = StarSysFindNebula(
             &Self->get_position(), reinterpret_cast<float*>(&Self->DrawStateB), nullptr);
-        Self->DrawStateA = static_cast<unsigned>(reinterpret_cast<uintptr_t>(Nebula));
+        Self->DrawStateA = reinterpret_cast<uintptr_t>(Nebula);
         Self->Field_0x34 = 1.0f;
     }
 
@@ -5197,7 +5207,7 @@ void FClientLootGameobj::Slot170()
     // 0x0053e677..0x0053e68c: FUN_005553b0(&get_position(), &DrawStateB, 0) into DrawStateA.
     FNebulaEffect* const Nebula =
         StarSysFindNebula(&get_position(), reinterpret_cast<float*>(&DrawStateB), nullptr);
-    DrawStateA = static_cast<unsigned>(reinterpret_cast<uintptr_t>(Nebula));
+    DrawStateA = reinterpret_cast<uintptr_t>(Nebula);
 }
 
 void FClientLootGameobj::update(float Dt)

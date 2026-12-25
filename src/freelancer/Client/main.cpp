@@ -5,6 +5,9 @@
 // Author: Giperion.
 
 #include "client_cliobj.h"     // FlushMaterialCache (FUN_0041b150)
+#ifdef __SWITCH__
+#include <unistd.h>
+#endif
 #include "msvcrt_compat.h" // MsvcrtAtoi: retail MSVCRT.DLL wraps mod 2^32, the UCRT saturates
 #include "client_frame_tick.h"
 #include "client_ime_focus.h" // ReleaseClientIMEFocus (FUN_005641d0)
@@ -80,6 +83,7 @@ namespace
 
     // FUN_005a5390 (.text:005a5390-005a54dd): run "dxdiag.exe <temp>\dxdiag.txt", wait up to 60 s
     // and, unless it timed out, append the report path to G_CrashReportFiles.
+#ifndef FL_PORT
     void AppendDxDiagReport()
     {
         STARTUPINFOA StartupInfo;
@@ -115,6 +119,7 @@ namespace
         CloseHandle(ProcessInfo.hProcess);
         CloseHandle(ProcessInfo.hThread);
     }
+#endif
 
     // FUN_005a54e0 (.text:005a54e0-005a5909), the unhandled-exception filter FUN_005a5910
     // installs. Breakpoint (0x80000003) and single-step (0x80000004) are left to the next handler.
@@ -129,14 +134,22 @@ namespace
             return 0;
 
         // 0x005a552d..0x005a5555: guarded by its own __try with a filter that returns 1.
+#if defined(_MSC_VER)
         __try
+#endif
         {
             CDPServer::CrashCleanup();
         }
+#if defined(_MSC_VER)
         __except (EXCEPTION_EXECUTE_HANDLER)
         {
         }
+#endif
 
+#ifdef FL_PORT
+        ErrorHandler::deactivate();
+        return Result;
+#else
         SECURITY_ATTRIBUTES Security;
         Security.lpSecurityDescriptor = nullptr;
         Security.nLength = 0xc;
@@ -285,6 +298,7 @@ namespace
         }
         CloseHandle(Mapping);
         return Result;
+#endif
     }
 
     // FUN_005a5910 (.text:005a5910-005a593c).
@@ -321,6 +335,7 @@ namespace
         while (ShowCursor(TRUE) < 0)
         {
         }
+        std::fprintf(stderr, "[FatalError] Id=0x%x Text=%s\n", Id, Text ? Text : "(null)");
         MessageBoxW(g_client.window, Message, Caption, 0x10030);
         exit(1);
     }
@@ -402,6 +417,7 @@ namespace
         while (ShowCursor(TRUE) < 0)
         {
         }
+        std::fprintf(stderr, "[EulaLoadFailureExit]\n");
         MessageBoxW(g_client.window, Message, Caption, 0x10030);
         exit(1);
     }
@@ -410,6 +426,9 @@ namespace
     // probe (0x005b30bc). False (EBUEula returned 0) makes WinMain return 1.
     bool RunEulaGate()
     {
+#ifdef FL_PORT
+        return true;
+#else
         // 0x005b2d6c..0x005b2d8e: "..\EBUEula.dll", then "EBUEula.dll"; neither -> fatal box.
         HMODULE Eula = LoadLibraryA("..\\EBUEula.dll");
         if (Eula == nullptr)
@@ -441,6 +460,7 @@ namespace
         // 0x005b2f36..0x005b2f44: FreeLibrary, then SETNZ on the result.
         FreeLibrary(Eula);
         return Result != 0;
+#endif
     }
 
     // FUN_005b0b00 -- the assert callback WinMain hands ErrorHandler::activate. In a fullscreen
@@ -689,7 +709,9 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE /*prev*/, LPSTR cmd, int /*show
 
     // The whole body runs under a frame handler (scope table .rdata:005e6de0) whose filter
     // (0x005b33a9) drops the render device and shows the cursor, then lets the exception go on.
+#if defined(_MSC_VER)
     __try
+#endif
     {
         // 0x005b2f87..0x005b2fac: the retail single-instance guard (named mutex; null handle or
         // ERROR_ALREADY_EXISTS 0xb7 -> return 1). DEVIATION (deviations.md "Client: single-instance
@@ -706,16 +728,27 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE /*prev*/, LPSTR cmd, int /*show
 
         char ModulePath[MAX_PATH];
         GetModuleFileNameA(nullptr, ModulePath, MAX_PATH);
+#if !defined(__SWITCH__)
         char Drive[_MAX_DRIVE];
         char Dir[_MAX_DIR];
         _splitpath(ModulePath, Drive, Dir, nullptr, nullptr);
         char Folder[MAX_PATH];
         _makepath(Folder, Drive, Dir, nullptr, nullptr);
         SetCurrentDirectoryA(Folder);
+#endif
 
         // Retail probes ..\DATA after the chdir above (DebugASan runs from binasan\, a sibling of bin\).
-        if (_access("..\\DATA\\CHARACTERS\\ANIMATIONS\\FACIALMALE.ANM", 0) != 0)
+        // On Switch/portable layouts, DATA may live directly in the app folder.
+#ifdef FL_PORT
+        std::fprintf(stderr, "[Boot] Checking DATA...\n");
+#endif
+        if (_access("..\\DATA\\CHARACTERS\\ANIMATIONS\\FACIALMALE.ANM", 0) != 0 &&
+            _access("DATA\\CHARACTERS\\ANIMATIONS\\FACIALMALE.ANM", 0) != 0)
         {
+#ifdef __SWITCH__
+            std::fprintf(stderr, "[Switch] ERROR: Missing DATA/CHARACTERS/ANIMATIONS/FACIALMALE.ANM\n");
+            return 1;
+#else
             STARTUPINFOA StartupInfo;
             memset(&StartupInfo, 0, sizeof(StartupInfo));
             StartupInfo.cb = 0x44;
@@ -728,6 +761,7 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE /*prev*/, LPSTR cmd, int /*show
                 CloseHandle(ProcessInfo.hThread);
             }
             return 1;
+#endif
         }
 
         // 0x005b30bc..0x005b30df: FUN_005b2d60, the EULA gate; declined -> return EDI, which
@@ -764,13 +798,43 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE /*prev*/, LPSTR cmd, int /*show
         FClientCommandLine CommandLine;
         CommandLine.Parse(cmd);
         ApplyClientCommandLineFlags(&CommandLine);
+#ifdef FL_PORT
+        std::fprintf(stderr, "[Boot] LoadStartupConfig...\n");
+#ifdef __SWITCH__
+        fsync(fileno(stderr));
+#endif
+#endif
         LoadStartupConfig(&g_display, &CommandLine);
+#ifdef FL_PORT
+        std::fprintf(stderr, "[Boot] ini_path=%s data_path=%s\n", g_display.ini_path.c_str(), g_display.data_path.c_str());
+#ifdef __SWITCH__
+        fsync(fileno(stderr));
+#endif
+#endif
         ErrorHandler::activate(g_display.ini_path.c_str(), ClientAssertHandler);
+#ifdef FL_PORT
+        std::fprintf(stderr, "[Boot] ErrorHandler::activate OK\n");
+#ifdef __SWITCH__
+        fsync(fileno(stderr));
+#endif
+#endif
         OpenSpewLog();
+#ifdef FL_PORT
+        std::fprintf(stderr, "[Boot] OpenSpewLog OK\n");
+#ifdef __SWITCH__
+        fsync(fileno(stderr));
+#endif
+#endif
         // FUN_005a82d0(&CommandLine, ini path): [Freelancer] local_server / AppGUID, [ListServer]
         // hostname / port and [Login] name / pwd / char into the connect context. The command
         // line argument is not read.
         G_LoginMgr.LoadConfig(g_display.ini_path.c_str());
+#ifdef FL_PORT
+        std::fprintf(stderr, "[Boot] G_LoginMgr.LoadConfig OK\n");
+#ifdef __SWITCH__
+        fsync(fileno(stderr));
+#endif
+#endif
         if (G_bFpExceptionTrap)
             SetFpuExceptionTrap(true);
 
@@ -788,18 +852,50 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE /*prev*/, LPSTR cmd, int /*show
         WindowClass.lpszClassName = ClassName;
         RegisterClassA(&WindowClass);
 
+#ifdef FL_PORT
+        std::fprintf(stderr, "[Boot] CreateGameWindow...\n");
+#ifdef __SWITCH__
+        fsync(fileno(stderr));
+#endif
+#endif
         g_client.window = CreateGameWindow(ClassName, &g_display, "Freelancer");
         ShowCursor(FALSE);
 
+#ifdef FL_PORT
+        std::fprintf(stderr, "[Boot] InitializeEngine...\n");
+#ifdef __SWITCH__
+        fsync(fileno(stderr));
+#endif
+#endif
         if (InitializeEngine(&CommandLine))
         {
+#ifdef FL_PORT
+            std::fprintf(stderr, "[Boot] InitializeEngine OK! Entering main loop.\n");
+#ifdef __SWITCH__
+            fsync(fileno(stderr));
+#endif
+#endif
             ClientNoteEngineReady(); // DAT_0067ecc8 = 1; FUN_00471f30(0) if a close came early
 
             // 0x005b3324..0x005b3330: FUN_005b2a30(FUN_005b20a0(), nullptr) into DAT_0067ecac.
             g_client.current_state = EnterClientState(ComputeInitialEnvironment(), nullptr);
+#ifdef FL_PORT
+            std::fprintf(stderr, "[Boot] EnterClientState OK (%p), RegisterAcceleratorGroup...\n",
+                         static_cast<void*>(g_client.current_state));
+#ifdef __SWITCH__
+            fsync(fileno(stderr));
+#endif
+#endif
 
             RegisterAcceleratorGroup("IDR_ALWAYS_PRESENT"); // FUN_00577490
+#ifdef FL_PORT
+            std::fprintf(stderr, "[Boot] Entering frame loop...\n");
+#ifdef __SWITCH__
+            fsync(fileno(stderr));
+#endif
+#endif
 
+            bool bLoggedFirstFrame = false;
             for (;;)
             {
                 UpdateClientTiming();                              // FUN_005b2360
@@ -808,13 +904,25 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE /*prev*/, LPSTR cmd, int /*show
                     break;
                 if (ClientPresentAllowed())                        // DAT_00615ba8
                     TickClientFrame(DeltaSeconds);                 // FUN_005b2890
+                if (!bLoggedFirstFrame)
+                {
+                    bLoggedFirstFrame = true;
+#ifdef FL_PORT
+                    std::fprintf(stderr, "[Boot] First frame ticked OK!\n");
+#ifdef __SWITCH__
+                    fsync(fileno(stderr));
+#endif
+#endif
+                }
             }
         }
     }
+#if defined(_MSC_VER)
     __except (ClientWinMainFilter())
     {
         // 0x005b33c7: unreachable, the filter never accepts.
     }
+#endif
 
     // Retail WinMain returns straight away; the mutex is left to process exit and the teardown
     // runs from atexit (ClientAtExitTeardown).

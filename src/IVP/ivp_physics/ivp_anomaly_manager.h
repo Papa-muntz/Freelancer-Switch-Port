@@ -98,11 +98,21 @@ public:
     float   MaxAngularVelocityPerPsi;   // +0x10: 1.5707964f (pi/2)
 };
 
+#ifndef FL_PORT
 static_assert(sizeof(IVP_Anomaly_Limits) == 0x14, "IVP_Anomaly_Limits size must be 0x14 (operator_new(0x14) at Common.dll.txt:420159)");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(IVP_Anomaly_Limits, bDeleteOnEnvironmentDelete) == 0x04, "IVP_Anomaly_Limits+0x04");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(IVP_Anomaly_Limits, MaxVelocity) == 0x08, "IVP_Anomaly_Limits+0x08");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(IVP_Anomaly_Limits, MaxCollisionsPerPsi) == 0x0C, "IVP_Anomaly_Limits+0x0C");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(IVP_Anomaly_Limits, MaxAngularVelocityPerPsi) == 0x10, "IVP_Anomaly_Limits+0x10");
+#endif
 
 // ----------------------------------------------------------------------------
 // IVP_Anomaly_Manager -- retail ctor FUN_06360eb0 (decomp-tracker item 3420),
@@ -201,5 +211,9 @@ public:
     int32_t bDeleteOnEnvironmentDelete; // +0x04: ctor argument, 1 for the Environment-owned singleton
 };
 
+#ifndef FL_PORT
 static_assert(sizeof(IVP_Anomaly_Manager) == 0x08, "IVP_Anomaly_Manager size must be 0x8 (operator_new(0x8) at Common.dll.txt:420138)");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(IVP_Anomaly_Manager, bDeleteOnEnvironmentDelete) == 0x04, "IVP_Anomaly_Manager+0x04");
+#endif

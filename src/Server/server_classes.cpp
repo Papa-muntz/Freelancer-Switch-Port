@@ -2156,7 +2156,14 @@ static void PlayerDB_LeaveSystem(PlayerData& Slot, unsigned int SessionId) {
     // system id (from IBase::SystemId, the base's `system` key in universe.ini)
     // has no SysMap entry -- check universe.ini data. See THE MISS ARM above;
     // retail faults at .text:06d0874c. Do not fix: user decision 2026-09-24.
+#ifdef FL_PORT
+    if (It == SysDB::SysMap.end()) {
+        return;
+    }
+    StarSystem& System = It->second;
+#else
     StarSystem& System = It._Ptr->_Myval.second; // KNOWN CRASH on SysMap miss, see above
+#endif
 
     System.remove_player(SessionId);                               // FUN_06d08740
 
@@ -6055,6 +6062,14 @@ SERVER_API ChatHookFn g_pSystemChatHook = nullptr;    // RVA 0xAF60C
 unsigned int StarSystem::count_players(unsigned int ExcludeId) const
 {
     unsigned int Count = 0;
+#ifdef FL_PORT
+    SystemPlayerNode const* const Sentinel = static_cast<SystemPlayerNode const*>(PlayerListHead);
+    for (SystemPlayerNode const* Node = Sentinel->Next; Node != Sentinel; Node = Node->Next) {
+        if (Node->View.PlayerId != ExcludeId) {
+            Count++;
+        }
+    }
+#else
     // PlayerListHead at this+0x0C is a pointer to the list sentinel
     unsigned int const* Sentinel = reinterpret_cast<unsigned int const*>(
         *reinterpret_cast<void* const*>(
@@ -6073,6 +6088,7 @@ unsigned int StarSystem::count_players(unsigned int ExcludeId) const
         // Advance to next node: node = *node (first dword = next pointer)
         Node = reinterpret_cast<unsigned int const*>(*Node);
     }
+#endif
     return Count;
 }
 

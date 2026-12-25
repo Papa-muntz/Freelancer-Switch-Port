@@ -480,6 +480,7 @@ struct FRandomMissionGenerator : private FRmGeneratorRegistration
 {
     bool bLoaded;                               // +0x04 set at the end of Load
     bool bLinked;                               // +0x05 set at the end of FUN_06f9dd50
+    bool bTablesLoaded;                         // deferred static INI tables loaded after DALib::OpenData()
     unsigned int RootNodeId;                    // +0x08 -1 in ctor/dtor; FUN_06f9dd50
     std::vector<unsigned int> LeafNodeIds;      // +0x0c (alloc byte) / +0x10..+0x18
                                                 //       implemented nodes without children
@@ -487,6 +488,7 @@ struct FRandomMissionGenerator : private FRmGeneratorRegistration
                                                 //       (insert FUN_06fa0e70, unsigned keys)
 
     FRandomMissionGenerator();                  // FUN_06f9d550
+    void EnsureStaticTablesLoaded();            // deferred loader for RandomMissions\*.ini
     virtual ~FRandomMissionGenerator();         // FUN_06f9d970 / sdtor FUN_06f9d880
     virtual void Load(INI_Reader* Reader);      // FUN_06f9ecb0
     // Slot 2, LAB_06f9f600: +0x04 / +0x05 = 0, RootNodeId = -1, the leaf ids and the node map

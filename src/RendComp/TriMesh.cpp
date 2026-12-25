@@ -47,9 +47,9 @@ void TriMeshStreamCopy(const FRpVertexStream* Source, FRpVertexStream* Dest, uns
         Dest->Base = nullptr;
     if (Source->IndexArray != nullptr)
     {
-        void* Indices = new unsigned char[IndexCount * 4];
+        void* Indices = new unsigned char[IndexCount * sizeof(unsigned long)];
         Dest->IndexArray = (unsigned long*)Indices;
-        std::memcpy(Indices, Source->IndexArray, IndexCount * 4);
+        std::memcpy(Indices, Source->IndexArray, IndexCount * sizeof(unsigned long));
     }
     else
         Dest->IndexArray = nullptr;
@@ -401,7 +401,7 @@ static GENRESULT TriMeshReadString(IFileSystem* File, const char* Name, unsigned
     FFileSystemDesc Desc;
     FileDescInit(&Desc, Name, "FileSystem");
     int bOk = 0;
-    const int Handle = File->OpenByDesc(&Desc);
+    const intptr_t Handle = File->OpenByDesc(&Desc);
     if (Handle != -1)
     {
         unsigned long Length = File->GetSize((unsigned long)Handle, 0);
@@ -425,15 +425,15 @@ static GENRESULT TriMeshReadInt(IFileSystem* File, const char* Name, unsigned lo
     FFileSystemDesc Desc;
     FileDescInit(&Desc, Name, "FileSystem");
     int bOk = 0;
-    const int Handle = File->OpenByDesc(&Desc);
+    const intptr_t Handle = File->OpenByDesc(&Desc);
     if (Handle != -1)
     {
-        unsigned long Value = 0;
+        uint32_t Value = 0;
         unsigned long ReadCount = 0;
         if (File->Read((unsigned long)Handle, &Value, 4, &ReadCount, 0) != 0 && ReadCount == 4)
         {
             bOk = 1;
-            *Out = Value;
+            *Out = static_cast<unsigned long>(Value);
         }
         File->CloseFile((unsigned long)Handle);
     }
@@ -446,7 +446,7 @@ static GENRESULT TriMeshReadFloat(IFileSystem* File, const char* Name, float* Ou
     FFileSystemDesc Desc;
     FileDescInit(&Desc, Name, "FileSystem");
     int bOk = 0;
-    const int Handle = File->OpenByDesc(&Desc);
+    const intptr_t Handle = File->OpenByDesc(&Desc);
     if (Handle != -1)
     {
         float Value = 0.0f;
@@ -471,7 +471,7 @@ static GENRESULT TriMeshReadArray(IFileSystem* File, const char* Name, unsigned 
     FFileSystemDesc Desc;
     FileDescInit(&Desc, Name, "FileSystem");
     int Result = 0;
-    const int Handle = File->OpenByDesc(&Desc);
+    const intptr_t Handle = File->OpenByDesc(&Desc);
     if (Handle != -1)
     {
         const unsigned long Size = File->GetSize((unsigned long)Handle, 0);
@@ -1300,7 +1300,7 @@ int DACOM_API FTriMeshArch::AddFaceGroupChannels(unsigned long Flags)
         Result = 0;
         if (Desc->Position.IndexArray == nullptr)
         {
-            Desc->Position.IndexArray = (unsigned long*)new unsigned char[Desc->SrcCount * 4];
+            Desc->Position.IndexArray = (unsigned long*)new unsigned char[Desc->SrcCount * sizeof(unsigned long)];
             Desc->SrcFvf |= 0x2;
         }
     }
@@ -1309,7 +1309,7 @@ int DACOM_API FTriMeshArch::AddFaceGroupChannels(unsigned long Flags)
         Result = 0;
         if (Desc->Normal.IndexArray == nullptr)
         {
-            Desc->Normal.IndexArray = (unsigned long*)new unsigned char[Desc->SrcCount * 4];
+            Desc->Normal.IndexArray = (unsigned long*)new unsigned char[Desc->SrcCount * sizeof(unsigned long)];
             Desc->SrcFvf |= 0x10;
         }
     }
@@ -1318,7 +1318,7 @@ int DACOM_API FTriMeshArch::AddFaceGroupChannels(unsigned long Flags)
         Result = 0;
         if (Desc->Tex[0].IndexArray == nullptr)
         {
-            Desc->Tex[0].IndexArray = (unsigned long*)new unsigned char[Desc->SrcCount * 4];
+            Desc->Tex[0].IndexArray = (unsigned long*)new unsigned char[Desc->SrcCount * sizeof(unsigned long)];
             Desc->SrcFvf = (Desc->SrcFvf & 0xFFFFF1FF) | 0x100;
         }
     }
@@ -1327,7 +1327,7 @@ int DACOM_API FTriMeshArch::AddFaceGroupChannels(unsigned long Flags)
         Result = 0;
         if (Desc->Tex[1].IndexArray == nullptr)
         {
-            Desc->Tex[1].IndexArray = (unsigned long*)new unsigned char[Desc->SrcCount * 4];
+            Desc->Tex[1].IndexArray = (unsigned long*)new unsigned char[Desc->SrcCount * sizeof(unsigned long)];
             Desc->SrcFvf = (Desc->SrcFvf & 0xFFFFF2FF) | 0x200;
         }
     }
@@ -1336,7 +1336,7 @@ int DACOM_API FTriMeshArch::AddFaceGroupChannels(unsigned long Flags)
         Result = 0;
         if (Desc->Diffuse.IndexArray == nullptr)
         {
-            Desc->Diffuse.IndexArray = (unsigned long*)new unsigned char[Desc->SrcCount * 4];
+            Desc->Diffuse.IndexArray = (unsigned long*)new unsigned char[Desc->SrcCount * sizeof(unsigned long)];
             Desc->SrcFvf |= 0x40;
         }
     }
@@ -1351,7 +1351,7 @@ int DACOM_API FTriMeshArch::AddFaceGroupChannels(unsigned long Flags)
         if (Group->ExtraStreams[Extra].IndexArray == nullptr)
         {
             Group->ExtraStreams[Extra].IndexArray =
-                (unsigned long*)new unsigned char[Desc->SrcCount * 4];
+                (unsigned long*)new unsigned char[Desc->SrcCount * sizeof(unsigned long)];
             Group->ExtraIndexCounts[Extra] = Desc->SrcCount;
         }
     }
@@ -1447,7 +1447,7 @@ static bool TriMeshReadPool(IFileSystem* File, const char* Name, unsigned long E
 {
     FFileSystemDesc Desc;
     FileDescInit(&Desc, Name, "FileSystem");
-    const int Handle = File->OpenByDesc(&Desc);
+    const intptr_t Handle = File->OpenByDesc(&Desc);
     if (Handle == -1)
         return false;
     const unsigned long Size = File->GetSize((unsigned long)Handle, 0);
@@ -1474,13 +1474,17 @@ static bool TriMeshReadPool(IFileSystem* File, const char* Name, unsigned long E
 static void TriMeshReadCornerIndices(IFileSystem* File, const char* Name, FRpVertexSrcDesc* Desc,
                                      FRpVertexStream* Stream)
 {
-    unsigned long* Buffer = nullptr;
+    uint32_t* DiskBuffer = nullptr;
     unsigned long Count = 0;
     bool bRead = false;
-    if (!TriMeshReadPool(File, Name, 4, &Buffer, &Count, &bRead))
+    if (!TriMeshReadPool(File, Name, sizeof(uint32_t), &DiskBuffer, &Count, &bRead))
         return;
     if (bRead)
     {
+        unsigned long* Buffer = (unsigned long*)new unsigned char[Count * sizeof(unsigned long)];
+        for (unsigned long Index = 0; Index < Count; ++Index)
+            Buffer[Index] = DiskBuffer[Index];
+        delete[] (const unsigned char*)DiskBuffer;
         Desc->SrcCount = Count;
         Stream->IndexArray = Buffer;
     }
@@ -2071,8 +2075,8 @@ static void TriMeshDenseMap(long* Map, long Count, long Sentinel)
 
 static long* TriMeshNewMap(unsigned long Count)
 {
-    long* Map = (long*)new unsigned char[Count * 4];
-    std::memset(Map, 0xFF, Count * 4);
+    long* Map = (long*)new unsigned char[Count * sizeof(long)];
+    std::memset(Map, 0xFF, Count * sizeof(long));
     return Map;
 }
 
@@ -2082,7 +2086,7 @@ static void TriMeshCompactStream(const FRpVertexStream* Source, long SourceVerte
 {
     Dest->ByteSize = Source->ByteSize;
     Dest->Stride = Source->ByteSize;
-    Dest->IndexArray = (unsigned long*)new unsigned char[DestVertexCount * 4];
+    Dest->IndexArray = (unsigned long*)new unsigned char[DestVertexCount * sizeof(unsigned long)];
     Dest->Count = DestElementCount;
     Dest->Base = new unsigned char[Dest->Stride * DestElementCount];
     const unsigned long* SourceIndices = Source->IndexArray;
@@ -2253,7 +2257,7 @@ int FTriMeshArch::PrivatizeCursorGroup()
 int FTriMeshArch::ShareGroupVertices(bool bAll)
 {
     const size_t Size = (Groups.data() == nullptr) ? 0 : Groups.size();
-    FTriMeshGroup** Shared = (FTriMeshGroup**)new unsigned char[Size * 4];
+    FTriMeshGroup** Shared = (FTriMeshGroup**)new unsigned char[Size * sizeof(FTriMeshGroup*)];
     int SharedCount = 0;
     for (size_t Index = 0; Index < Groups.size(); ++Index)
     {
@@ -2353,14 +2357,14 @@ int FTriMeshArch::CompactVertices()
     Vertices.Position.Count = SumPositions;
     Vertices.Position.ByteSize = FirstDesc->Position.ByteSize;
     Vertices.Position.Stride = FirstDesc->Position.Stride;
-    Vertices.Position.IndexArray = (unsigned long*)new unsigned char[SumVertices * 4];
+    Vertices.Position.IndexArray = (unsigned long*)new unsigned char[SumVertices * sizeof(unsigned long)];
     Vertices.Position.Base = new unsigned char[FirstDesc->Position.Stride * SumPositions];
     if (SumNormals != 0)
     {
         Vertices.Normal.Count = SumNormals;
         Vertices.Normal.ByteSize = FirstDesc->Normal.ByteSize;
         Vertices.Normal.Stride = FirstDesc->Normal.Stride;
-        Vertices.Normal.IndexArray = (unsigned long*)new unsigned char[SumVertices * 4];
+        Vertices.Normal.IndexArray = (unsigned long*)new unsigned char[SumVertices * sizeof(unsigned long)];
         Vertices.Normal.Base = new unsigned char[FirstDesc->Normal.Stride * SumNormals];
     }
     if (SumTex0 != 0)
@@ -2368,7 +2372,7 @@ int FTriMeshArch::CompactVertices()
         Vertices.Tex[0].Count = SumTex0;
         Vertices.Tex[0].ByteSize = FirstDesc->Tex[0].ByteSize;
         Vertices.Tex[0].Stride = FirstDesc->Tex[0].Stride;
-        Vertices.Tex[0].IndexArray = (unsigned long*)new unsigned char[SumVertices * 4];
+        Vertices.Tex[0].IndexArray = (unsigned long*)new unsigned char[SumVertices * sizeof(unsigned long)];
         Vertices.Tex[0].Base = new unsigned char[FirstDesc->Tex[0].Stride * SumTex0];
     }
     if (SumTex1 != 0)
@@ -2376,7 +2380,7 @@ int FTriMeshArch::CompactVertices()
         Vertices.Tex[1].Count = SumTex1;
         Vertices.Tex[1].ByteSize = FirstDesc->Tex[1].ByteSize;
         Vertices.Tex[1].Stride = FirstDesc->Tex[1].Stride;
-        Vertices.Tex[1].IndexArray = (unsigned long*)new unsigned char[SumVertices * 4];
+        Vertices.Tex[1].IndexArray = (unsigned long*)new unsigned char[SumVertices * sizeof(unsigned long)];
         Vertices.Tex[1].Base = new unsigned char[FirstDesc->Tex[1].Stride * SumTex1];
     }
     if (SumColors != 0)
@@ -2384,7 +2388,7 @@ int FTriMeshArch::CompactVertices()
         Vertices.Diffuse.Count = SumColors;
         Vertices.Diffuse.ByteSize = FirstDesc->Diffuse.ByteSize;
         Vertices.Diffuse.Stride = FirstDesc->Diffuse.Stride;
-        Vertices.Diffuse.IndexArray = (unsigned long*)new unsigned char[SumVertices * 4];
+        Vertices.Diffuse.IndexArray = (unsigned long*)new unsigned char[SumVertices * sizeof(unsigned long)];
         Vertices.Diffuse.Base = new unsigned char[FirstDesc->Diffuse.Stride * SumColors];
     }
 
@@ -2553,7 +2557,7 @@ int FTriMeshArch::SplitByPlane(const float* Plane, float PlaneD, unsigned char S
         }
 
         const int Triangles = (int)(Source->IndexCount / 3);
-        unsigned long* Classes = (unsigned long*)new unsigned char[(unsigned long)Triangles * 4];
+        unsigned long* Classes = (unsigned long*)new unsigned char[(unsigned long)Triangles * sizeof(unsigned long)];
         for (int Triangle = 0; Triangle < Triangles; ++Triangle)
         {
             const unsigned long Class = Source->ClassifyTriangle(Triangle, Plane, PlaneD);
@@ -2664,8 +2668,8 @@ static void TriMeshStreamGrow(FRpVertexStream* Stream, unsigned long OldCount, u
     std::memcpy(Elements, Stream->Base, Stream->Stride * Stream->Count);
     delete[] Stream->Base;
     Stream->Base = Elements;
-    unsigned long* Indices = (unsigned long*)new unsigned char[NewCount * 4];
-    std::memcpy(Indices, Stream->IndexArray, OldCount * 4);
+    unsigned long* Indices = (unsigned long*)new unsigned char[NewCount * sizeof(unsigned long)];
+    std::memcpy(Indices, Stream->IndexArray, OldCount * sizeof(unsigned long));
     delete[] (const unsigned char*)Stream->IndexArray;
     Stream->IndexArray = Indices;
 }

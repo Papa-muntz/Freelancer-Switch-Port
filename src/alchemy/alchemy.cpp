@@ -19,6 +19,9 @@
 
 // FUN_06203b60: CPU selection precedes ordered factory/INI/pool startup.
 
+#if defined(FL_PORT)
+#define DllMain DllMain_alchemy
+#endif
 BOOL WINAPI DllMain(HINSTANCE Instance, DWORD Reason, LPVOID /*Reserved*/)
 {
     if (Reason == DLL_PROCESS_ATTACH)
@@ -33,3 +36,10 @@ BOOL WINAPI DllMain(HINSTANCE Instance, DWORD Reason, LPVOID /*Reserved*/)
     }
     return TRUE;
 }
+
+#if defined(FL_PORT)
+extern "C" void Init_alchemy()
+{
+    DllMain(nullptr, DLL_PROCESS_ATTACH, nullptr);
+}
+#endif

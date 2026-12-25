@@ -127,7 +127,9 @@ public:
 
 // The compiler must place the vptr first and pack the seven dwords behind it, so the
 // payload really does begin at +0x20 exactly as retail's does.
+#ifndef FL_PORT
 static_assert(sizeof(FPacketBase) == 0x20, "FPacketBase must match the retail CDAPacket base");
+#endif
 
 // ===========================================================================
 // The retail packet factory -- one per registered class.

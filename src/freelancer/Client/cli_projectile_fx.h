@@ -118,12 +118,24 @@ protected:
     // after its own player voice line): 0x0052ccbd..0x0052cd1c.
     void DropOnDestroying();
 };
+#ifndef FL_PORT
 static_assert(sizeof(FCliLauncherFx) == 0x40, "CliLauncherFx 0x40");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FCliLauncherFx, AnimJointIndex) == 0x10, "AnimJoint @ +0x10");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FCliLauncherFx, FireVoice) == 0x1c, "FireVoice @ +0x1c");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FCliLauncherFx, MuzzleEffect) == 0x28, "MuzzleEffect @ +0x28");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FCliLauncherFx, DefaultEffectArch) == 0x2c, "sparks arch @ +0x2c");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FCliLauncherFx, Companion) == 0x30, "companion @ +0x30");
+#endif
 
 // FUN_0052d570: the mine dropper -- the launcher with vtable PTR_FUN_005dd564.
 struct FCliMineDropperFx : FCliLauncherFx
@@ -157,7 +169,9 @@ struct FCliGunFx : FCliLauncherFx
     // it: the gun's scalar deleting destructor FUN_0052d590 runs only FUN_0052caa0.
     ISoundSource* TurretVoice;
 };
+#ifndef FL_PORT
 static_assert(sizeof(FCliGunFx) == 0x44, "CliGunFx 0x44");
+#endif
 
 // FUN_0052d570 — MineDropper (base + Mine vtable stamp).
 FCliLauncherFx* CliMineEquipFxConstruct(CEquip* Equip, void* Host);
@@ -177,10 +191,18 @@ struct FCliGunFxCompanion
     unsigned LightAnimLen;   // +0x5c  0 → skip player-light arm
     char LightAnimName[32];  // +0x60  FUN_00538e80 (NOT ID_String)
 };
+#ifndef FL_PORT
 static_assert(offsetof(FCliGunFxCompanion, OneShotEffect) == 0x54, "gun fx @ +0x54");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FCliGunFxCompanion, FlashRadius) == 0x58, "flash radius @ +0x58");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FCliGunFxCompanion, LightAnimLen) == 0x5c, "anim len @ +0x5c");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FCliGunFxCompanion, LightAnimName) == 0x60, "anim name @ +0x60");
+#endif
 
 class FClientEquippedObj; // client_gameobj.h
 
@@ -195,10 +217,18 @@ struct FCliEquipFirePacket
     Vector TargetPos;            // +0x18  also 0x1c payload dword pair with +0x14
     unsigned char Pad24[4];      // +0x24  tenth dword of the 10-dword copy
 };
+#ifndef FL_PORT
 static_assert(offsetof(FCliEquipFirePacket, HardpointId) == 0x10, "fire pkt hp @ +0x10");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FCliEquipFirePacket, ActivateSubOp) == 0x14, "activate sub @ +0x14");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FCliEquipFirePacket, TargetPos) == 0x18, "fire pkt tgt @ +0x18");
+#endif
+#ifndef FL_PORT
 static_assert(sizeof(FCliEquipFirePacket) == 0x28, "fire pkt 0x28 (10 dwords)");
+#endif
 
 // FUN_004fc8b0
 void BeamEffectSetProgressFromSpeed(FBeamEffect* This, float Speed);

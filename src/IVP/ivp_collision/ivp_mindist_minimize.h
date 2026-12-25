@@ -62,7 +62,9 @@ struct IVP_Cache_Ledge_Point
     IVP_Real_Object* object;                      // +0x0c synapse->l_obj
     IVP_Synapse_Real* synapse;                    // +0x10 the side's synapse in the mindist
 };
+#ifndef FL_PORT
 static_assert(sizeof(void*) != 4 || sizeof(IVP_Cache_Ledge_Point) == 0x14, "IVP_Cache_Ledge_Point is 0x14 bytes in retail");
+#endif
 
 // The ball side of minimize_B_POLY (06353560: ESP+0, ESP+4, ESP+8).
 struct IVP_Cache_Ball
@@ -156,4 +158,6 @@ public:
     // FUN_06363430 (RET 0xc).
     IVP_MRC_TYPE p_minimize_BF(IVP_Cache_Ball* Ball, IVP_Compact_Edge* F, IVP_Cache_Ledge_Point* CacheF);
 };
+#ifndef FL_PORT
 static_assert(sizeof(void*) != 4 || sizeof(IVP_Mindist_Minimize_Solver) == 0x81c, "IVP_Mindist_Minimize_Solver is 0x81c bytes in retail");
+#endif

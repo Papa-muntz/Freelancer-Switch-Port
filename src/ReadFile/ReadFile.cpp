@@ -11,7 +11,14 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#if defined(_WIN32)
 #include <io.h>
+#else
+#include <unistd.h>
+#ifndef _access
+#define _access access
+#endif
+#endif
 #include <list>
 #include <map>
 #include <new>
@@ -26,6 +33,29 @@ namespace
     const unsigned long kGenericRead = 0x80000000u;
     const unsigned long kGenericWrite = 0x40000000u;
     const unsigned long kOpenExisting = 3;
+
+    bool IsValidFileSystemDescSize(unsigned long Size)
+    {
+        return Size == 0x30 || Size == 0x34 ||
+               Size == offsetof(FFileSystemDesc, Field30) ||
+               Size == offsetof(FFileSystemDesc, MemBuffer) ||
+               Size == sizeof(FFileSystemDesc);
+    }
+
+    bool HasField30(unsigned long Size)
+    {
+        return Size == 0x34 || Size >= offsetof(FFileSystemDesc, MemBuffer);
+    }
+
+    bool IsValidMemDescSize(unsigned long Size)
+    {
+        return Size == 0x40 || Size == sizeof(FFileSystemDesc);
+    }
+
+    inline bool IsInvalidHandleValue(unsigned long Value)
+    {
+        return Value == 0xFFFFFFFFu || Value == static_cast<unsigned long>(-1);
+    }
 
     class FDosFileSystem;
     FDosFileSystem* G_DosFactory = nullptr; // DAT_06b7a224
@@ -277,20 +307,20 @@ namespace
     // Only named fields have Ghidra evidence. Others stay unnamed.
     struct FUtfHeader
     {
-        unsigned long Magic;          // +0x00  0x20465455
-        unsigned long Version;        // +0x04  0x101
-        unsigned long TreeOffset;     // +0x08
-        unsigned long Unk0C;
-        unsigned long Unk10;
-        unsigned long NodeSize;       // +0x14  0x0C or 0x2C
-        unsigned long StringOffset;   // +0x18
-        unsigned long Unk1C;
-        unsigned long Unk20;
-        unsigned long DataOffset;     // +0x24  IDataBuffer+4 → view; Read uses view[+0x24]
-        unsigned long Unk28;
-        unsigned long Unk2C;
-        unsigned long Unk30;
-        unsigned long Unk34;
+        uint32_t Magic;          // +0x00  0x20465455
+        uint32_t Version;        // +0x04  0x101
+        uint32_t TreeOffset;     // +0x08
+        uint32_t Unk0C;
+        uint32_t Unk10;
+        uint32_t NodeSize;       // +0x14  0x0C or 0x2C
+        uint32_t StringOffset;   // +0x18
+        uint32_t Unk1C;
+        uint32_t Unk20;
+        uint32_t DataOffset;     // +0x24  IDataBuffer+4 → view; Read uses view[+0x24]
+        uint32_t Unk28;
+        uint32_t Unk2C;
+        uint32_t Unk30;
+        uint32_t Unk34;
     };
 
     // The UTF archive map: the local at [ESP+0x14..0x24] of LAB_06b72990 and the object's
@@ -326,7 +356,7 @@ namespace
 
     unsigned long ReadUtfDword(const unsigned char* Base, unsigned long Offset)
     {
-        unsigned long Value = 0;
+        uint32_t Value = 0;
         std::memcpy(&Value, Base + Offset, sizeof(Value));
         return Value;
     }
@@ -375,8 +405,10 @@ namespace
         FUtfFindSlot Slots[4];
     };
 
+#if defined(_M_IX86) || (defined(_WIN32) && !defined(FL_PORT))
     static_assert(sizeof(FUtfFindSlot) == 0x114, "UTF find-slot extent");
     static_assert(sizeof(FUtfFindBlock) == 0x454, "UTF find-block extent");
+#endif
 
     struct FDosOpenFile
     {
@@ -490,7 +522,7 @@ namespace
         // list (released handles included).
         bool IsValidHandle(unsigned long Value) const
         {
-            if (Value == 0xFFFFFFFFu)
+            if (IsInvalidHandleValue(Value))
                 return false;
             std::list<FUtfHandle>::const_iterator It = Handles.begin();
             while (It != Handles.end())
@@ -505,7 +537,7 @@ namespace
         // Slot 8: LAB_06b71790: -1 -> 0, anything else is taken as a handle address as is.
         static FUtfHandle* HandleFromValue(unsigned long Value)
         {
-            if (Value == 0xFFFFFFFFu)
+            if (IsInvalidHandleValue(Value))
                 return nullptr;
             return (FUtfHandle*)(Value);
         }
@@ -513,7 +545,7 @@ namespace
         FUtfHandle* Open(const char* Path, unsigned long BaseValue, unsigned long Extra)
         {
             const unsigned char* Node = nullptr;
-            if (Extra != 0xFFFFFFFFu)
+            if (!IsInvalidHandleValue(Extra))
             {
                 const FUtfFindSlot* Slot = SlotFromId(Extra);
                 if (Slot == nullptr || Slot->Next == nullptr)
@@ -548,7 +580,7 @@ namespace
             const unsigned char* Node = nullptr;
             if (BaseValue == 0)
                 Node = RootHandle->Node;
-            else if (BaseValue != 0xFFFFFFFFu)
+            else if (!IsInvalidHandleValue(BaseValue))
                 Node = ((const FUtfHandle*)(BaseValue))->Node;
 
             const char* LastSeparator = nullptr;
@@ -743,7 +775,7 @@ namespace
                     *Write = ArchiveTimes[2];
                 return true;
             }
-            if (HandleValue == 0xFFFFFFFFu)
+            if (IsInvalidHandleValue(HandleValue))
                 return false;
             const unsigned char* Node = ((const FUtfHandle*)(HandleValue))->Node;
             if (Node == nullptr)
@@ -778,7 +810,7 @@ namespace
         const unsigned char* ResolveBase(unsigned long BaseValue) const
         {
             const unsigned char* Node = nullptr;
-            if (BaseValue != 0 && BaseValue != 0xFFFFFFFFu)
+            if (BaseValue != 0 && !IsInvalidHandleValue(BaseValue))
                 Node = ((const FUtfHandle*)(BaseValue))->Node;
             if (Node == nullptr)
                 Node = RootHandle->Node;
@@ -1043,7 +1075,7 @@ namespace
         int DACOM_API CloseFile(unsigned long Handle) override
         {
             const unsigned long Current = (unsigned long)(FileHandle);
-            if (Handle == 0 || Handle == Current)
+            if (Handle == 0 || Handle == Current || IsInvalidHandleValue(Handle))
             {
                 LastError = 6;
                 return 0;
@@ -1190,8 +1222,12 @@ namespace
             if (NestedChild != nullptr)
                 Result = NestedChild->GetSize(NestedHandle(Handle), HighOut);
             else
+            {
+                DWORD HighDword = 0;
                 Result = GetFileSize((HANDLE)(NestedHandle(Handle)),
-                                     HighOut);
+                                     HighOut ? &HighDword : nullptr);
+                if (HighOut) *HighOut = HighDword;
+            }
             if (Result == 0xFFFFFFFFu)
                 CopyNestedLastError();
             return Result;
@@ -1235,12 +1271,12 @@ namespace
             return 0;
         }
         // formerly Slot3C
-        int DACOM_API CreateMapping(unsigned long FileKey, unsigned long A2, unsigned long A3, unsigned long A4,
+        intptr_t DACOM_API CreateMapping(unsigned long FileKey, unsigned long A2, unsigned long A3, unsigned long A4,
                              unsigned long A5, unsigned long A6) override
         {
             if (NestedChild != nullptr)
             {
-                const int Result = NestedChild->CreateMapping(NestedHandle(FileKey), A2, A3, A4, A5, A6);
+                const intptr_t Result = NestedChild->CreateMapping(NestedHandle(FileKey), A2, A3, A4, A5, A6);
                 if (Result == 0)
                     LastError = (unsigned long)(NestedChild->GetFileSystemError());
                 return Result;
@@ -1259,16 +1295,16 @@ namespace
             FDosMapToken* Token = new FDosMapToken();
             Token->Open = Open;
             MapTokens.push_back(Token);
-            return (int)(Token);
+            return (intptr_t)(Token);
         }
 
         // formerly Slot40
-        int DACOM_API MapFileView(unsigned long Token, unsigned long Access, unsigned long A3,
+        intptr_t DACOM_API MapFileView(unsigned long Token, unsigned long Access, unsigned long A3,
                              unsigned long OffLow, unsigned long ByteCount) override
         {
             if (NestedChild != nullptr)
             {
-                const int Result = NestedChild->MapFileView(Token, Access, A3, OffLow, ByteCount);
+                const intptr_t Result = NestedChild->MapFileView(Token, Access, A3, OffLow, ByteCount);
                 if (Result == 0)
                     CopyNestedLastError();
                 return Result;
@@ -1309,7 +1345,7 @@ namespace
                 LastError = 5;
                 return 0;
             }
-            return (int)((char*)(Open->View) + OffLow);
+            return (intptr_t)((char*)(Open->View) + OffLow);
         }
 
         // DOS LAB_06b75350: always 1. Does not UnmapViewOfFile.
@@ -1319,7 +1355,7 @@ namespace
             return 1;
         }
         // formerly Slot48
-        int DACOM_API FindFirst(const char*, WIN32_FIND_DATAA*) override
+        intptr_t DACOM_API FindFirst(const char*, WIN32_FIND_DATAA*) override
         {
             return -1;
         }
@@ -1367,7 +1403,7 @@ namespace
             return 0;
         }
 
-        int DACOM_API OpenNode(const char* Name) override
+        intptr_t DACOM_API OpenNode(const char* Name) override
         {
             if (bFileInstance != 0)
             {
@@ -1451,10 +1487,10 @@ namespace
         {
             return (int)(LastError);
         }
-        int DACOM_API OpenByDesc(FFileSystemDesc* Desc) override
+        intptr_t DACOM_API OpenByDesc(FFileSystemDesc* Desc) override
         {
             if (Desc == nullptr)
-                return (int)((unsigned long)(FileHandle));
+                return (intptr_t)((unsigned long)(FileHandle));
             if (bFileInstance != 0 || Desc->Path == nullptr)
             {
                 LastError = 2;
@@ -1479,7 +1515,7 @@ namespace
                 LastError = 2;
                 return -1;
             }
-            return (int)((unsigned long)(Opened));
+            return (intptr_t)((unsigned long)(Opened));
         }
         // formerly Slot80
         int DACOM_API GetFilePosition(unsigned long Handle, unsigned long* HighOut) override
@@ -1642,7 +1678,7 @@ namespace
             unsigned long Key = Handle;
             if (Key == 0)
                 Key = (unsigned long)(FileHandle);
-            if (Key == 0 || Key == 0xFFFFFFFFu)
+            if (Key == 0 || IsInvalidHandleValue(Key))
                 return nullptr;
             std::map<unsigned long, FDosOpenFile*>::iterator It = OpenFiles.find(Key);
             if (It == OpenFiles.end())
@@ -1677,6 +1713,8 @@ namespace
 
         int DropMapToken(unsigned long Token)
         {
+            if (Token == 0 || IsInvalidHandleValue(Token))
+                return 0;
             const unsigned long Count = (unsigned long)(MapTokens.size());
             for (unsigned long Index = 0; Index < Count; ++Index)
             {
@@ -1790,8 +1828,10 @@ namespace
             void* Created = nullptr;
 
             // 06b74483..06b744ad: size 0x34 / 0x30, CMPSB 0xB bytes vs "FileSystem" (== strcmp).
-            if ((FsDesc->Size != 0x34 && FsDesc->Size != 0x30) ||
+            if (!IsValidFileSystemDescSize(FsDesc->Size) ||
                 std::strcmp(FsDesc->ComponentName, "FileSystem") != 0)
+                Result = GR_INTERFACE_UNSUPPORTED;
+            else if (FsDesc->Implementation != nullptr && std::strcmp(FsDesc->Implementation, "DOS") != 0)
                 Result = GR_INTERFACE_UNSUPPORTED;
             // 06b744b3: only a null Path pointer is refused; "" resolves against the root.
             else if (FsDesc->Path == nullptr)
@@ -1802,7 +1842,12 @@ namespace
             else if (bFileInstance != 0)
                 Result = GR_GENERIC;
             else if (this == G_DosFactory)
-                Result = CreateOnSingleton(FsDesc, &Created);
+            {
+                if (FsDesc->Parent != nullptr && FsDesc->Implementation == nullptr && FsDesc->Extra == 0)
+                    Result = GR_INTERFACE_UNSUPPORTED;
+                else
+                    Result = CreateOnSingleton(FsDesc, &Created);
+            }
             else if (FsDesc->Parent != nullptr)
                 Result = GR_GENERIC;
             else
@@ -1914,7 +1959,7 @@ namespace
     public:
         // OpenNode (+0x60) is FFileSystemBase::OpenNode = LAB_06b756b0.
 
-        int DACOM_API FindFirst(const char* Pattern, WIN32_FIND_DATAA* FindData) override
+        intptr_t DACOM_API FindFirst(const char* Pattern, WIN32_FIND_DATAA* FindData) override
         {
             if (bFileInstance != 0)
             {
@@ -1922,19 +1967,19 @@ namespace
                 return -1;
             }
             char Resolved[0x105] = {};
-            if (JoinRoot(RootPath, Pattern, Resolved, 0x104) != 0)
+            if (JoinRoot(RootPath, Pattern, Resolved, 0x104) == 0)
             {
                 LastError = 0xa1;
                 return -1;
             }
             const HANDLE Found =
                 FindFirstFileA(Resolved, FindData);
-            if (Found == nullptr)
+            if (Found == nullptr || Found == INVALID_HANDLE_VALUE)
             {
                 CopyNestedLastError();
                 return 0;
             }
-            return (int)((unsigned long)(Found));
+            return (intptr_t)((unsigned long)(Found));
         }
 
         // formerly Slot4C
@@ -2038,7 +2083,7 @@ namespace
             FFileSystemDesc* FsDesc = (FFileSystemDesc*)(Desc);
             if (FsDesc == nullptr || FsDesc->ComponentName == nullptr)
                 return GR_GENERIC;
-            if (FsDesc->Size != 0x34 && FsDesc->Size != 0x30)
+            if (!IsValidFileSystemDescSize(FsDesc->Size))
                 return GR_INTERFACE_UNSUPPORTED;
             if (std::strcmp(FsDesc->ComponentName, "FileSystem") != 0)
                 return GR_INTERFACE_UNSUPPORTED;
@@ -2236,7 +2281,7 @@ namespace
             char Dest[0x105] = {};
             ResolvePath(Dest, Desc->Path,
                    0x104);
-            const unsigned long Extra = Desc->Size == 0x34 ? Desc->Field30 : 0xFFFFFFFFu;
+            const unsigned long Extra = HasField30(Desc->Size) ? Desc->Field30 : 0xFFFFFFFFu;
             FUtfHandle* Found =
                 ActiveW->Open(Dest, (unsigned long)(RootHandle()), Extra);
             if (Found == nullptr)
@@ -2293,7 +2338,7 @@ namespace
                             Dest, (long)(DestChars));
         }
 
-        int DACOM_API OpenNode(const char* Name) override
+        intptr_t DACOM_API OpenNode(const char* Name) override
         {
             FUtfHandle* Root = RootHandle();
             FUtfWalker* ActiveW = ActiveWalker();
@@ -2439,7 +2484,7 @@ namespace
 
         int DACOM_API CloseFile(unsigned long Handle) override
         {
-            if (Handle == 0xFFFFFFFFu)
+            if (IsInvalidHandleValue(Handle))
             {
                 LastError = 5;
                 return 0;
@@ -2530,7 +2575,7 @@ namespace
         }
 
         // formerly Slot3C
-        int DACOM_API CreateMapping(unsigned long FileKey, unsigned long, unsigned long Protect,
+        intptr_t DACOM_API CreateMapping(unsigned long FileKey, unsigned long, unsigned long Protect,
                              unsigned long, unsigned long, unsigned long) override
         {
             if (Protect != PAGE_READONLY || ArchiveOwner == nullptr || ArchiveOwner->MappedView == nullptr ||
@@ -2550,11 +2595,11 @@ namespace
                 return -1;
             }
             MapTokens.push_back(UtfHandle);
-            return (int)((unsigned long)(&MapTokens.back()));
+            return (intptr_t)((unsigned long)(&MapTokens.back()));
         }
 
         // formerly Slot40
-        int DACOM_API MapFileView(unsigned long Token, unsigned long Access, unsigned long,
+        intptr_t DACOM_API MapFileView(unsigned long Token, unsigned long Access, unsigned long,
                              unsigned long OffLow, unsigned long ByteCount) override
         {
             if (Access != FILE_MAP_READ)
@@ -2592,7 +2637,7 @@ namespace
             }
             const unsigned long DataSection = ReadUtfDword(ActiveW->GetView(), 0x24);
             const unsigned long FileOff = DataSection + UtfHandle->DataOffset();
-            return (int)(
+            return (intptr_t)(
                 (unsigned long)((const char*)(ArchiveOwner->MappedView)) +
                 FileOff + OffLow);
         }
@@ -2620,7 +2665,7 @@ namespace
             return 0;
         }
 
-        int DACOM_API OpenByDesc(FFileSystemDesc* Desc) override
+        intptr_t DACOM_API OpenByDesc(FFileSystemDesc* Desc) override
         {
             FUtfWalker* ActiveW = ActiveWalker();
             if (ActiveW == nullptr)
@@ -2631,7 +2676,7 @@ namespace
             FUtfHandle* Opened = nullptr;
             if (OpenNodeHandle != nullptr)
             {
-                const unsigned long Extra = Desc->Size == 0x34 ? Desc->Field30 : 0xFFFFFFFFu;
+                const unsigned long Extra = HasField30(Desc->Size) ? Desc->Field30 : 0xFFFFFFFFu;
                 Opened = ActiveW->Open(Desc->Path, (unsigned long)(OpenNodeHandle),
                                        Extra);
             }
@@ -2644,7 +2689,7 @@ namespace
                     LastError = 0xA1;
                     return -1;
                 }
-                const unsigned long Extra = Desc->Size == 0x34 ? Desc->Field30 : 0xFFFFFFFFu;
+                const unsigned long Extra = HasField30(Desc->Size) ? Desc->Field30 : 0xFFFFFFFFu;
                 Opened = ActiveW->Open(Dest, (unsigned long)(RootHandle()), Extra);
             }
             if (Opened == nullptr)
@@ -2652,7 +2697,7 @@ namespace
                 LastError = 2;
                 return -1;
             }
-            return (int)((unsigned long)(Opened));
+            return (intptr_t)((unsigned long)(Opened));
         }
 
         // UTF LAB_06b73cc0: *Out = +0x234 (no Out check), AddRef it when set, return 0.
@@ -2679,7 +2724,7 @@ namespace
         }
 
         // formerly Slot48
-        int DACOM_API FindFirst(const char* Pattern, WIN32_FIND_DATAA* FindData) override
+        intptr_t DACOM_API FindFirst(const char* Pattern, WIN32_FIND_DATAA* FindData) override
         {
             FUtfWalker* ActiveW = ActiveWalker();
             if (ActiveW == nullptr)
@@ -2688,7 +2733,7 @@ namespace
                 return -1;
             }
             WIN32_FIND_DATAA* Out = FindData;
-            int Result = -1;
+            intptr_t Result = -1;
             if (OpenNodeHandle != nullptr)
                 Result = ActiveW->FindFirst(Pattern, Out,
                                             (unsigned long)(OpenNodeHandle));
@@ -2902,7 +2947,7 @@ namespace
         // formerly Slot58
         int DACOM_API RejectOperation58(unsigned long) override { return 0; }
 
-        int DACOM_API OpenNode(const char*) override { return 0; }
+        intptr_t DACOM_API OpenNode(const char*) override { return 0; }
 
         // formerly Slot64
         int DACOM_API RejectOperation64(unsigned long) override { return 0; }
@@ -2924,7 +2969,7 @@ namespace
         // formerly Slot78
         int DACOM_API GetFileSystemError() override { return 0; }
 
-        int DACOM_API OpenByDesc(FFileSystemDesc*) override { return -1; }
+        intptr_t DACOM_API OpenByDesc(FFileSystemDesc*) override { return -1; }
 
         // formerly SlotA0
         int DACOM_API InvokeLockedCallback(unsigned long Arg0, unsigned long Callback, unsigned long Arg1) override
@@ -3110,13 +3155,13 @@ namespace
             return 0;
         }
         // formerly Slot3C
-        int DACOM_API CreateMapping(unsigned long, unsigned long, unsigned long, unsigned long,
+        intptr_t DACOM_API CreateMapping(unsigned long, unsigned long, unsigned long, unsigned long,
                              unsigned long, unsigned long) override
         {
             return 0;
         }
         // formerly Slot40
-        int DACOM_API MapFileView(unsigned long, unsigned long, unsigned long, unsigned long,
+        intptr_t DACOM_API MapFileView(unsigned long, unsigned long, unsigned long, unsigned long,
                              unsigned long) override
         {
             return 0;
@@ -3192,7 +3237,7 @@ namespace
 
         GENRESULT DACOM_API CreateInstance(AGGDESC* Desc, void** Instance) override
         {
-            if (Desc->size != 0x40 || std::strcmp(Desc->interface_name, Name) != 0)
+            if (!IsValidMemDescSize(Desc->size) || std::strcmp(Desc->interface_name, Name) != 0)
             {
                 *Instance = nullptr;
                 return GR_INTERFACE_UNSUPPORTED;
@@ -3219,10 +3264,9 @@ namespace
     template <typename FFactory>
     bool OpenSearchPathEntry(FFactory* Factory, char* Path, IFileSystem** Out)
     {
-        unsigned char Raw[0x34];
-        std::memset(Raw, 0, sizeof(Raw));
-        FFileSystemDesc* Desc = (FFileSystemDesc*)(Raw);
-        Desc->Size = 0x34;
+        FFileSystemDesc DescVal = {};
+        FFileSystemDesc* Desc = &DescVal;
+        Desc->Size = sizeof(FFileSystemDesc);
         Desc->ComponentName = "FileSystem";
         Desc->Implementation = "DOS";
         Desc->Path = Path;
@@ -3458,7 +3502,8 @@ namespace
         // calloc(0x118) failure -> *Out = 0, -4; success -> refcount 1, *Out = object, 0.
         GENRESULT DACOM_API CreateInstance(AGGDESC* Desc, void** Instance) override
         {
-            if (Desc->size != 0x8 || std::strcmp(Desc->interface_name, Name) != 0)
+            if ((Desc->size != 0x8 && Desc->size != sizeof(AGGDESC)) ||
+                std::strcmp(Desc->interface_name, Name) != 0)
             {
                 *Instance = nullptr;
                 return GR_INTERFACE_UNSUPPORTED;
@@ -3475,6 +3520,9 @@ namespace
     };
 }
 
+#if defined(FL_PORT)
+#define DllMain DllMain_readfile
+#endif
 BOOL WINAPI DllMain(HINSTANCE Instance, DWORD Reason, LPVOID /*Reserved*/)
 {
     if (Reason == DLL_PROCESS_ATTACH)
@@ -3520,4 +3568,9 @@ BOOL WINAPI DllMain(HINSTANCE Instance, DWORD Reason, LPVOID /*Reserved*/)
             G_Dacom->Release();
     }
     return TRUE;
+}
+
+extern "C" void Init_readfile()
+{
+    DllMain(nullptr, DLL_PROCESS_ATTACH, nullptr);
 }

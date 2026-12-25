@@ -28,11 +28,21 @@
 
 int G_DrawCallCount = 0;
 
+#ifndef FL_PORT
 static_assert(sizeof(FImmedVertex) == 0x10, "FImmedVertex is 0x10 bytes");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FImmedBatcher, VertBase) == 0x0c, "immed VertBase");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FImmedBatcher, VertCount) == 0x1c, "immed VertCount");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FImmedBatcher, Dirty) == 0x24, "immed Dirty");
+#endif
+#ifndef FL_PORT
 static_assert(sizeof(FImmedBatcher) == 0x28, "FImmedBatcher is 0x28 bytes");
+#endif
 
 // Static initializers LAB_005a28c0 / LAB_005a2900: +0x00..+0x18 = 0, Dirty (+0x24) = 1,
 // +0x25 = 0; +0x1c / +0x20 are not written (zero .bss).

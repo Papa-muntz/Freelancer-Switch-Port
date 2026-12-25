@@ -1018,7 +1018,8 @@ namespace
         GENRESULT DACOM_API CreateInstance(AGGDESC* Desc, void** Instance) override
         {
             FAGGDESC14* Aggregate = (FAGGDESC14*)Desc;
-            if (Aggregate->Size != 0x14 || std::strcmp(Aggregate->NameAt4, Name) != 0)
+            if ((Aggregate->Size != 0x14 && Aggregate->Size != sizeof(FAGGDESC14)) ||
+                std::strcmp(Aggregate->NameAt4, Name) != 0)
             {
                 *Instance = nullptr;
                 return GR_INTERFACE_UNSUPPORTED;
@@ -2634,7 +2635,8 @@ namespace
         // Retail LAB_065b5cc0: plain 8-byte AGGDESC whose name matches (strcmp).
         GENRESULT DACOM_API CreateInstance(AGGDESC* Desc, void** Instance) override
         {
-            if (Desc->size != 8 || std::strcmp(Desc->interface_name, Name) != 0)
+            if ((Desc->size != 8 && Desc->size != sizeof(AGGDESC)) ||
+                std::strcmp(Desc->interface_name, Name) != 0)
             {
                 *Instance = nullptr;
                 return GR_INTERFACE_UNSUPPORTED;
@@ -2676,6 +2678,9 @@ namespace
 }
 
 // Retail FUN_065b31a0.
+#if defined(FL_PORT)
+#define DllMain DllMain_dacom
+#endif
 BOOL APIENTRY DllMain(HMODULE Module, DWORD Reason, LPVOID /*Reserved*/)
 {
     if (Reason == DLL_PROCESS_ATTACH)
@@ -2686,6 +2691,11 @@ BOOL APIENTRY DllMain(HMODULE Module, DWORD Reason, LPVOID /*Reserved*/)
         RegisterRegExpComponent();
     }
     return TRUE;
+}
+
+extern "C" void Init_dacom()
+{
+    DllMain_dacom(nullptr, DLL_PROCESS_ATTACH, nullptr);
 }
 
 unsigned long __cdecl DACOM_CRC::GetCRC32(const char* Str)
@@ -2782,6 +2792,8 @@ extern "C" ICOManager* DACOM_Acquire()
     if (!GbManagerConstructed)
     {
         GbManagerConstructed = true;
+        if (FDUMP == nullptr)
+            FDUMP = DefaultDump;
         new (GManagerStorage) FCOManager();
         atexit(TearDownManager);
     }

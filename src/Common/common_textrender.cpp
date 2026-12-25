@@ -356,7 +356,9 @@ DeviceTRC& DeviceTRC::operator=(const DeviceTRC& Other)
 // is (Style << 3) | Combination, one byte of TextRenderAttributes::Packed.
 static const int GMaxFontIndices = 32;
 static const int GSubEntriesPerFont = 8;
+#ifndef FL_PORT
 static_assert(sizeof(DeviceTRC::WinFont) == 0x7C, "retail WinFont stride is 0x7C");
+#endif
 DeviceTRC::WinFont DeviceTRC::mFont[256];
 
 // The 32 standard styles — retail DAT_06409588, 0x8C per style. SetStandardFont writes
@@ -372,7 +374,9 @@ struct FStandardFontStyle
     unsigned char Pad0B;        // +0x0B
     char NameBuffer[0x80];      // +0x0C
 };
+#ifndef FL_PORT
 static_assert(sizeof(FStandardFontStyle) == 0x8C, "retail style stride is 0x8C");
+#endif
 static FStandardFontStyle GStandardFonts[GMaxFontIndices];
 
 // RVA 0xC5F20 (LAB_06325f20) — a DAT_063ea574 static-initializer table entry that runs at

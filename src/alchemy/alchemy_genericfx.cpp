@@ -486,7 +486,7 @@ namespace AlchemyImpl
         Handle = Id;
         Frame[0] = 0.0f; // MOV dword [+8], 0
         TexInfoLibrary()->SetWrapMode(Id, 0);
-        TexInfoLibrary()->GetFrame(Handle, -1, reinterpret_cast<unsigned long*>(Frame));
+        AlchemyGetTextureFrame(TexInfoLibrary(), Handle, -1, Frame);
     }
 
     // FUN_06244f30 (RET 8): Handle != -1 -> library +0x70(Handle, FrameIndex, Out).
@@ -494,7 +494,7 @@ namespace AlchemyImpl
     {
         if (Handle == -1)
             return;
-        TexInfoLibrary()->GetFrame(Handle, FrameIndex, reinterpret_cast<unsigned long*>(Out));
+        AlchemyGetTextureFrame(TexInfoLibrary(), Handle, FrameIndex, Out);
     }
 
     FGenericFxObjectBase::~FGenericFxObjectBase() noexcept(false)
@@ -1593,8 +1593,8 @@ namespace AlchemyImpl
                 const unsigned long Span = static_cast<unsigned long>(Texture_.FrameCount - 1);
                 const long long Frame = static_cast<long long>(
                     static_cast<double>(Span) * static_cast<double>(Pos));
-                TexInfoLibrary()->GetFrame(Texture_.Handle, static_cast<int>(Frame),
-                                           reinterpret_cast<unsigned long*>(Texture_.Frame));
+                AlchemyGetTextureFrame(TexInfoLibrary(), Texture_.Handle, static_cast<int>(Frame),
+                                       Texture_.Frame);
             }
         }
         else if (Texture_.FrameCount != 1)

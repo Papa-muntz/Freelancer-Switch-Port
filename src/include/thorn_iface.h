@@ -103,7 +103,9 @@ struct FThornLightProps
     float Cutoff;
 };
 
+#ifndef FL_PORT
 static_assert(sizeof(FThornLightProps) == 0x90, "FUN_06f27fe0 lightprops is 0x24 dwords");
+#endif
 
 // IPersistString facet retained by MOTION_PATH descriptors. RET includes the interface receiver.
 struct IPersistString : IDAComponent
@@ -164,15 +166,31 @@ struct FThornEntitySnap
     };
 };
 
+#ifndef FL_PORT
 static_assert(sizeof(void*) != 4 || sizeof(FThornEntitySnap) == 0xd4,
               "the common 0x44 bytes plus the largest tail, the LIGHT props");
+#endif
 
 // Modern internal output transport: an x87 value, not a retail object layout.
 struct FThornExtendedProgress
 {
     unsigned char Bytes[10];
 };
+#ifndef FL_PORT
 static_assert(sizeof(FThornExtendedProgress) == 10, "x87 extended value storage");
+#endif
+
+inline void ThornStoreExtendedDouble(FThornExtendedProgress* Out, double Value)
+{
+    std::memcpy(Out->Bytes, &Value, sizeof(double));
+}
+
+inline double ThornLoadExtendedDouble(const FThornExtendedProgress* In)
+{
+    double Value = 0.0;
+    std::memcpy(&Value, In->Bytes, sizeof(double));
+    return Value;
+}
 
 // Canonical modern DACOM interface: 17 original indices plus 2 output methods.
 // DACOM_API applies to every interface method; RET comments below describe retail
@@ -217,8 +235,10 @@ struct FThornEventDesc
     int Field28;        // +0x28 TODO: meaning not recovered
 };
 
+#ifndef FL_PORT
 static_assert(sizeof(void*) != 4 || sizeof(FThornEventDesc) == 0x2c,
               "eleven dwords (FUN_06f438c0 copies 0xb)");
+#endif
 
 // PATH_MOTION: 450a0 copies eight payload words; 4a4b0 exposes their live owner.
 struct FThornPathEventDesc
@@ -231,8 +251,10 @@ struct FThornPathEventDesc
     int LookAtUpAxis;
     int LookAtFrontAxis;
 };
+#ifndef FL_PORT
 static_assert(sizeof(void*) != 4 || sizeof(FThornPathEventDesc) == 0x4c,
               "PATH_MOTION common and eight payload words");
+#endif
 
 // CAMERA_PROP: 46060 copies mask+0x2c and fovh/aspect/near/far at +0x30.
 // 4a510 returns this same live sixteen-word descriptor.
@@ -242,8 +264,10 @@ struct FThornCameraEventDesc
     int Mask;
     float Target[4];
 };
+#ifndef FL_PORT
 static_assert(sizeof(void*) != 4 || sizeof(FThornCameraEventDesc) == 0x40,
               "CAMERA_PROP common, mask and four target words");
+#endif
 
 // USER_EVENT: FUN_06f44bf0 copies descriptor+0x2c as an opaque dword.
 // Lua user_event_string is passed separately to the load-time COM hook;
@@ -256,8 +280,10 @@ struct FThornUserEventDesc
     unsigned int ExternalPayloadWord;
 };
 
+#ifndef FL_PORT
 static_assert(sizeof(void*) != 4 || sizeof(FThornUserEventDesc) == 0x30,
               "USER_EVENT common descriptor plus opaque payload");
+#endif
 
 // ATTACH: FUN_06f477e0; writer2b6f1..2b74b and tick47e13 prove the tail.
 struct FThornAttachEventDesc
@@ -270,8 +296,10 @@ struct FThornAttachEventDesc
     const char* TargetPart;
 };
 
+#ifndef FL_PORT
 static_assert(sizeof(void*) != 4 || sizeof(FThornAttachEventDesc) == 0x48,
               "ATTACH descriptor common eleven words and seven payload words");
+#endif
 
 // START_SOUND: FUN_06f449b0 copies input+0x2c to event+0x54.
 // LAB_06f44a20/GetDesc hand this to the client; LAB_004574d0 computes
@@ -282,8 +310,10 @@ struct FThornSoundEventDesc
     int SoundStartTime;
 };
 
+#ifndef FL_PORT
 static_assert(sizeof(void*) != 4 || sizeof(FThornSoundEventDesc) == 0x30,
               "START_SOUND common descriptor plus start_time");
+#endif
 
 // START_SUB_SCENE: input+0x2c -> event+0x54; getter exposes twelve words.
 struct FThornSubSceneEventDesc
@@ -292,8 +322,10 @@ struct FThornSubSceneEventDesc
     float StartTime;
 };
 
+#ifndef FL_PORT
 static_assert(sizeof(void*) != 4 || sizeof(FThornSubSceneEventDesc) == 0x30,
               "START_SUB_SCENE common descriptor plus start_time");
+#endif
 
 // SUBTITLE: FUN_06f49d00 stores word 11 at event +0x54; getter
 // LAB_06f4a730 exposes the complete twelve-word descriptor.
@@ -303,8 +335,10 @@ struct FThornSubtitleEventDesc
     unsigned int Strid;
 };
 
-static_assert(sizeof(FThornSubtitleEventDesc) == 0x30,
+#ifndef FL_PORT
+static_assert(sizeof(void*) != 4 || sizeof(FThornSubtitleEventDesc) == 0x30,
               "SUBTITLE common descriptor plus string resource id");
+#endif
 
 // START_MOTION's descriptor (retail object 0x9c, FUN_06f439b0; the descriptor at +0x28 is
 // filled by FUN_06f43af0 and by the loader's Lua reads 0x06f25b5c..0x06f25e5f). This is what
@@ -325,8 +359,10 @@ struct FThornMotionEventDesc
     int Field50;                  // +0x50 TODO: meaning not recovered (FUN_06f43af0 copies it)
 };
 
+#ifndef FL_PORT
 static_assert(sizeof(void*) != 4 || sizeof(FThornMotionEventDesc) == 0x54,
               "FUN_06f43af0 reads the descriptor up to +0x50");
+#endif
 
 // START_IK's descriptor as the event hands it out (retail: event +0x28, filled by FUN_06f43f40
 // from the loader's input, whose Lua reads are 0x06f2a5ca..0x06f2a8d6). This is what IIKControl
@@ -354,8 +390,10 @@ struct FThornStartIkDesc
     int TargetType;               // +0x50 "target_type"
 };
 
+#ifndef FL_PORT
 static_assert(sizeof(void*) != 4 || sizeof(FThornStartIkDesc) == 0x54,
               "FUN_06f43f40 writes the descriptor up to +0x50 (event +0x78)");
+#endif
 
 // CONNECT_HARDPOINTS' descriptor, as ICompoundControl slots 7 / 8 receive it (ThornScene
 // PackConnectDesc). freelancer reads exactly these four fields: Thorn_Compound FUN_00451e50 /
@@ -368,8 +406,10 @@ struct FThornConnectEventDesc
     char const* ParentHardpoint;  // +0x30 on the secondary entity
 };
 
+#ifndef FL_PORT
 static_assert(sizeof(void*) != 4 || sizeof(FThornConnectEventDesc) == 0x34,
               "FUN_00451e50 reads the descriptor up to +0x30");
+#endif
 
 // Event+0x58 / capture+0x78 / entity+0x138: 8 dword fog record (FUN_06f27c50 / FUN_06f48de0).
 struct FThornFog8
@@ -384,7 +424,9 @@ struct FThornFog8
     float Density;
 };
 
+#ifndef FL_PORT
 static_assert(sizeof(FThornFog8) == 32, "fog 8-dword record");
+#endif
 
 // SPATIAL_PROP_ANIM: 465f0 stores orientation/position, quaternion and
 // axis/target data; table 5b2cc getter 4a570 exposes all thirty-two words.
@@ -401,8 +443,10 @@ struct FThornSpatialEventDesc
     int TargetType;
 };
 
+#ifndef FL_PORT
 static_assert(sizeof(void*) != 4 || sizeof(FThornSpatialEventDesc) == 0x80,
               "SPATIAL descriptor thirty-two words");
+#endif
 
 // LIGHT_PROP_ANIM: 45660 copies mask + 36 raw target words;
 // 4a4e0 returns the live 48-word descriptor at event +0x28.
@@ -413,8 +457,10 @@ struct FThornLightEventDesc
     FThornLightProps Target;
 };
 
+#ifndef FL_PORT
 static_assert(sizeof(void*) != 4 || sizeof(FThornLightEventDesc) == 0xc0,
               "LIGHT descriptor forty-eight words");
+#endif
 
 // REVERB_PROP_ANIM: 49150 copies mask plus four raw words; 4a6d0
 // in table 5b3cc exposes environment integer bits and three floats.
@@ -426,7 +472,9 @@ struct FThornReverb4
     float Damping;
 };
 
+#ifndef FL_PORT
 static_assert(sizeof(FThornReverb4) == 0x10, "REVERB four raw words");
+#endif
 
 struct FThornReverbEventDesc
 {
@@ -435,8 +483,10 @@ struct FThornReverbEventDesc
     FThornReverb4 Target;
 };
 
+#ifndef FL_PORT
 static_assert(sizeof(void*) != 4 || sizeof(FThornReverbEventDesc) == 0x40,
               "REVERB descriptor sixteen words");
+#endif
 
 // AUDIO_PROP_ANIM: 47280 copies mask and eight raw target words;
 // 4a540 returns the complete twenty-word descriptor. ain/aout retain integer bits.
@@ -452,7 +502,9 @@ struct FThornAudio8
     float Rmix;
 };
 
+#ifndef FL_PORT
 static_assert(sizeof(FThornAudio8) == 0x20, "AUDIO six floats and two integer cones");
+#endif
 
 struct FThornAudioPropEventDesc
 {
@@ -461,8 +513,10 @@ struct FThornAudioPropEventDesc
     FThornAudio8 Target;
 };
 
+#ifndef FL_PORT
 static_assert(sizeof(void*) != 4 || sizeof(FThornAudioPropEventDesc) == 0x50,
               "AUDIO_PROP descriptor common + mask + eight raw words");
+#endif
 
 // PSYS_PROP_ANIM: 48920 stores mask and sparam; the 4a670 getter
 // in table 5b38c exposes both after the common eleven words.
@@ -473,8 +527,10 @@ struct FThornPsysPropEventDesc
     float Sparam;
 };
 
+#ifndef FL_PORT
 static_assert(sizeof(void*) != 4 || sizeof(FThornPsysPropEventDesc) == 0x34,
               "PSYS_PROP descriptor common + mask + sparam");
+#endif
 
 // FOG_PROP_ANIM: 48cc0 copies mask and eight payload words; table 5b3ac
 // slot 2 (4a6a0) exposes the contiguous twenty-word descriptor.
@@ -485,8 +541,10 @@ struct FThornFogEventDesc
     FThornFog8 Target;
 };
 
+#ifndef FL_PORT
 static_assert(sizeof(void*) != 4 || sizeof(FThornFogEventDesc) == 0x50,
               "FOG descriptor common + mask + eight payload words");
+#endif
 
 // FLOOR_HEIGHT_ANIM: 495b7 copies a float, 495bd/49671 copy name/type;
 // table 5b3ec slot 2 (4a700) exposes all fourteen words.
@@ -498,8 +556,10 @@ struct FThornFloorEventDesc
     int TargetType;
 };
 
+#ifndef FL_PORT
 static_assert(sizeof(void*) != 4 || sizeof(FThornFloorEventDesc) == 0x38,
               "FLOOR descriptor common + float + name + type");
+#endif
 
 // Supplied ScriptEngine context facet, stored directly by 06f3a380 (no QI).
 // No recovered IID/provider identity. This is distinct from IUserEventControl.

@@ -179,7 +179,13 @@ namespace
                 if (Latch == 0 || Latch == 1)
                     Nav.CurrentState = 1;
                 if (!MenuNavStartSinglePlayer(&Nav))
+                {
+#ifdef FL_PORT
+                    Nav.CurrentState = 1;
+#else
                     Nav.CurrentState = 0xd;
+#endif
+                }
             }
 
             // 0x005738df..0x005738f6: +0x228 = 0, Image(+0x210)->slot 1(&DAT_0067bf4c); the
@@ -203,6 +209,11 @@ namespace
                 else if (Pick == 2)
                     BaseNickname = "Intro3_Base";
                 unsigned const BaseId = Universe::get_base_id(BaseNickname);
+#ifdef FL_PORT
+                char IntroMsg[128];
+                snprintf(IntroMsg, sizeof(IntroMsg), "Loading intro scene (%s)...", BaseNickname);
+                LoadingScreenSetStatus(IntroMsg, 1.0f, true);
+#endif
 
                 MouseSetCursor("Arrow", true);   // FUN_0041dde0("Arrow", 1) (0x00573947)
                 SetClientMouseCursorDrawFlag(1); // FUN_0041dda0(1) (0x0057394e)
@@ -256,24 +267,42 @@ namespace
 
     // DAT_0067a598. The retail IntroFocus offsets hold on the 32-bit build.
     IntroFocus G_IntroFocus;
+#ifndef FL_PORT
     static_assert(sizeof(void*) != 4 || offsetof(IntroFocus, Nav.CurrentState) == 0x04,
                   "IntroFocus +0x04 current state");
+#endif
+#ifndef FL_PORT
     static_assert(sizeof(void*) != 4 || offsetof(IntroFocus, Nav.PrevState) == 0x08,
                   "IntroFocus +0x08 previous state");
+#endif
+#ifndef FL_PORT
     static_assert(sizeof(void*) != 4 || offsetof(IntroFocus, Nav.CharacterId) == 0x0c,
                   "IntroFocus +0x0c CHARACTER_ID");
+#endif
+#ifndef FL_PORT
     static_assert(sizeof(void*) != 4 || offsetof(IntroFocus, Nav.Flag20c) == 0x20c,
                   "IntroFocus +0x20c");
+#endif
+#ifndef FL_PORT
     static_assert(sizeof(void*) != 4 || offsetof(IntroFocus, Nav.LogoImage) == 0x210,
                   "IntroFocus +0x210 logo Image");
+#endif
+#ifndef FL_PORT
     static_assert(sizeof(void*) != 4 || offsetof(IntroFocus, Nav.ActivePage) == 0x228,
                   "IntroFocus +0x228 active page");
+#endif
+#ifndef FL_PORT
     static_assert(sizeof(void*) != 4 || offsetof(IntroFocus, Nav.Flag22c) == 0x22c,
                   "IntroFocus +0x22c");
+#endif
+#ifndef FL_PORT
     static_assert(sizeof(void*) != 4 || offsetof(IntroFocus, Nav.Flag22d) == 0x22d,
                   "IntroFocus +0x22d");
+#endif
+#ifndef FL_PORT
     static_assert(sizeof(void*) != 4 || offsetof(IntroFocus, Nav.Field230) == 0x230,
                   "IntroFocus +0x230");
+#endif
 
     // The previous state's slot 13 as every case of FUN_005b2a30 sends it: TEST ESI,ESI / JZ,
     // then CALL [vftable + 0x34] (e.g. 0x005b2b38..0x005b2b40).
@@ -300,7 +329,11 @@ namespace
         // 0x005b2b29..0x005b2b33: FUN_00579280(1), FUN_00579290 -- the loading screen; then
         // the previous state's slot 13 (0x005b2b38..0x005b2b40).
         LoadingScreenSetClear(1);
+#ifdef FL_PORT
+        LoadingScreenSetStatus("Launching into space...", -1.0f, true);
+#else
         LoadingScreenStart();
+#endif
         DestroyPreviousState(PreviousState);
         return InitSpaceStateTail();
     }
@@ -325,7 +358,11 @@ namespace
         // 0x005b2b64..0x005b2b6b: FUN_00579280(1), FUN_00579290 -- the loading screen
         // (DAT_0067c3b8).
         LoadingScreenSetClear(1);
+#ifdef FL_PORT
+        LoadingScreenSetStatus("Docking / loading base...", -1.0f, true);
+#else
         LoadingScreenStart();
+#endif
 
         // 0x005b2b70..0x005b2b86: FUN_0059da10("NN_Preferences"); none -> DAT_0067dcc8 = 0.
         if (Win3DFindByName("NN_Preferences") == nullptr)
@@ -358,7 +395,11 @@ namespace
     {
         // 0x005b2b08..0x005b2b12: FUN_00579280(1), FUN_00579290 -- the loading screen.
         LoadingScreenSetClear(1);
+#ifdef FL_PORT
+        LoadingScreenSetStatus("Loading mission briefing...", -1.0f, true);
+#else
         LoadingScreenStart();
+#endif
         // 0x005b2b17..0x005b2b1f: the previous state's slot 13.
         DestroyPreviousState(PreviousState);
         // The briefing's update (LAB_0043d360) draws and presents its own frame, as GF's does.
@@ -377,7 +418,11 @@ namespace
     {
         // 0x005b2a53..0x005b2a5d: FUN_00579280(1), FUN_00579290 -- the loading screen.
         LoadingScreenSetClear(1);
+#ifdef FL_PORT
+        LoadingScreenSetStatus("Loading saved character...", -1.0f, true);
+#else
         LoadingScreenStart();
+#endif
         // 0x005b2a62..0x005b2a6a: the previous state's slot 13. On the failure exits below
         // retail returns this same, already destroyed, state (ESI) -- reproduced.
         DestroyPreviousState(PreviousState);

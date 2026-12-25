@@ -6,6 +6,8 @@
 
 #pragma once
 
+#include <stdint.h>
+
 // Retail Client/Space/CliAsteroid.cpp — client asteroid-field object (operator_new 0x238).
 // Primary type constructed by FUN_005201e0; registered in DAT_006753c4; loaded by FUN_0051ff50
 // / FUN_00520850. Distinct from Archetype::CliAsteroid (ICliObj companion) and from
@@ -45,7 +47,9 @@ struct FAsteroidBillboardRock
 };
 #pragma pack(pop)
 
+#ifndef FL_PORT
 static_assert(sizeof(FAsteroidBillboardRock) == 0x20, "billboard rock stride 0x20");
+#endif
 
 // Billboard subobject at FCliAsteroid+0x19C (FUN_0054dbe0 this). Size through Flag7C+pad = 0x80,
 // so Flag21C of the parent sits immediately after at +0x21C. Retail source:
@@ -90,18 +94,32 @@ struct FAsteroidBillboardBlock
 };
 #pragma pack(pop)
 
+#ifndef FL_PORT
 static_assert(sizeof(FAsteroidBillboardBlock) == 0x80, "Billboard block 0x80");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FAsteroidBillboardBlock, Rocks) == 0x0C, "billboard Rocks +0x0C");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FAsteroidBillboardBlock, Up) == 0x34, "billboard Up +0x34");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FAsteroidBillboardBlock, MaxLights) == 0x48, "billboard MaxLights +0x48");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FAsteroidBillboardBlock, TintedDiffuse0) == 0x4C, "billboard diffuse +0x4C");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FAsteroidBillboardBlock, AmbientIntensity) == 0x70, "billboard amb +0x70");
+#endif
 
 // FUN_0051feb0 fills the vertex-source descriptor at FCliAsteroid+0x30 (0x70 bytes): the
 // published FRpVertexSrcDesc (render/IRenderPipeline.h), flags 2, five streams into the
 // merged 0x2C-byte vertices -- position +0 (0xc), normal +0xc (0xc), diffuse +0x18 (4),
 // texcoord 0 +0x1c (8), texcoord 1 +0x24 (8) -- FVF 0x252 (XYZ | NORMAL | DIFFUSE | TEX2).
+#ifndef FL_PORT
 static_assert(sizeof(FRpVertexSrcDesc) == 0x70, "MeshDesc 0x70 at +0x30");
+#endif
 
 #pragma pack(push, 1)
 struct FCliAsteroid
@@ -133,7 +151,7 @@ struct FCliAsteroid
     unsigned char FlagD1;
     unsigned char FlagD2;
     unsigned char FlagD3;                              // +0xD3  contains_fog_zone
-    unsigned ZeroD4;
+    uintptr_t ZeroD4;
     float FloatD8;
     Exclusion::AsteroidExclusionZoneMgr* ExclusionMgr; // +0xDC
     unsigned char ShapeDbE0[0x18];                     // +0xE0  the field's ShapeDB (FShapeDB in place)
@@ -164,33 +182,87 @@ struct FCliAsteroid
 };
 #pragma pack(pop)
 
+#ifndef FL_PORT
 static_assert(sizeof(FCliAsteroid) == 0x238, "FCliAsteroid must match retail operator_new(0x238)");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FCliAsteroid, CmnField) == 0x04, "CmnField +0x04");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FCliAsteroid, Zone) == 0x1C, "Zone +0x1C");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FCliAsteroid, CubeSize) == 0x20, "CubeSize +0x20");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FCliAsteroid, FillDistAt24) == 0x24, "FillDistAt24 +0x24");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FCliAsteroid, EmptyCubeFreq) == 0x28, "EmptyCubeFreq +0x28");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FCliAsteroid, Flag2C) == 0x2C, "Flag2C +0x2C");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FCliAsteroid, MeshDesc) == 0x30, "MeshDesc +0x30");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FCliAsteroid, Material) == 0xA0, "Material +0xA0");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FCliAsteroid, MeshVerts) == 0xA4, "MeshVerts +0xA4");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FCliAsteroid, MeshIndices) == 0xA8, "MeshIndices +0xA8");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FCliAsteroid, MeshIndexCount) == 0xAC, "MeshIndexCount +0xAC");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FCliAsteroid, TintB4) == 0xB4, "TintB4 +0xB4");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FCliAsteroid, ScaleCC) == 0xCC, "ScaleCC +0xCC");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FCliAsteroid, FlagF8) == 0xF8, "FlagF8 +0xF8");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FCliAsteroid, BandBlob) == 0xFC, "BandBlob +0xFC");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FCliAsteroid, Flag180) == 0x180, "Flag180 +0x180");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FCliAsteroid, BandBegin) == 0x188, "BandBegin +0x188");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FCliAsteroid, Flag198) == 0x198, "Flag198 +0x198");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FCliAsteroid, Billboard) == 0x19C, "Billboard +0x19C");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FCliAsteroid, Billboard.StartDist) == 0x1A4, "StartDist +0x1A4");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FCliAsteroid, Billboard.Count) == 0x1AC, "Count +0x1AC");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FCliAsteroid, Billboard.ColorShift0) == 0x200, "ColorShift +0x200");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FCliAsteroid, Flag21C) == 0x21C, "Flag21C +0x21C");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FCliAsteroid, DynBegin) == 0x224, "DynBegin +0x224");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FCliAsteroid, Scale230) == 0x230, "Scale230 +0x230");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FCliAsteroid, Flag234) == 0x234, "Flag234 +0x234");
+#endif
 
 class FCliDynamicAsteroidGameobj; // cli_asteroid_dynamic.h
 struct IMaterial;                 // render/IMaterial.h
@@ -204,7 +276,9 @@ struct FCliDynamicAsteroidMesh
     unsigned short* Indices;   // +0x08  operator new(IndexCount * 2); IRenderableMesh slot 6
     int IndexCount;            // +0x0c  IRenderableMesh slot 5
 };
+#ifndef FL_PORT
 static_assert(sizeof(FCliDynamicAsteroidMesh) == 0x10, "dynamic asteroid mesh block 0x10");
+#endif
 
 // Client DynamicAsteroids manager — operator_new(0xE8), ctor FUN_005256a0.
 // Distinct from Archetype::DynamicAsteroid (0x5C Root) and CDynamicAsteroid (CObject).
@@ -247,27 +321,69 @@ struct FCliDynamicAsteroid
 };
 #pragma pack(pop)
 
+#ifndef FL_PORT
 static_assert(sizeof(FCliDynamicAsteroid) == 0xE8, "FCliDynamicAsteroid must be 0xE8");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FCliDynamicAsteroid, CmnField) == 0x04, "Dyn CmnField +0x04");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FCliDynamicAsteroid, Arch) == 0x08, "Dyn Arch +0x08");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FCliDynamicAsteroid, SlotPtrs) == 0x0C, "Dyn SlotPtrs +0x0C");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FCliDynamicAsteroid, CountIni) == 0x10, "Dyn CountIni +0x10");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FCliDynamicAsteroid, SlotCount) == 0x14, "Dyn SlotCount +0x14");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FCliDynamicAsteroid, MaxVelocity) == 0x18, "Dyn MaxVelocity +0x18");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FCliDynamicAsteroid, PlacementRadius) == 0x20, "Dyn PlacementRadius +0x20");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FCliDynamicAsteroid, CameraPos) == 0x28, "Dyn CameraPos +0x28");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FCliDynamicAsteroid, bSpawnAllowed) == 0x34, "Dyn +0x34");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FCliDynamicAsteroid, bAnyVisible) == 0x35, "Dyn +0x35");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FCliDynamicAsteroid, MeshDesc) == 0x38, "Dyn MeshDesc +0x38");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FCliDynamicAsteroid, Material) == 0xA8, "Dyn Material +0xA8");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FCliDynamicAsteroid, PrimitiveType) == 0xAC, "Dyn PrimitiveType +0xAC");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FCliDynamicAsteroid, Mesh) == 0xB0, "Dyn Mesh +0xB0");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FCliDynamicAsteroid, MeshVertTotal) == 0xB4, "Dyn +0xB4");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FCliDynamicAsteroid, MeshIndexTotal) == 0xB8, "Dyn +0xB8");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FCliDynamicAsteroid, TintedDiffuse0) == 0xBC, "Dyn TintedDiffuse +0xBC");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FCliDynamicAsteroid, ColorShift0) == 0xD4, "Dyn ColorShift +0xD4");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FCliDynamicAsteroid, DetailScale) == 0xE0, "Dyn DetailScale +0xE0");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FCliDynamicAsteroid, InvDetailScale) == 0xE4, "Dyn InvDetailScale +0xE4");
+#endif
 
 FCliAsteroid* CliAsteroidConstruct(FCliAsteroid* This);
 // FUN_0051ff50(file, zone) — caller: the [Asteroids] arm of the system INI load FUN_00553740.

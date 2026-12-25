@@ -7,7 +7,9 @@
 #pragma once
 
 // Preserve per-module class exports for header-defined members; bodies live in DALib.
-#if defined(DALIB_EXPORTS) || defined(COMMON_EXPORTS) || defined(SERVER_EXPORTS) || defined(FREELANCER_EXPORTS)
+#if defined(FL_PORT) && !defined(_WIN32)
+#define MD5HASH_API
+#elif defined(DALIB_EXPORTS) || defined(COMMON_EXPORTS) || defined(SERVER_EXPORTS) || defined(FREELANCER_EXPORTS)
 #define MD5HASH_API __declspec(dllexport)
 #else
 #define MD5HASH_API __declspec(dllimport)
@@ -47,4 +49,6 @@ protected:
 
 // Server .text:06ce15da: PUSH 0xdc is the element size its vector deleting
 // destructor hands the array helper.
+#ifndef FL_PORT
 static_assert(sizeof(MD5Hash) == 0xdc, "MD5Hash sizeof 0xdc");
+#endif

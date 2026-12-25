@@ -7,6 +7,8 @@
 #pragma once
 
 #include "alchemy_types.h"
+#include <cstdint>
+#include <cstring>
 
 struct ICamera;
 
@@ -392,5 +394,22 @@ namespace AlchemyImpl
     // save's per-node body of FUN_062281c0 (class name, LAB_06228350 per row, zero type).
     int ReadNodeLibProperties(FAleChunk* Chunk, IFxNodePropertySet* Set, unsigned long VersionBits);
     int WriteNodeLibProperties(FAleChunk* Chunk, IDAComponent* Node);
+
+    inline void AlchemyGetTextureFrame(ITextureLibrary2* Library, int Handle, int FrameIndex,
+                                       float* Out5)
+    {
+        unsigned long Raw[5] = {};
+        Library->GetFrame(Handle, FrameIndex, Raw);
+        const std::uint32_t TexHandle = static_cast<std::uint32_t>(Raw[0]);
+        std::memcpy(&Out5[0], &TexHandle, sizeof(TexHandle));
+        std::memcpy(&Out5[1], Raw + 1, 4 * sizeof(float));
+    }
+
+    inline std::uintptr_t AlchemyReadTextureHandle(const float* Frame)
+    {
+        std::uint32_t TexHandle = 0;
+        std::memcpy(&TexHandle, &Frame[0], sizeof(TexHandle));
+        return static_cast<std::uintptr_t>(TexHandle);
+    }
 
 } // namespace AlchemyImpl

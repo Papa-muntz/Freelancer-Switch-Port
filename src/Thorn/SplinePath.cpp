@@ -96,6 +96,7 @@ namespace
     // changes the first unmasked exception from precision to invalid.
     void QuatInverseScaleRetail(const FQuat& Q, float& Scale)
     {
+#if defined(__i386__) || defined(_M_IX86)
         const float One = 1.0f;
         __asm
         {
@@ -115,12 +116,16 @@ namespace
             fdivr One
             fstp dword ptr [ecx]
         }
+#else
+        Scale = 1.0f / (Q.X * Q.X + Q.Y * Q.Y + Q.Z * Q.Z + Q.W * Q.W);
+#endif
     }
 
     // Debug C++ rounds Product to double before doubling: actual PC64
     // probes differ in the final float and denormal-operand status.
     float SquadBlendRetail(const float* T)
     {
+#if defined(__i386__) || defined(_M_IX86)
         const float One = 1.0f;
         float Blend;
         __asm
@@ -133,6 +138,9 @@ namespace
             fstp Blend
         }
         return Blend;
+#else
+        return 2.0f * ((1.0f - *T) * (*T));
+#endif
     }
 
     // LAB_06f34420, 06f34440..345e8. The ordinary C++ candidate differs
@@ -141,6 +149,7 @@ namespace
     // Debug also adds denormal-operand status through extra reloads.
     void BuildSlot5MatrixRetail(const FVec3& Tangent, float* Mat9)
     {
+#if defined(__i386__) || defined(_M_IX86)
         float Scratch[27];
         std::memcpy(Scratch + 3, &Tangent, sizeof(Tangent));
         const float One = 1.0f;
@@ -252,6 +261,26 @@ namespace
         std::memcpy(Scratch + 24, Scratch + 5, sizeof(float));
         std::memcpy(Scratch + 22, Scratch + 8, sizeof(float));
         std::memcpy(Mat9, Scratch + 16, 9 * sizeof(float));
+#else
+        const float InvLen = 1.0f / std::sqrt(Tangent.Z * Tangent.Z + Tangent.Y * Tangent.Y + Tangent.X * Tangent.X);
+        const float Fx = -(Tangent.X * InvLen);
+        const float Fy = -(Tangent.Y * InvLen);
+        const float Fz = -(Tangent.Z * InvLen);
+        const float RawRx = Fz;
+        const float RawRy = 0.0f;
+        const float RawRz = -Fx;
+        const float InvR = 1.0f / std::sqrt(RawRz * RawRz + RawRy * RawRy + RawRx * RawRx);
+        const float Rx = RawRx * InvR;
+        const float Ry = RawRy * InvR;
+        const float Rz = RawRz * InvR;
+        const float RawUx = Fy * Rz - Fz * Ry;
+        const float RawUy = Fz * Rx - Fx * Rz;
+        const float RawUz = Fx * Ry - Fy * Rx;
+        const float InvU = 1.0f / std::sqrt(RawUz * RawUz + RawUy * RawUy + RawUx * RawUx);
+        Mat9[0] = Rx;           Mat9[1] = RawUx * InvU; Mat9[2] = Fx;
+        Mat9[3] = Ry;           Mat9[4] = RawUy * InvU; Mat9[5] = Fy;
+        Mat9[6] = Rz;           Mat9[7] = RawUz * InvU; Mat9[8] = Fz;
+#endif
     }
 
     void CatmullRomVec3(const FVec3& P0, const FVec3& P1, const FVec3& P2, const FVec3& P3, float U,
@@ -409,6 +438,7 @@ namespace
                                        const float& GlobalOffset, float& SegmentLength,
                                        float& SampleTime)
     {
+#if defined(__i386__) || defined(_M_IX86)
         __asm
         {
             mov edx, Cur
@@ -445,6 +475,14 @@ namespace
             mov edx, SampleTime
             fstp dword ptr [edx]
         }
+#else
+        const float Dx = Cur.X - Prev.X;
+        const float Dy = Cur.Y - Prev.Y;
+        const float Dz = Cur.Z - Prev.Z;
+        Prev = Cur;
+        SegmentLength += std::sqrt(Dz * Dz + Dy * Dy + Dx * Dx);
+        SampleTime = SegmentLength + GlobalOffset;
+#endif
     }
 
     // Observe pending exceptions after Total is stored and before Time is published.
@@ -458,8 +496,9 @@ namespace
     // loaded element; actual Debug/Release probes differ in NaN payload/DE.
     void NormalizeSegmentSamplesRetail(float* Table, float Total)
     {
-        const float One = 1.0f;
         const int Count = G_SamplesPerSegment;
+#if defined(__i386__) || defined(_M_IX86)
+        const float One = 1.0f;
         __asm
         {
             mov edx, Table
@@ -475,6 +514,11 @@ namespace
             jnz NormalizeSample
             fstp st(0)
         }
+#else
+        const float InvTotal = 1.0f / Total;
+        for (int i = 0; i < Count; ++i)
+            Table[i] *= InvTotal;
+#endif
     }
 
     void LerpVec3(const FVec3& A, const FVec3& B, float F, FVec3& Out)
@@ -495,6 +539,7 @@ namespace
     // The two input columns are read before rotational output publication.
     void NormalizeLookAtVector(FVec3& Vector)
     {
+#if defined(__i386__) || defined(_M_IX86)
         const float One = 1.0f;
         // The intrinsic C++ candidate changes PC24/RC_DOWN output bits and
         // spills Inverse to qword in Debug. 341cc..34215 retains it through
@@ -523,10 +568,17 @@ namespace
             fstp dword ptr [edx + 8]
             fstp st(0)
         }
+#else
+        const float Inv = 1.0f / std::sqrt(Vector.Z * Vector.Z + Vector.Y * Vector.Y + Vector.X * Vector.X);
+        Vector.X *= Inv;
+        Vector.Y *= Inv;
+        Vector.Z *= Inv;
+#endif
     }
 
     void CrossLookAtVector(FVec3& Result, const FVec3& A, const FVec3& B, bool bReverseOrder)
     {
+#if defined(__i386__) || defined(_M_IX86)
         // Retain the old matrix column before products. First cross computes
         // X/Y/Z; the second computes Z/Y/X. The ordinary Release candidate
         // changes operand stages and output before an unmasked exception.
@@ -588,6 +640,20 @@ namespace
             fstp st(0)
         LookAtCrossDone:
         }
+#else
+        if (!bReverseOrder)
+        {
+            Result.X = A.Z * B.Y - A.Y * B.Z;
+            Result.Y = A.X * B.Z - A.Z * B.X;
+            Result.Z = A.Y * B.X - A.X * B.Y;
+        }
+        else
+        {
+            Result.Z = A.X * B.Y - A.Y * B.X;
+            Result.Y = A.Z * B.X - A.X * B.Z;
+            Result.X = A.Y * B.Z - A.Z * B.Y;
+        }
+#endif
     }
 
     void BuildLookAtFromTangent(const FVec3& Tangent, float* OutXform)
@@ -618,6 +684,7 @@ namespace
         std::memcpy(&ExistingX.Z, OutXform + 6, sizeof(float));
         FVec3 AxisZ;
         CrossLookAtVector(AxisZ, AxisYRaw, ExistingX, true);
+#if defined(__i386__) || defined(_M_IX86)
         const float One = 1.0f;
         // 3435d..343d2: the Z product precedes the first caller store, its
         // float store follows it. Ordinary Release publishes output before
@@ -674,10 +741,20 @@ namespace
             mov eax, dword ptr [edx + 8]
             mov dword ptr [ecx + 32], eax
         }
+#else
+        NormalizeLookAtVector(AxisZ);
+        AxisZ.X = -AxisZ.X;
+        AxisZ.Y = -AxisZ.Y;
+        AxisZ.Z = -AxisZ.Z;
+        OutXform[0] = Forward.X; OutXform[1] = AxisY.X; OutXform[2] = AxisZ.X;
+        OutXform[3] = Forward.Y; OutXform[4] = AxisY.Y; OutXform[5] = AxisZ.Y;
+        OutXform[6] = Forward.Z; OutXform[7] = AxisY.Z; OutXform[8] = AxisZ.Z;
+#endif
     }
 
     void QuatAdd(FQuat& Dst, const FQuat& A, const FQuat& B)
     {
+#if defined(__i386__) || defined(_M_IX86)
         // Ordinary double temporaries spill to qword in Debug. At PC64,
         // 1 + 2^-60 then traps on that spill before the retail W publication.
         __asm
@@ -698,10 +775,17 @@ namespace
             fstp dword ptr [edx + 8]
             fstp dword ptr [edx + 12]
         }
+#else
+        Dst.W = A.W + B.W;
+        Dst.X = A.X + B.X;
+        Dst.Y = A.Y + B.Y;
+        Dst.Z = A.Z + B.Z;
+#endif
     }
 
     void QuatScale(FQuat& Dst, const FQuat& Q, float S)
     {
+#if defined(__i386__) || defined(_M_IX86)
         float W;
         float X;
         float Y;
@@ -733,6 +817,12 @@ namespace
             mov eax, Z
             mov dword ptr [edx + 12], eax
         }
+#else
+        Dst.W = S * Q.W;
+        Dst.X = S * Q.X;
+        Dst.Y = S * Q.Y;
+        Dst.Z = S * Q.Z;
+#endif
     }
 
     // FUN_06f24070 is conjugation, with a raw retained W and negated XYZ.
@@ -781,6 +871,7 @@ namespace
         float Y;
         float Z;
         bool bFallback = false;
+#if defined(__i386__) || defined(_M_IX86)
         // The intrinsic candidate spills Z before publishing X/Y: with a
         // denormal Z and unmasked DE, both builds trap before those stores.
         // 241ce..241f0 publishes X/Y between the Z product and its float store.
@@ -828,6 +919,25 @@ namespace
             mov bFallback, 1
         LogArithmeticDone:
         }
+#else
+        const double SinAngle = std::sin(Angle);
+        if (SinAngle < static_cast<double>(Epsilon))
+        {
+            bFallback = true;
+        }
+        else if (bRoundScale)
+        {
+            Scale = static_cast<float>(Angle / SinAngle);
+        }
+        else
+        {
+            const float Ratio = static_cast<float>(Angle / SinAngle);
+            Dst.W = 0.0f;
+            Dst.X = Ratio * Q.X;
+            Dst.Y = Ratio * Q.Y;
+            Dst.Z = Ratio * Q.Z;
+        }
+#endif
         if (bFallback)
         {
             const unsigned int Zero = 0;
@@ -862,6 +972,7 @@ namespace
         float Norm;
         float Scale;
         bool bScaleVector = false;
+#if defined(__i386__) || defined(_M_IX86)
         // Intrinsic C++ changes FSIN/FCOS results and drops the float scale
         // boundary in Release; the root PC/RC probe confirms numeric cases.
         __asm
@@ -890,6 +1001,15 @@ namespace
             fstp st(0)
         FirstExpVectorReady:
         }
+#else
+        Norm = std::sqrt(Q.X * Q.X + Q.Y * Q.Y + Q.Z * Q.Z);
+        const double SinNorm = std::sin(static_cast<double>(Norm));
+        if (SinNorm >= static_cast<double>(Epsilon))
+        {
+            Scale = static_cast<float>(SinNorm / static_cast<double>(Norm));
+            bScaleVector = true;
+        }
+#endif
         FQuat Result;
         if (bScaleVector)
             ThornSplineMath::Scale(&Result.X, &Q.X, Scale);
@@ -899,6 +1019,7 @@ namespace
             std::memcpy(&Result.Y, &Q.Y, sizeof(float));
             std::memcpy(&Result.Z, &Q.Z, sizeof(float));
         }
+#if defined(__i386__) || defined(_M_IX86)
         // FCOS follows Scale3D, and consumes its explicit float norm.
         __asm
         {
@@ -906,6 +1027,9 @@ namespace
             fcos
             fstp Result.W
         }
+#else
+        Result.W = static_cast<float>(std::cos(static_cast<double>(Norm)));
+#endif
         std::memcpy(&Dst, &Result, sizeof(Result));
     }
 
@@ -920,6 +1044,7 @@ namespace
         Result.X = Q.X;
         Result.Y = Q.Y;
         Result.Z = Q.Z;
+#if defined(__i386__) || defined(_M_IX86)
         __asm
         {
             mov edx, Q
@@ -978,6 +1103,19 @@ namespace
             fstp dword ptr [ecx]
         ExpDone:
         }
+#else
+        (void)bKeepNormForSin;
+        Norm = std::sqrt(Q.X * Q.X + Q.Y * Q.Y + Q.Z * Q.Z);
+        const double SinNorm = std::sin(static_cast<double>(Norm));
+        if (SinNorm >= static_cast<double>(Epsilon))
+        {
+            const float Scale = static_cast<float>(SinNorm / static_cast<double>(Norm));
+            Result.X = Scale * Q.X;
+            Result.Y = Scale * Q.Y;
+            Result.Z = Scale * Q.Z;
+        }
+        Result.W = static_cast<float>(std::cos(static_cast<double>(Norm)));
+#endif
         Dst = Result;
     }
 
@@ -1939,6 +2077,7 @@ namespace
         // before a signalling Y; retail instead reaches Y and traps invalid.
         static void SubtractGhostVector(FVec3& OutputVector, const FVec3& A, const FVec3& B)
         {
+#if defined(__i386__) || defined(_M_IX86)
             __asm
             {
                 mov eax, A
@@ -1954,6 +2093,11 @@ namespace
                 fstp dword ptr [edx + 4]
                 fstp dword ptr [edx + 8]
             }
+#else
+            OutputVector.X = A.X - B.X;
+            OutputVector.Y = A.Y - B.Y;
+            OutputVector.Z = A.Z - B.Z;
+#endif
         }
 
         // OPEN construction uses CR at 0.1/0.9, with different endpoint staging.
@@ -1974,6 +2118,7 @@ namespace
                            Points_[LiveCount_], 0.9f, Points_[EndGhost]);
             const FVec3* LastPoint = &Points_[LiveCount_];
             FVec3* GhostPoint = &Points_[EndGhost];
+#if defined(__i386__) || defined(_M_IX86)
             float DifferenceZ;
             float X;
             float Y;
@@ -2007,6 +2152,11 @@ namespace
                 mov eax, Z
                 mov dword ptr [edx + 8], eax
             }
+#else
+            GhostPoint->X = (LastPoint->X - GhostPoint->X) + LastPoint->X;
+            GhostPoint->Y = (LastPoint->Y - GhostPoint->Y) + LastPoint->Y;
+            GhostPoint->Z = (LastPoint->Z - GhostPoint->Z) + LastPoint->Z;
+#endif
         }
 
         void ApplyLoadedQuats(const FQuat* Quats, int Count)

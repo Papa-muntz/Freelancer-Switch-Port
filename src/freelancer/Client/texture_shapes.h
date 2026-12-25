@@ -72,11 +72,21 @@ struct FTexShape : FTextureRef
     float OffsetV; // +0x2c
 };
 
+#ifndef FL_PORT
 static_assert(sizeof(FTextureRef) == 0x08, "retail texture reference is 8 bytes");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FTexShape, U0) == 0x08, "shape U0 at +0x08");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FTexShape, PixelW) == 0x18, "shape pixel width at +0x18");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FTexShape, ScaleU) == 0x20, "shape scale at +0x20");
+#endif
+#ifndef FL_PORT
 static_assert(sizeof(FTexShape) == 0x30, "retail shape record is 0x30 bytes");
+#endif
 
 // FUN_004255c0 -- release the current record, then look Name up through Slot12 with its CRC32;
 // FDUMP an error when it is not defined. Returns whether a record is now held.

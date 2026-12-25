@@ -34,7 +34,9 @@ namespace
         Words[3] = 0;
     }
 
+#ifndef FL_PORT
     static_assert(sizeof(IVP_Tri_Edge*) == 4, "edge_hash keys are 4-byte edge pointers");
+#endif
 }
 
 // FUN_0637a2e0 (.text:0637a2e0-0637a32a): both vectors {0, 0, null}, then

@@ -13,6 +13,10 @@
 
 #include <windows.h>
 #include <cstring>
+#ifdef FL_PORT
+#include <cerrno>
+#include <sys/stat.h>
+#endif
 
 // ---------------------------------------------------------------------------
 // .rdata:DAT_06d6b30c, bytes `46 4c 53 31` read out of EXE\Server.dll. The
@@ -127,6 +131,32 @@ bool SaveGame_Writer::Open(char const* InPath) {
     // path straight away (.text:06d4cf5e / .text:06d4b989 `SCASB.REPNE`) and all
     // callers pass a local char buffer.
     Path = InPath;                                           // .text:06d4cf74 assign
+#ifdef FL_PORT
+    for (char& ch : Path) {
+        if (ch == '\\') ch = '/';
+    }
+    const size_t lastSlash = Path.find_last_of('/');
+    if (lastSlash != std::string::npos && lastSlash > 0) {
+        std::string dir = Path.substr(0, lastSlash);
+        size_t start = 0;
+        const size_t colonSlash = dir.find(":/");
+        if (colonSlash != std::string::npos) {
+            start = colonSlash + 2;
+        } else if (dir[0] == '/') {
+            start = 1;
+        }
+        for (size_t i = start; i <= dir.size(); ++i) {
+            if (i == dir.size() || dir[i] == '/') {
+                if (i == start) continue;
+                std::string sub = dir.substr(0, i);
+                if (mkdir(sub.c_str(), 0777) != 0 && errno != EEXIST) {
+                    // Leave fopen to fail with the real errno if parent cannot be created.
+                }
+            }
+        }
+    }
+    File = fopen(Path.c_str(), "w+");
+#else
     // "w+t", not "w". The mode string is .rdata:DAT_06d6b598 and its real bytes
     // are `77 2b 74 00`; the listing shows only `;= 77h  w` because it truncates
     // after the first byte. The "+" is load-bearing -- Close() reads the file
@@ -137,6 +167,7 @@ bool SaveGame_Writer::Open(char const* InPath) {
     // LF-only, while EXE\newplayer.fl, which was encoded offline by a tool, has
     // CRLF throughout.
     File = fopen(InPath, "w+t");                             // .text:06d4cf80, stored at .text:06d4cf8b
+#endif
     return File != nullptr;                                 // .text:06d4cf89 TEST / .text:06d4cf90 JNZ
 }
 

@@ -113,29 +113,81 @@ public:
     AfterburnerIdea SubObjectC;  // +0x1a8, ctor FUN_062da500
 };
 
+#ifndef FL_PORT
 static_assert(offsetof(StrafeBehavior, TypeId) == 0x04, "StrafeBehavior::TypeId offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(StrafeBehavior, CachedHandle08) == 0x08, "StrafeBehavior::CachedHandle08 offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(StrafeBehavior, ModeSelector0xc) == 0x0c, "StrafeBehavior::ModeSelector0xc offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(StrafeBehavior, UpdateResult10) == 0x10, "StrafeBehavior::UpdateResult10 offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(StrafeBehavior, OwnerContext) == 0x14, "StrafeBehavior::OwnerContext offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(StrafeBehavior, DeltaTime) == 0x1c, "StrafeBehavior::DeltaTime offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(StrafeBehavior, BehaviorMgrPtr) == 0x20, "StrafeBehavior::BehaviorMgrPtr offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(StrafeBehavior, NavHelper) == 0x24, "StrafeBehavior::NavHelper offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(StrafeBehavior, Flags28) == 0x28, "StrafeBehavior::Flags28 offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(StrafeBehavior, Flag29) == 0x29, "StrafeBehavior::Flag29 offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(StrafeBehavior, TriggerRange2c) == 0x2c, "StrafeBehavior::TriggerRange2c offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(StrafeBehavior, StrafeDistance34) == 0x34, "StrafeBehavior::StrafeDistance34 offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(StrafeBehavior, StrafeDir38) == 0x38, "StrafeBehavior::StrafeDir38 offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(StrafeBehavior, ForwardExtent44) == 0x44, "StrafeBehavior::ForwardExtent44 offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(StrafeBehavior, StrafeMode48) == 0x48, "StrafeBehavior::StrafeMode48 offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(StrafeBehavior, StrafePoint4c) == 0x4c, "StrafeBehavior::StrafePoint4c offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(StrafeBehavior, ScaleNear58) == 0x58, "StrafeBehavior::ScaleNear58 offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(StrafeBehavior, ScaleFar5c) == 0x5c, "StrafeBehavior::ScaleFar5c offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(StrafeBehavior, Field60) == 0x60, "StrafeBehavior::Field60 offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(StrafeBehavior, Field64) == 0x64, "StrafeBehavior::Field64 offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(StrafeBehavior, Field68) == 0x68, "StrafeBehavior::Field68 offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(StrafeBehavior, Field6c) == 0x6c, "StrafeBehavior::Field6c offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(StrafeBehavior, SubObjectA) == 0x70, "StrafeBehavior::SubObjectA offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(StrafeBehavior, SubObjectB) == 0xe8, "StrafeBehavior::SubObjectB offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(StrafeBehavior, SubObjectC) == 0x1a8, "StrafeBehavior::SubObjectC offset");
+#endif
+#ifndef FL_PORT
 static_assert(sizeof(StrafeBehavior) == 0x1bc, "StrafeBehavior size must match retail 0x1bc");
+#endif

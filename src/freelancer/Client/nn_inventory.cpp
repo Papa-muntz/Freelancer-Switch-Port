@@ -66,7 +66,27 @@
 #include <string.h>
 #include <wchar.h>
 
+#include <stdint.h>
+#include <unordered_map>
 #include <vector>
+
+namespace
+{
+    unsigned InventoryPointerTag(void const* Ptr)
+    {
+        if (Ptr == nullptr)
+            return 0u;
+        static std::unordered_map<uintptr_t, unsigned> sTags;
+        static unsigned sNextTag = 1u;
+        uintptr_t const Key = reinterpret_cast<uintptr_t>(Ptr);
+        std::unordered_map<uintptr_t, unsigned>::iterator It = sTags.find(Key);
+        if (It != sTags.end())
+            return It->second;
+        unsigned const Tag = sNextTag++;
+        sTags.insert(std::pair<uintptr_t, unsigned>(Key, Tag));
+        return Tag;
+    }
+}
 
 // Retail WINFACTORY<NN_Inventory> "NN_Inventory" (static init FUN_00485670, vftable 0x005d1d20,
 // Create FUN_004856e0).
@@ -151,7 +171,7 @@ void FInventoryShipModel::LoadShip(EquipDescList const* Source, unsigned char bF
     {
         EquipDesc& Item = *It;
         if (GoodList::find_by_archetype(Item.ArchId) != nullptr)
-            Item.set_owner(static_cast<int>(reinterpret_cast<intptr_t>(this)));
+            Item.set_owner(static_cast<int>(InventoryPointerTag(this)));
     }
 
     // 004c6379..004c638b: the name label's slot 42 (0x1e, ids_name, 0).
@@ -459,7 +479,9 @@ namespace
         unsigned char bHasName;            // +0x0d
         wchar_t Name[0x40];                // +0x0e
     };
+#ifndef FL_PORT
     static_assert(sizeof(FInventorySortRecord) == 0x90, "FUN_004c6b80 record stride 0x90");
+#endif
 }
 
 void FInventoryShipModel::SortFrom(EquipDescList const* Source)
@@ -712,7 +734,7 @@ int NnLoadoutResaleValue(EquipDescList const* List, FInventoryShipModel const* O
 
     // 004c6f97..004c707b
     int Total = 0;
-    unsigned const OwnerTag = static_cast<unsigned>(reinterpret_cast<uintptr_t>(Owner));
+    unsigned const OwnerTag = InventoryPointerTag(Owner);
     for (std::list<EquipDesc>::const_iterator It = List->Items.begin(); It != List->Items.end();
          ++It)
     {
@@ -1103,7 +1125,7 @@ void NnInventory::Close()
     delete this;
 }
 
-bool NnInventory::Slot23(unsigned Msg, unsigned A, unsigned B)
+bool NnInventory::Slot23(unsigned Msg, uintptr_t A, uintptr_t B)
 {
     // FUN_0047ade0 (RET 0xc).
     if (Msg == 0xef02)
@@ -2443,7 +2465,7 @@ intptr_t NnInventory::SetProperty(int Msg, uintptr_t A, uintptr_t B)
         FToolTipHoverInfo Info;
         ToolTipHoverInit(&Info);
         ToolTipHoverSetCaption(&Info, G_NnTextScratchB);
-        Info.IdsAlt = static_cast<int>(reinterpret_cast<intptr_t>(Control));
+        Info.IdsAlt = static_cast<int>(InventoryPointerTag(Control));
         Info.Ids = 0;
         WireStaticControl const* const Wire = static_cast<WireStaticControl const*>(ItemButton[Row]);
         Info.WorldPos[0] = Wire->WireCenter[0];

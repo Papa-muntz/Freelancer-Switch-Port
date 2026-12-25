@@ -113,7 +113,11 @@ static const char* const G_ParentNode = "..";
 // DAT_06603158: the mesh cache -- an STL map from CRC32(name) to the mesh (FUN_065f2a40 find,
 // FUN_065f2ab0 insert, FUN_065f3440/3320 + FUN_065f2cc0 erase). Both kinds of FDeformMesh
 // live in it. The port uses the current std::map; no VC6 layout is kept.
-static std::map<unsigned long, FDeformMesh*> G_MeshCache;
+static std::map<unsigned long, FDeformMesh*>& GetMeshCache()
+{
+    static std::map<unsigned long, FDeformMesh*> Cache;
+    return Cache;
+}
 
 static int MeshTotalIndexCount(FMeshArchetype* Arch);
 static int MeshVertexCapacity(FMeshArchetype* Arch);
@@ -132,7 +136,7 @@ static int ReleaseDeformMesh(FDeformMesh* Mesh)
     const int Remaining = Mesh->RefCount;
     if (Remaining > 0)
         return Remaining;
-    G_MeshCache.erase(Mesh->NameCrc);
+    GetMeshCache().erase(Mesh->NameCrc);
     delete Mesh;
     return Remaining;
 }
@@ -1725,8 +1729,9 @@ static FDeformMesh* LoadDeformMesh(FLodHolder* Holder, IFileSystem* MeshFs, cons
                                    unsigned char bFlag70)
 {
     const unsigned long Key = DACOM_CRC::GetCRC32(Name);
-    std::map<unsigned long, FDeformMesh*>::iterator Found = G_MeshCache.find(Key);
-    if (Found != G_MeshCache.end())
+    std::map<unsigned long, FDeformMesh*>& MeshCache = GetMeshCache();
+    std::map<unsigned long, FDeformMesh*>::iterator Found = MeshCache.find(Key);
+    if (Found != MeshCache.end())
     {
         FDeformMesh* Cached = Found->second;
         AddRefDeformMesh(Cached);
@@ -1770,7 +1775,7 @@ static FDeformMesh* LoadDeformMesh(FLodHolder* Holder, IFileSystem* MeshFs, cons
               FormatDeformMessage(Message, "Deformable: Could not load mesh %s", Name));
         return nullptr;
     }
-    G_MeshCache[Key] = Result;
+    MeshCache[Key] = Result;
     return Result;
 }
 
@@ -5248,10 +5253,10 @@ struct FInnerIidEntry
 
 static const FInnerIidEntry G_InnerIidTable[] = {
     {G_IidDeformableShort, 0},
-    {G_IidEngineComponentShort, 4},
+    {G_IidEngineComponentShort, static_cast<int>(sizeof(void*))},
     {Iids::Deformable, 0},
-    {Iids::EngineComponent, 4},
-    {Iids::AggregateComponent, 4},
+    {Iids::EngineComponent, static_cast<int>(sizeof(void*))},
+    {Iids::AggregateComponent, static_cast<int>(sizeof(void*))},
     {nullptr, 0},
 };
 
@@ -5426,9 +5431,11 @@ static void DrawInstanceParts(FDeformInstance* Instance, void* /*Unused*/, ICame
     *OutLod = 0;
     if (Instance->PartCount <= 0)
         return;
-    static_assert(sizeof(ICamera*) == sizeof(float), "the radius shares the camera's slot");
     float Radius = 0.0f;
+#ifndef FL_PORT
+    static_assert(sizeof(ICamera*) == sizeof(float), "the radius shares the camera's slot");
     std::memcpy(&Radius, &Camera, sizeof(Radius));
+#endif
     float Center[3];
     Center[0] = 0.0f;
     Center[1] = 0.0f;
@@ -6217,7 +6224,8 @@ static GENRESULT DACOM_API FactoryCreateInstance(FDeformableFactory* This, AGGDE
     // -> *Out = 0, 0xFFFFFFFD. operator new(0x18) (VC6 MSVCRT: null on failure, tested at
     // 065f2352) null -> *Out = 0, 0xFFFFFFFC. No test of This, Desc, Out or either name.
     FAggDesc18* Extended = (FAggDesc18*)Desc;
-    if (Extended->Size != 0x18 || std::strcmp(Extended->NameAt4, This->Name) != 0)
+    if ((Extended->Size != 0x18 && Extended->Size != sizeof(FAggDesc18)) ||
+        std::strcmp(Extended->NameAt4, This->Name) != 0)
     {
         *Out = nullptr;
         return GR_INTERFACE_UNSUPPORTED;
@@ -6341,6 +6349,9 @@ unsigned char FVmeshWrapper::Draw(ICamera* Camera, FDeformPart* Part)
     return 1;
 }
 
+#if defined(FL_PORT)
+#define DllMain DllMain_deformable2
+#endif
 BOOL WINAPI DllMain(HINSTANCE Instance, DWORD Reason, LPVOID /*Reserved*/)
 {
     if (Reason == DLL_PROCESS_ATTACH)
@@ -6359,3 +6370,10 @@ BOOL WINAPI DllMain(HINSTANCE Instance, DWORD Reason, LPVOID /*Reserved*/)
     }
     return TRUE;
 }
+
+#if defined(FL_PORT)
+extern "C" void Init_deformable2()
+{
+    DllMain(nullptr, DLL_PROCESS_ATTACH, nullptr);
+}
+#endif

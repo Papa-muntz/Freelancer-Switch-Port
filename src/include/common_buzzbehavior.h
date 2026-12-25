@@ -681,44 +681,120 @@ public:
                                      // (FaceIdea::SetScale94 in AcquireLockEffects()).
 };
 
+#ifndef FL_PORT
 static_assert(offsetof(BuzzBehavior, CachedHandle08) == 0x08, "BuzzBehavior::CachedHandle08 offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(BuzzBehavior, ModeSelector0xc) == 0x0c, "BuzzBehavior::ModeSelector0xc offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(BuzzBehavior, UpdateResult10) == 0x10, "BuzzBehavior::UpdateResult10 offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(BuzzBehavior, OwnerContext) == 0x14, "BuzzBehavior::OwnerContext offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(BuzzBehavior, ObjectDb) == 0x18, "BuzzBehavior::ObjectDb offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(BuzzBehavior, DeltaTime) == 0x1c, "BuzzBehavior::DeltaTime offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(BuzzBehavior, BehaviorMgrPtr) == 0x20, "BuzzBehavior::BehaviorMgrPtr offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(BuzzBehavior, NavHelper) == 0x24, "BuzzBehavior::NavHelper offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(BuzzBehavior, Flags28) == 0x28, "BuzzBehavior::Flags28 offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(BuzzBehavior, Flag29) == 0x29, "BuzzBehavior::Flag29 offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(BuzzBehavior, WatcherA) == 0x2c, "BuzzBehavior::WatcherA offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(BuzzBehavior, WatcherB) == 0xa4, "BuzzBehavior::WatcherB offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(BuzzBehavior, WatcherC) == 0x164, "BuzzBehavior::WatcherC offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(BuzzBehavior, WatcherD) == 0x178, "BuzzBehavior::WatcherD offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(BuzzBehavior, WatcherE) == 0x258, "BuzzBehavior::WatcherE offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(BuzzBehavior, Field2f4) == 0x2f4, "BuzzBehavior::Field2f4 offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(BuzzBehavior, Field300) == 0x300, "BuzzBehavior::Field300 offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(BuzzBehavior, Field304) == 0x304, "BuzzBehavior::Field304 offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(BuzzBehavior, Field308) == 0x308, "BuzzBehavior::Field308 offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(BuzzBehavior, Field30c) == 0x30c, "BuzzBehavior::Field30c offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(BuzzBehavior, Field310) == 0x310, "BuzzBehavior::Field310 offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(BuzzBehavior, Field314) == 0x314, "BuzzBehavior::Field314 offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(BuzzBehavior, BuzzState) == 0x318, "BuzzBehavior::BuzzState offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(BuzzBehavior, HeadTowardStyle) == 0x31c, "BuzzBehavior::HeadTowardStyle offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(BuzzBehavior, PassByStyle) == 0x320, "BuzzBehavior::PassByStyle offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(BuzzBehavior, MinDistanceToHeadToward) == 0x324, "BuzzBehavior::MinDistanceToHeadToward offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(BuzzBehavior, Field328) == 0x328, "BuzzBehavior::Field328 offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(BuzzBehavior, DistanceToPassBy) == 0x32c, "BuzzBehavior::DistanceToPassBy offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(BuzzBehavior, Field330) == 0x330, "BuzzBehavior::Field330 offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(BuzzBehavior, PassByTime) == 0x334, "BuzzBehavior::PassByTime offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(BuzzBehavior, PassByElapsed) == 0x338, "BuzzBehavior::PassByElapsed offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(BuzzBehavior, MaxTimeToHeadAway) == 0x33c, "BuzzBehavior::MaxTimeToHeadAway offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(BuzzBehavior, HeadAwayElapsed) == 0x340, "BuzzBehavior::HeadAwayElapsed offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(BuzzBehavior, Field344) == 0x344, "BuzzBehavior::Field344 offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(BuzzBehavior, PassByRollThrottle) == 0x348, "BuzzBehavior::PassByRollThrottle offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(BuzzBehavior, HeadTowardEngineThrottle) == 0x34c, "BuzzBehavior::HeadTowardEngineThrottle offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(BuzzBehavior, HeadTowardTurnThrottle) == 0x350, "BuzzBehavior::HeadTowardTurnThrottle offset");
+#endif
+#ifndef FL_PORT
 static_assert(sizeof(BuzzBehavior) >= 0x354, "BuzzBehavior minimum size (largest field actually read/written)");
+#endif
 
 // Retail object size, read off the factory body that allocates this class (`PUSH 0x354`
 // immediately before `CALL operator_new`). This is an UPPER bound on purpose: the existing
@@ -727,4 +803,6 @@ static_assert(sizeof(BuzzBehavior) >= 0x354, "BuzzBehavior minimum size (largest
 // That is exactly what happened to FormationBehavior, which carried a block of DockBehavior
 // fields up to 0x470 behind a `>= 0x470` assert while retail allocates 0x2b8. An upper bound
 // cannot fail on an incomplete model, so it is safe to assert even where the port is short.
+#ifndef FL_PORT
 static_assert(sizeof(BuzzBehavior) <= 0x354, "BuzzBehavior must not exceed its retail size 0x354");
+#endif

@@ -95,7 +95,9 @@ private:
     HUDItem& operator=(HUDItem const&) = delete;
 };
 
+#ifndef FL_PORT
 static_assert(sizeof(HUDItem) == 0x38, "retail HUDItem is 0x38 bytes");
+#endif
 
 // Transitional name kept while the HUD-A lane (hud_targetable_objects / hud_target) moves over.
 using IHudElement = HUDItem;
@@ -182,7 +184,9 @@ struct HUD_Steer : public HUDItem
     FClientMeshHolder MeshHolder;  // +0x4c interface\hud\HUD_steeringarrow.3db
 };
 
+#ifndef FL_PORT
 static_assert(sizeof(HUD_Steer) == 0x74, "retail HUD_Steer is 0x74 bytes");
+#endif
 
 // FUN_004c8400 -- UHUD_Steer::HUDFACTORY: the factory whose Create builds HUD_Steer. Retail
 // keeps a separate out-of-line copy of the base constructor for it (with the chain append

@@ -430,14 +430,30 @@ EquipDesc* EquipDescVector::traverse_equipment_type(unsigned Type, EquipDesc con
     return nullptr;
 }
 
+#ifndef FL_PORT
 static_assert(offsetof(EquipDesc, Id) == 2, "EquipDesc+2 id");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(EquipDesc, ArchId) == 4, "EquipDesc+4 arch");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(EquipDesc, Hardpoint) == 8, "EquipDesc+8 hp");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(EquipDesc, bEquipped) == 0x0C, "EquipDesc+0xC equipped");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(EquipDesc, Health) == 0x10, "EquipDesc+0x10 health");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(EquipDesc, Count) == 0x14, "EquipDesc+0x14 count");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(EquipDesc, bMission) == 0x18, "EquipDesc+0x18 mission");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(EquipDesc, Owner) == 0x1C, "EquipDesc+0x1C owner");
+#endif
 
 // ---------------------------------------------------------------------------
 // EquipDescList — see common_goods.h. Minimal real port of retail Common.dll's

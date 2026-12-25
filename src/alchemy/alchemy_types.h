@@ -137,7 +137,7 @@ namespace AlchemyImpl
         float X;
         float Y;
         float Z;
-        unsigned long Diffuse;
+        std::uint32_t Diffuse;
         float U;
         float V;
     };
@@ -170,8 +170,10 @@ namespace AlchemyImpl
         float InvDuration;
     };
 
+#if !defined(FL_PORT)
     static_assert(sizeof(FPooledParticle) == 0x30,
                   "FPooledParticle must match Basic/Rect stride 0x30");
+#endif
 
     struct IAnimatedTransform;
     struct INestedSingleRamp;
@@ -589,7 +591,7 @@ namespace AlchemyImpl
         unsigned long Handle;
         unsigned char bEntered_;
 
-        FAleChunk() : Filesys(nullptr), Handle(0xFFFFFFFF), bEntered_(0) {}
+        FAleChunk() : Filesys(nullptr), Handle(static_cast<unsigned long>(-1)), bEntered_(0) {}
         ~FAleChunk() { CloseChunk(); }
 
         int OpenNode(const char* Name);

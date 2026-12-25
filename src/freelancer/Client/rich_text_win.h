@@ -107,7 +107,7 @@ public:
     // slot 13 FUN_0057ab10
     void Draw() override;
     // slot 23 FUN_0057afd0 -- 0xf005 from the scrollbars
-    bool Slot23(unsigned Msg, unsigned A, unsigned B) override;
+    bool Slot23(unsigned Msg, uintptr_t A, uintptr_t B) override;
     // slot 42 LAB_0057ebb0 -- property 6 sets the attach offset
     intptr_t SetProperty(int Msg, uintptr_t A, uintptr_t B) override;
 
@@ -204,24 +204,60 @@ private:
     BaseRichTextWin& operator=(BaseRichTextWin const&) = delete;
 };
 
+#ifndef FL_PORT
 static_assert(sizeof(BaseRichTextWin) == 0x488, "retail BaseRichTextWin is 0x488 bytes");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(BaseRichTextWin, NormWidth) == 0x330, "BaseRichTextWin +0x330");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(BaseRichTextWin, WorldRect) == 0x338, "BaseRichTextWin +0x338");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(BaseRichTextWin, ScreenRect) == 0x348, "BaseRichTextWin +0x348");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(BaseRichTextWin, PixelWidth) == 0x358, "BaseRichTextWin +0x358");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(BaseRichTextWin, List368) == 0x368, "BaseRichTextWin +0x368");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(BaseRichTextWin, LayoutList) == 0x374, "BaseRichTextWin +0x374");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(BaseRichTextWin, Trc) == 0x384, "BaseRichTextWin +0x384");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(BaseRichTextWin, Surface) == 0x3d4, "BaseRichTextWin +0x3d4");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(BaseRichTextWin, Image) == 0x3ec, "BaseRichTextWin +0x3ec");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(BaseRichTextWin, ScrollBarV) == 0x3f0, "BaseRichTextWin +0x3f0");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(BaseRichTextWin, bLayoutDirty) == 0x400, "BaseRichTextWin +0x400");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(BaseRichTextWin, FrameColor) == 0x403, "BaseRichTextWin +0x403");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(BaseRichTextWin, AlignMode) == 0x408, "BaseRichTextWin +0x408");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(BaseRichTextWin, HoverInfo) == 0x40c, "BaseRichTextWin +0x40c");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(BaseRichTextWin, bToolTipEnabled) == 0x470, "BaseRichTextWin +0x470");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(BaseRichTextWin, Alpha) == 0x474, "BaseRichTextWin +0x474");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(BaseRichTextWin, AttachOffset) == 0x47c, "BaseRichTextWin +0x47c");
+#endif
 
 class RichTextWin : public BaseRichTextWin
 {
@@ -260,9 +296,15 @@ private:
     RichTextWin& operator=(RichTextWin const&) = delete;
 };
 
+#ifndef FL_PORT
 static_assert(sizeof(RichTextWin) == 0x498, "UIRichTextWin allocates 0x498 (FUN_0059cbd0)");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(RichTextWin, Content) == 0x488, "RichTextWin +0x488");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(RichTextWin, LayoutFlag) == 0x494, "RichTextWin +0x494");
+#endif
 
 // Retail RichTextEditWin (RTTI .?AVRichTextEditWin@@ : RichTextWin, Event::Handler), the
 // editable rich text box. ctor FUN_0057b8d0, scalar deleting dtor FUN_0057bb10, vftable

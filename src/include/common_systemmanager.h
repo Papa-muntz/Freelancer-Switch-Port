@@ -74,17 +74,39 @@ struct FAiTarget
     // BEFORE the vcall. Most retail call sites inline it.
     void RefreshPos();
 };
+#ifndef FL_PORT
 static_assert(sizeof(FAiTarget) == 0x88, "FAiTarget must match retail's 0x88-byte AI-target cache record");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FAiTarget, CachedFlags) == 0x08, "FAiTarget+0x08 CachedFlags");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FAiTarget, CachedPos) == 0x0C, "FAiTarget+0x0C CachedPos");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FAiTarget, CachedRadius) == 0x18, "FAiTarget+0x18 CachedRadius");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FAiTarget, CachedCorners) == 0x1C, "FAiTarget+0x1C CachedCorners");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FAiTarget, bAttitudeValid) == 0x7C, "FAiTarget+0x7C bAttitudeValid");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FAiTarget, bFlagsValid) == 0x7D, "FAiTarget+0x7D bFlagsValid");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FAiTarget, bPosValid) == 0x7E, "FAiTarget+0x7E bPosValid");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FAiTarget, bCornersValid) == 0x7F, "FAiTarget+0x7F bCornersValid");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FAiTarget, AttitudeRefIface) == 0x80, "FAiTarget+0x80 AttitudeRefIface");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FAiTarget, Iface) == 0x84, "FAiTarget+0x84 Iface");
+#endif
 
 // ============================================================================
 // SystemManager — Common.dll.c FUN_062e6260 (SystemManager::SystemManager),
@@ -404,15 +426,31 @@ private:
     IObjRW* OwnerShip() const;
 };
 
+#ifndef FL_PORT
 static_assert(sizeof(ThrustManager) == 0x1C,
     "ThrustManager occupies SystemManager+0x18..+0x34 exactly (Timers starts at +0x34)");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(ThrustManager, MaxThrottle) == 0x04, "ThrustManager+0x04 MaxThrottle");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(ThrustManager, AxisThrottle) == 0x08, "ThrustManager+0x08 AxisThrottle");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(ThrustManager, bCruiseEngaged) == 0x14, "ThrustManager+0x14 bCruiseEngaged");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(ThrustManager, bCruiseUnobstructed) == 0x15, "ThrustManager+0x15 bCruiseUnobstructed");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(ThrustManager, bEngineActive) == 0x16, "ThrustManager+0x16 bEngineActive");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(ThrustManager, bAutoLevel) == 0x17, "ThrustManager+0x17 bAutoLevel");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(ThrustManager, bAutoAvoidance) == 0x18, "ThrustManager+0x18 bAutoAvoidance");
+#endif
 
 // FUN_062e6490's own ThrustManager initialiser block (Common.dll.txt
 // 242201-242214). Kept separate from any constructor because retail runs it
@@ -438,10 +476,18 @@ struct FAiTargetVector
     FAiTarget* End;     // +0x08  _Last  (one past the live range)
     FAiTarget* Cap;     // +0x0C  _End   (one past the allocated range)
 };
+#ifndef FL_PORT
 static_assert(sizeof(FAiTargetVector) == 0x10, "FAiTargetVector must be 0x10 bytes");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FAiTargetVector, Begin) == 0x04, "FAiTargetVector+0x04 Begin");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FAiTargetVector, End) == 0x08, "FAiTargetVector+0x08 End");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FAiTargetVector, Cap) == 0x0C, "FAiTargetVector+0x0C Cap");
+#endif
 
 // ---------------------------------------------------------------------------
 // SustainedThresholdTimer -- 0x10 bytes; eleven of them sit in SystemManagerTimerTable at
@@ -460,7 +506,9 @@ struct SustainedThresholdTimer
     // which clears the latch and answers false. Definition: common_aifirecontrol.cpp.
     bool Update(float DeltaTime, float Level);
 };
+#ifndef FL_PORT
 static_assert(sizeof(SustainedThresholdTimer) == 0x10, "SustainedThresholdTimer must match retail's 16-byte raw layout");
+#endif
 
 // ---------------------------------------------------------------------------
 // SystemManagerTimerTable — SystemManager+0x34. Ctor: Common.dll.c 0x062e6af0
@@ -611,21 +659,47 @@ struct SystemManagerTimerTable
     // Definition: common_obstacleavoidance.cpp.
     bool GetOwnScanList(ScanList const*& OutList, unsigned FilterMask);
 };
+#ifndef FL_PORT
 static_assert(sizeof(SystemManagerTimerTable) == 0xF8,
     "SystemManagerTimerTable must match retail's 0xF8-byte sub-object (SystemManager+0x34)");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(SystemManagerTimerTable, ObjectDb) == 0x00, "SystemManagerTimerTable+0x00 ObjectDb");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(SystemManagerTimerTable, Owner) == 0x04, "SystemManagerTimerTable+0x04 Owner");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(SystemManagerTimerTable, ScannerEquipId) == 0x08, "SystemManagerTimerTable+0x08 ScannerEquipId");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(SystemManagerTimerTable, Targets) == 0x0C, "SystemManagerTimerTable+0x0C Targets (the std::vector<FAiTarget> header)");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(SystemManagerTimerTable, bBuilt) == 0x1C, "SystemManagerTimerTable+0x1C bBuilt");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(SystemManagerTimerTable, bKeepCache) == 0x1D, "SystemManagerTimerTable+0x1D bKeepCache");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(SystemManagerTimerTable, DecayRate) == 0x20, "SystemManagerTimerTable+0x20 DecayRate");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(SystemManagerTimerTable, Level) == 0x24, "SystemManagerTimerTable+0x24 Level");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(SystemManagerTimerTable, Timers) == 0x28, "SystemManagerTimerTable+0x28 Timers");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(SystemManagerTimerTable, ListHeadNode) == 0xE0, "SystemManagerTimerTable+0xE0 ListHeadNode");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(SystemManagerTimerTable, BestCandidateWatcherBytes) == 0xE8,
     "SystemManagerTimerTable+0xE8 BestCandidateWatcher (a real BaseWatcher)");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(SystemManagerTimerTable, BestValueSoFar) == 0xF4, "SystemManagerTimerTable+0xF4 BestValueSoFar");
+#endif
 
 void ConstructSystemManagerTimerTable(SystemManagerTimerTable* Self);
 
@@ -703,16 +777,36 @@ struct FGunGroupSlot
     float Phase;                    // +0x18 >= 0 inside a burst
     unsigned char Field_0x1C;       // +0x1C only the ctor's zero store is known. TODO: meaning
 };
+#ifndef FL_PORT
 static_assert(sizeof(FGunGroupSlot) == 0x20, "FGunGroupSlot sizeof 0x20");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FGunGroupSlot, bAutoTurret) == 0x02, "FGunGroupSlot+0x02 bAutoTurret");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FGunGroupSlot, bSeekerMunition) == 0x03, "FGunGroupSlot+0x03 bSeekerMunition");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FGunGroupSlot, bFireTick) == 0x04, "FGunGroupSlot+0x04 bFireTick");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FGunGroupSlot, MunitionKind) == 0x08, "FGunGroupSlot+0x08 MunitionKind");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FGunGroupSlot, BurstTime) == 0x0C, "FGunGroupSlot+0x0C BurstTime");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FGunGroupSlot, NoBurstTime) == 0x10, "FGunGroupSlot+0x10 NoBurstTime");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FGunGroupSlot, FireInterval) == 0x14, "FGunGroupSlot+0x14 FireInterval");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FGunGroupSlot, Phase) == 0x18, "FGunGroupSlot+0x18 Phase");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FGunGroupSlot, Field_0x1C) == 0x1C, "FGunGroupSlot+0x1C");
+#endif
 
 // One line-of-fire cache record (GunGroups+0x1098, sixteen of them), 0x18 bytes, natural
 // padding. Keyed by (TargetId, HardpointId); see IsLineOfFireBlocked and UpdateTimers.
@@ -726,13 +820,27 @@ struct FLauncherFireCacheSlot
     unsigned char NeedsRefresh;     // +0x14 stale: the next query recomputes
     unsigned char bBlocked;         // +0x15 the cached answer
 };
+#ifndef FL_PORT
 static_assert(sizeof(FLauncherFireCacheSlot) == 0x18, "FLauncherFireCacheSlot sizeof 0x18");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FLauncherFireCacheSlot, TargetId) == 0x04, "FLauncherFireCacheSlot+0x04 TargetId");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FLauncherFireCacheSlot, HardpointId) == 0x08, "FLauncherFireCacheSlot+0x08 HardpointId");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FLauncherFireCacheSlot, Age) == 0x0C, "FLauncherFireCacheSlot+0x0C Age");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FLauncherFireCacheSlot, RefreshTimer) == 0x10, "FLauncherFireCacheSlot+0x10 RefreshTimer");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FLauncherFireCacheSlot, NeedsRefresh) == 0x14, "FLauncherFireCacheSlot+0x14 NeedsRefresh");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FLauncherFireCacheSlot, bBlocked) == 0x15, "FLauncherFireCacheSlot+0x15 bBlocked");
+#endif
 
 // SystemManager+0x1344 (GunGroups+0x1218), 0x20 bytes: switches the ship's countermeasure
 // droppers on and off from Personality CMParams. Methods are thiscall on this block.
@@ -762,11 +870,21 @@ struct FCmDropperWatcher
     // through IObjAffect slot_4c(Id, NewState, -1); then bActive = NewState.
     void SetActive(unsigned char NewState);
 };
+#ifndef FL_PORT
 static_assert(sizeof(FCmDropperWatcher) == 0x20, "FCmDropperWatcher sizeof 0x20");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FCmDropperWatcher, Timer) == 0x04, "FCmDropperWatcher+0x04 Timer");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FCmDropperWatcher, bActive) == 0x08, "FCmDropperWatcher+0x08 bActive");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FCmDropperWatcher, Count) == 0x0C, "FCmDropperWatcher+0x0C Count");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FCmDropperWatcher, Ids) == 0x10, "FCmDropperWatcher+0x10 Ids");
+#endif
 
 struct SystemManagerGunGroupManager
 {
@@ -923,30 +1041,76 @@ struct SystemManagerGunGroupManager
     // unread). Retarget(Target), then the gun, missile and mine passes.
     bool RunFireControlTick(IObjRW* Target);
 };
+#ifndef FL_PORT
 static_assert(sizeof(SystemManagerGunGroupManager) == 0x1238,
     "SystemManagerGunGroupManager must match retail's 0x1238-byte sub-object (SystemManager+0x12C)");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(SystemManagerGunGroupManager, TargetWatcherBytes) == 0x08, "GunGroups+0x08 TargetWatcher");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(SystemManagerGunGroupManager, Field_0x10) == 0x10, "GunGroups+0x10");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(SystemManagerGunGroupManager, AimOffset) == 0x14, "GunGroups+0x14 AimOffset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(SystemManagerGunGroupManager, AimRefreshTimer) == 0x20, "GunGroups+0x20 AimRefreshTimer");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(SystemManagerGunGroupManager, CruiseHeldTime) == 0x24, "GunGroups+0x24 CruiseHeldTime");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(SystemManagerGunGroupManager, ScanTimer) == 0x28, "GunGroups+0x28 ScanTimer");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(SystemManagerGunGroupManager, ScanPeriod) == 0x2C, "GunGroups+0x2C ScanPeriod");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(SystemManagerGunGroupManager, Guns) == 0x30, "GunGroups+0x30 Guns");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(SystemManagerGunGroupManager, GunCount) == 0x830, "GunGroups+0x830 GunCount");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(SystemManagerGunGroupManager, Field_0x834) == 0x834, "GunGroups+0x834");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(SystemManagerGunGroupManager, MineDroppers) == 0x838, "GunGroups+0x838 MineDroppers");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(SystemManagerGunGroupManager, MineDropperCount) == 0x1038, "GunGroups+0x1038 MineDropperCount");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(SystemManagerGunGroupManager, GunFireIntervalTime) == 0x103C, "GunGroups+0x103C");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(SystemManagerGunGroupManager, MissileLaunchRange) == 0x106C, "GunGroups+0x106C");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(SystemManagerGunGroupManager, MineLaunchConeAngle) == 0x1078, "GunGroups+0x1078");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(SystemManagerGunGroupManager, GunFireAccuracyConeAngle) == 0x1080, "GunGroups+0x1080");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(SystemManagerGunGroupManager, GunRange) == 0x1084, "GunGroups+0x1084 GunRange");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(SystemManagerGunGroupManager, bFireAllGuns) == 0x1088, "GunGroups+0x1088 bFireAllGuns");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(SystemManagerGunGroupManager, WideConeAngle) == 0x1090, "GunGroups+0x1090 WideConeAngle");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(SystemManagerGunGroupManager, bEnabled) == 0x1094, "GunGroups+0x1094 bEnabled");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(SystemManagerGunGroupManager, LineOfFireCache) == 0x1098, "GunGroups+0x1098 LineOfFireCache");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(SystemManagerGunGroupManager, CmDroppers) == 0x1218, "GunGroups+0x1218 CmDroppers");
+#endif
 
 // FUN_062e9330 (item 1828): the gun groups' constructor, run by SystemManager's ctor.
 void ConstructSystemManagerGunGroupManager(SystemManagerGunGroupManager* Self);
@@ -1023,15 +1187,33 @@ struct PotionHelper
     float UseAtRatio;           // +0x1C  state 0 -> 1 once GetRatio() <= this
     float Timer;                // +0x20
 };
+#ifndef FL_PORT
 static_assert(sizeof(PotionHelper) == 0x24, "PotionHelper sizeof 0x24 (Shield at RepairManager+0x2C)");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(PotionHelper, State) == 0x04, "PotionHelper+0x04 State");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(PotionHelper, Type) == 0x08, "PotionHelper+0x08 Type");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(PotionHelper, EquipId) == 0x0C, "PotionHelper+0x0C EquipId");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(PotionHelper, Count) == 0x10, "PotionHelper+0x10 Count");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(PotionHelper, PreUseDelay) == 0x14, "PotionHelper+0x14 PreUseDelay");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(PotionHelper, PostUseDelay) == 0x18, "PotionHelper+0x18 PostUseDelay");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(PotionHelper, UseAtRatio) == 0x1C, "PotionHelper+0x1C UseAtRatio");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(PotionHelper, Timer) == 0x20, "PotionHelper+0x20 Timer");
+#endif
 
 // HullHelper (RTTI .?AUHullHelper@@), vtable 063a07cc.
 struct HullHelper : PotionHelper
@@ -1062,11 +1244,21 @@ struct RepairManager : IObjInspect::CargoEnumerator
     ShieldHelper Shield;        // +0x2C
     float CheckTimer;           // +0x50
 };
+#ifndef FL_PORT
 static_assert(sizeof(RepairManager) == 0x54, "RepairManager sizeof 0x54 (SystemManager+0x14A8..+0x14FB)");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(RepairManager, Owner) == 0x04, "RepairManager+0x04 Owner");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(RepairManager, Hull) == 0x08, "RepairManager+0x08 Hull");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(RepairManager, Shield) == 0x2C, "RepairManager+0x2C Shield");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(RepairManager, CheckTimer) == 0x50, "RepairManager+0x50 CheckTimer");
+#endif
 
 // FUN_062ecfb0, item 1880. Raw disasm Common.dll.txt 253015-253078 (57 insns), `this` == the
 // RepairManager at both call sites (.text:062e68b6 and .text:062e696c). Re-seeds both helpers'
@@ -1218,17 +1410,39 @@ struct FGunConvergenceStateBlock
     // owner has no watched object or no followers. Definition: common_gotobehavior.cpp.
     bool ComputeFormationFollowerEnvelope(FormationFollowerEnvelope* Out);
 };
+#ifndef FL_PORT
 static_assert(sizeof(FGunConvergenceStateBlock) == 0xC8, "FGunConvergenceStateBlock sizeof 0xC8");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FGunConvergenceStateBlock, Owner) == 0x08, "FGunConvergenceStateBlock+0x08 Owner");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FGunConvergenceStateBlock, FormationLeaderWatcher) == 0x0C, "FGunConvergenceStateBlock+0x0C");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FGunConvergenceStateBlock, FollowLeaderWatcher) == 0x14, "FGunConvergenceStateBlock+0x14");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FGunConvergenceStateBlock, FollowerScratch) == 0x1C, "FGunConvergenceStateBlock+0x1C");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FGunConvergenceStateBlock, FormationNarrowAngle) == 0x9C, "FGunConvergenceStateBlock+0x9C");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FGunConvergenceStateBlock, OrderObjectId) == 0xA8, "FGunConvergenceStateBlock+0xA8");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FGunConvergenceStateBlock, OrderLaneParam) == 0xB8, "FGunConvergenceStateBlock+0xB8");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FGunConvergenceStateBlock, bOrderPending) == 0xBD, "FGunConvergenceStateBlock+0xBD");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FGunConvergenceStateBlock, bForceAttackFormation) == 0xC3, "FGunConvergenceStateBlock+0xC3");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FGunConvergenceStateBlock, bReleaseRequested) == 0xC6, "FGunConvergenceStateBlock+0xC6");
+#endif
 
 // ---------------------------------------------------------------------------
 // SystemManager itself.
@@ -1301,22 +1515,52 @@ public:
     pub::AI::Personality PersonalityData;               // +0x1584
 };
 
+#ifndef FL_PORT
 static_assert(sizeof(SystemManager) == 0x195C,
     "SystemManager must match retail's 0x195C-byte size (operator_new(0x195c) at the sole call site, FUN_062d2220)");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(SystemManager, Owner) == 0x04, "SystemManager+0x04 Owner");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(SystemManager, Watcher) == 0x08, "SystemManager+0x08 Watcher");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(SystemManager, ObjectDb) == 0x10, "SystemManager+0x10 ObjectDb");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(SystemManager, Thrust) == 0x18, "SystemManager+0x18 ThrustManager");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(SystemManager, Timers) == 0x34, "SystemManager+0x34 Timers");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(SystemManager, GunGroups) == 0x12C, "SystemManager+0x12C GunGroups");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(SystemManager, GunConvergenceStateBytes) == 0x1364, "SystemManager+0x1364 GunConvergenceStateBytes");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(SystemManager, Targeting) == 0x142C, "SystemManager+0x142C Targeting");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(SystemManager, Owner1498) == 0x1498, "SystemManager+0x1498 Owner1498");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(SystemManager, Watcher149C) == 0x149C, "SystemManager+0x149C Watcher149C");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(SystemManager, Unknown14A4) == 0x14A4, "SystemManager+0x14A4 Unknown14A4");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(SystemManager, Repair) == 0x14A8, "SystemManager+0x14A8 RepairManager");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(SystemManager, SelfTarget) == 0x14FC, "SystemManager+0x14FC SelfTarget");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(SystemManager, PersonalityData) == 0x1584, "SystemManager+0x1584 PersonalityData");
+#endif
 
 // 2026-09-11 d250:common-port -- SystemManager-scoped functions from the
 // 0x062e6260-0x062ea450 blocked-item pass, ported now that the class layout

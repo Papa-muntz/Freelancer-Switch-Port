@@ -8,6 +8,9 @@
 
 #include <cstdio>
 #include <cstring>
+#ifdef FL_PORT
+#include "fl_vfs.h"
+#endif
 
 // ============================================================================
 // File class — CRT FILE* wrapper, retail layout (sizeof 0x8C, see common_misc.h)
@@ -43,7 +46,13 @@ bool File::open(char const* Path)
             Name[Index] = Path[Index];
         Name[Index] = '\0';
 
+#ifdef FL_PORT
+        char Resolved[512];
+        VFS_ResolvePath(Name, Resolved, sizeof(Resolved));
+        Handle = fopen(Resolved, "rb");
+#else
         Handle = fopen(Name, "rb");
+#endif
         if (Handle != nullptr)
         {
             fseek(Handle, 0, SEEK_END);

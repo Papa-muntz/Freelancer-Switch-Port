@@ -11,9 +11,10 @@
 #include "audio/dsound8.h"
 #include <mmreg.h>
 #include <msacm.h>
+#include <stdint.h>
 #include <stddef.h>
 
-static const unsigned long kAggDescSize = 0x14;
+static const unsigned long kAggDescSize = sizeof(AGGDESC);
 static const unsigned long kRegisterPriority = 0x40000000;
 
 static const char kComponentName[] = "SoundStreamer";
@@ -119,8 +120,8 @@ struct FStreamingSound
     unsigned char* FmtBlob;          // +0xD4
     unsigned short PcmTag;           // +0xD8
     unsigned short PcmChannels;      // +0xDA
-    unsigned long PcmRate;           // +0xDC
-    unsigned long PcmAvg;            // +0xE0
+    uint32_t PcmRate;                // +0xDC
+    uint32_t PcmAvg;                 // +0xE0
     unsigned short PcmBlock;         // +0xE4
     unsigned short PcmBits;          // +0xE6
     unsigned short PcmCbSize;        // +0xE8
@@ -198,6 +199,7 @@ public:
     FStreamerInner Inner;         // +0x70
 };
 
+#if defined(_M_IX86) || (defined(_WIN32) && !defined(FL_PORT))
 static_assert(sizeof(FSoundStreamerFactory) == 0x0C, "factory is 0xC");
 static_assert(offsetof(FSoundStreamer, DirectSound) == 0x08, "DS +0x08");
 static_assert(offsetof(FSoundStreamer, Window) == 0x0C, "HWND +0x0C");
@@ -230,3 +232,4 @@ static_assert(offsetof(FStreamingSound, BytesPerSec) == 0xF0, "bytes/sec +0xF0")
 static_assert(offsetof(FStreamingSound, EndMarkF4) == 0xF4, "drain start +0xF4");
 static_assert(offsetof(FStreamingSound, EndMarkF8) == 0xF8, "drain end +0xF8");
 static_assert(offsetof(FStreamingSound, SilenceBytes) == 0xFC, "silence +0xFC");
+#endif

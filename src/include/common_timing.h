@@ -56,11 +56,27 @@ namespace Timing
     };
 }
 
+#ifndef FL_PORT
 static_assert(offsetof(Timing::Delta, Dt) == 0x00, "Timing::Delta.Dt");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(Timing::Delta, StartTicks) == 0x08, "Timing::Delta.StartTicks");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(Timing::Delta, StopTicks) == 0x10, "Timing::Delta.StopTicks");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(Timing::Delta, StartTickCount) == 0x18, "Timing::Delta.StartTickCount");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(Timing::Delta, StopTickCount) == 0x1c, "Timing::Delta.StopTickCount");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(Timing::Delta, bStarted) == 0x20, "Timing::Delta.bStarted");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(Timing::Delta, bStopped) == 0x21, "Timing::Delta.bStopped");
+#endif
+#ifndef FL_PORT
 static_assert(sizeof(Timing::Delta) == 0x28, "Timing::Delta size (MSVC pack 8)");
+#endif

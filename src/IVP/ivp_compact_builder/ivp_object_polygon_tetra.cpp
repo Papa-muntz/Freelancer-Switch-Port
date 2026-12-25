@@ -48,7 +48,9 @@ namespace
     }
 
     // Both pointer pairs below are hashed as 8-byte keys (IVP_Hash key size 8).
+#ifndef FL_PORT
     static_assert(sizeof(uintptr_t) * 2 == 8, "edge keys are two 4-byte pointers");
+#endif
 }
 
 // ---------------------------------------------------------------------------

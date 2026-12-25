@@ -406,7 +406,7 @@ void Win3D::SetPosition(float const* NewPosition)
     Position[2] = NewPosition[2];
 }
 
-bool Win3D::Slot6(unsigned /*A*/)
+bool Win3D::Slot6(uintptr_t /*A*/)
 {
     // LAB_0043d8e0: MOV AL,1 / RET 4.
     return true;
@@ -538,7 +538,7 @@ bool Win3D::Slot22(unsigned /*A*/, unsigned /*B*/)
     return false;
 }
 
-bool Win3D::Slot23(unsigned /*Msg*/, unsigned /*A*/, unsigned /*B*/)
+bool Win3D::Slot23(unsigned /*Msg*/, uintptr_t /*A*/, uintptr_t /*B*/)
 {
     // LAB_004b50e0: XOR AL,AL / RET 0xc.
     return false;
@@ -983,7 +983,7 @@ Win3D* Win3DPickWithin(Win3D* Capture, float const* Ray)
     return Best;
 }
 
-bool Win3DBroadcast(unsigned Msg, unsigned A, unsigned B)
+bool Win3DBroadcast(unsigned Msg, uintptr_t A, uintptr_t B)
 {
     // FUN_0059df40.
     bool bHandled = false;

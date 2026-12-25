@@ -45,15 +45,34 @@ namespace
     // .rdata:005e2af4 -- L"-", the text of an empty value window.
     wchar_t const kDashText[] = L"-";
 
-    // The UIListBox rows carry the CharacterInfo* as their data word (0x0056b667 / 0x0056b685).
+    // The UIListBox rows carry an index into a local table instead of truncating CharacterInfo*.
+    std::vector<CCharacterSet::CharacterInfo*>& CharInfoItemTable()
+    {
+        static std::vector<CCharacterSet::CharacterInfo*> Table;
+        return Table;
+    }
+
     int InfoToItemData(CCharacterSet::CharacterInfo* Info)
     {
-        return static_cast<int>(reinterpret_cast<intptr_t>(Info));
+        if (Info == nullptr)
+            return 0;
+        std::vector<CCharacterSet::CharacterInfo*>& Table = CharInfoItemTable();
+        for (size_t Index = 0; Index < Table.size(); ++Index)
+        {
+            if (Table[Index] == Info)
+                return static_cast<int>(Index + 1);
+        }
+        Table.push_back(Info);
+        return static_cast<int>(Table.size());
     }
 
     CCharacterSet::CharacterInfo* ItemDataToInfo(int Data)
     {
-        return reinterpret_cast<CCharacterSet::CharacterInfo*>(static_cast<intptr_t>(Data));
+        if (Data <= 0)
+            return nullptr;
+        std::vector<CCharacterSet::CharacterInfo*>& Table = CharInfoItemTable();
+        size_t const Index = static_cast<size_t>(Data - 1);
+        return Index < Table.size() ? Table[Index] : nullptr;
     }
 
     void AppendStyle(UiRichTextWin* Win, unsigned short Style)
@@ -517,7 +536,7 @@ void PageCharacterSelectSingle::BeginLeave(int Direction)
     PlayUiSoundSlot(0x1b); // FUN_00564570
 }
 
-bool PageCharacterSelectSingle::Slot23(unsigned Msg, unsigned A, unsigned B)
+bool PageCharacterSelectSingle::Slot23(unsigned Msg, uintptr_t A, uintptr_t B)
 {
     // LAB_0056c360.
     if (Msg == 0x3004)

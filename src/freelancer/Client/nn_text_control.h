@@ -164,28 +164,72 @@ public:
     unsigned char Pad39d[3];
 };
 
+#ifndef FL_PORT
 static_assert(offsetof(NnTextControl, Width) == 0x32c, "TextControl +0x32c width");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(NnTextControl, FontString) == 0x334, "TextControl +0x334 Font::String");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(NnTextControl, TextColour) == 0x348, "TextControl +0x348 colour");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(NnTextControl, Dword358) == 0x358, "TextControl +0x358");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(NnTextControl, bColourOverride) == 0x35d, "TextControl +0x35d");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(NnTextControl, OverrideColour) == 0x35e, "TextControl +0x35e");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(NnTextControl, bTypewriter) == 0x362, "TextControl +0x362");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(NnTextControl, TypeInterval) == 0x36c, "TextControl +0x36c");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(NnTextControl, PendingText) == 0x370, "TextControl +0x370");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(NnTextControl, Byte378) == 0x378, "TextControl +0x378");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(NnTextControl, TypedCount) == 0x364, "TextControl +0x364");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(NnTextControl, TypeElapsed) == 0x368, "TextControl +0x368");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(NnTextControl, bBlink) == 0x379, "TextControl +0x379");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(NnTextControl, BlinkElapsed) == 0x37c, "TextControl +0x37c");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(NnTextControl, BlinkColourOn) == 0x381, "TextControl +0x381");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(NnTextControl, BlinkColourOff) == 0x385, "TextControl +0x385");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(NnTextControl, bTyping) == 0x389, "TextControl +0x389");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(NnTextControl, CachedX) == 0x38c, "TextControl +0x38c");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(NnTextControl, Byte394) == 0x394, "TextControl +0x394");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(NnTextControl, CachedSurfaceWidth) == 0x398, "TextControl +0x398");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(NnTextControl, bInCaptureList) == 0x39c, "TextControl +0x39c");
+#endif
+#ifndef FL_PORT
 static_assert(sizeof(NnTextControl) == 0x3a0, "retail TextControl is 0x3a0 bytes");
+#endif
 
 // "TextControl" is the WINFACTORY<NnTextControl> static G_TextControlFactory (nn_text_control.cpp,
 // retail DAT_0067d88c, Create FUN_0058c120).
@@ -240,9 +284,21 @@ private:
     NnEditControl& operator=(NnEditControl const&) = delete;
 };
 
+#ifndef FL_PORT
 static_assert(offsetof(NnEditControl, CursorTimer) == 0x3a0, "EditControl +0x3a0");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(NnEditControl, bCursorShown) == 0x3a4, "EditControl +0x3a4");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(NnEditControl, MaxLength) == 0x3a8, "EditControl +0x3a8");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(NnEditControl, bEditable) == 0x3ac, "EditControl +0x3ac");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(NnEditControl, bDigitsOnly) == 0x3ad, "EditControl +0x3ad");
+#endif
+#ifndef FL_PORT
 static_assert(sizeof(NnEditControl) == 0x3b0, "retail EditControl is 0x3b0 bytes");
+#endif

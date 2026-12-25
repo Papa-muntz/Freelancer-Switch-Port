@@ -186,8 +186,10 @@ public:
         return new (std::nothrow) BehaviorClass(TypeId);
     }
 };
+#ifndef FL_PORT
 static_assert(sizeof(TBehaviorTypeDesc<NullBehavior>) == sizeof(BehaviorTypeDesc),
               "a typed descriptor must stay the same 0x2C object retail's initialisers build");
+#endif
 
 // Retail id order, read straight off the twenty-one initialisers (the literal
 // pushed as the id at +0x04 is given in the comment on each line; the class each one

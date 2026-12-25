@@ -246,9 +246,21 @@ struct IVP_U_Memory
     }
 };
 
+#ifndef FL_PORT
 static_assert(sizeof(IVP_U_Memory) == 0x14, "IVP_U_Memory must be 0x14 bytes");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(IVP_U_Memory, ChunkListHead) == 0x04, "IVP_U_Memory+0x04");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(IVP_U_Memory, Cursor) == 0x08, "IVP_U_Memory+0x08");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(IVP_U_Memory, End) == 0x0C, "IVP_U_Memory+0x0C");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(IVP_U_Memory, State) == 0x10, "IVP_U_Memory+0x10");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(IVP_U_Memory, UsableSize) == 0x12, "IVP_U_Memory+0x12");
+#endif

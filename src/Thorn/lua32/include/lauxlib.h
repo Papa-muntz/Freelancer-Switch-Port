@@ -31,7 +31,7 @@ char *luaL_opt_lstr (int numArg, char *def, long *len);
 double luaL_check_number (int numArg);
 /* Retail MSVCRT _ftol converts to a chopped signed qword; Lua callers use EAX. */
 static int LuaAuxRetailInt (double Value) {
-  const __int64 Converted = (__int64)Value;
+  const long long Converted = (long long)Value;
   const unsigned int Word = (unsigned int)Converted;
   int Result;
   memcpy(&Result, &Word, sizeof(Result));

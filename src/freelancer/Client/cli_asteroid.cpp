@@ -1822,8 +1822,8 @@ void CliAsteroidUpdate(FCliAsteroid* This, FSpaceCamera* Cam, float Dt)
     // cleared either way.
     if (This->Flag21C != 0 && This->Zone != nullptr)
     {
-        This->ZeroD4 = static_cast<unsigned>(reinterpret_cast<uintptr_t>(
-            StarSysFindNebula(&This->Zone->GetPos(), nullptr, nullptr)));
+        This->ZeroD4 = reinterpret_cast<uintptr_t>(
+            StarSysFindNebula(&This->Zone->GetPos(), nullptr, nullptr));
     }
     This->Flag21C = 0;
 
@@ -2161,7 +2161,7 @@ namespace
             void* const Controller = GetSpaceFieldController();
             if (Controller != nullptr && GetSpaceFieldEnclosure() != 0)
             {
-                Field->ZeroD4 = static_cast<unsigned>(reinterpret_cast<uintptr_t>(Controller));
+                Field->ZeroD4 = reinterpret_cast<uintptr_t>(Controller);
                 using FControllerFloatFn = float(__thiscall*)(void*);
                 FogFactor = ((FNebulaEffect*)Controller)->GetFloat294();
             }

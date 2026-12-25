@@ -441,7 +441,7 @@ namespace
         if (Search == nullptr || Search->LongName == nullptr) // 06ee8c6f / 06ee8c73
             return TRUE;
         ACMDRIVERDETAILSA Details;
-        Details.cbStruct = 0x398;
+        Details.cbStruct = sizeof(Details);
         if (acmDriverDetailsA(DriverId, &Details, 0) != 0)
             return TRUE;
         // SOUND-ACM-DECODE-ONLY: owner-requested compatibility; remove only on owner instruction.
@@ -492,7 +492,7 @@ namespace
     struct FWavLibMap
     {
         IFileSystem* FileSystem;   // +0x00
-        int Handle;                // +0x04
+        intptr_t Handle;           // +0x04
         const unsigned char* View; // +0x08
         unsigned long Size;        // +0x0C
         unsigned long Cursor;      // +0x10
@@ -532,13 +532,13 @@ namespace
         Dst.wFormatTag = WAVE_FORMAT_PCM;
         unsigned char bOk = 0;
         HACMSTREAM Acm = nullptr;
-        if (acmFormatSuggest(G_WavLibDriver, const_cast<WAVEFORMATEX*>(Src), &Dst, 0x12,
+        if (acmFormatSuggest(G_WavLibDriver, const_cast<WAVEFORMATEX*>(Src), &Dst, sizeof(Dst),
                              ACM_FORMATSUGGESTF_WFORMATTAG) != 0)
             return 0;
         if (acmStreamOpen(&Acm, G_WavLibDriver, const_cast<WAVEFORMATEX*>(Src), &Dst, nullptr, 0, 0,
                           ACM_STREAMOPENF_NONREALTIME) != 0)
             return 0;
-        Header.cbStruct = 0x54;
+        Header.cbStruct = sizeof(Header);
         Header.cbSrcLength = DataSize;
         if (DataSize < Src->nBlockAlign) // 06ee8753 JNC
             Header.cbSrcLength = Src->nBlockAlign;
@@ -624,30 +624,33 @@ namespace
         Map.Handle = FileSystem->CreateMapping(0, 0, 2, 0, 0, 0);
         if (Map.Handle == -1)
             return 0;
-        Map.View = reinterpret_cast<const unsigned char*>(static_cast<uintptr_t>(static_cast<unsigned int>(
-            FileSystem->MapFileView(static_cast<unsigned long>(Map.Handle), 4, 0, 0, 0))));
+        const intptr_t RawView =
+            FileSystem->MapFileView(static_cast<unsigned long>(Map.Handle), 4, 0, 0, 0);
+        if (RawView == 0 || RawView == -1)
+            return 0;
+        Map.View = reinterpret_cast<const unsigned char*>(RawView);
         Map.Size = FileSystem->GetSize(0, 0);
         Map.Cursor = 0;
         if (Map.View == nullptr)
             return 0;
-        const unsigned long* Riff = reinterpret_cast<const unsigned long*>(Map.Range(0, 0xC));
+        const uint32_t* Riff = reinterpret_cast<const uint32_t*>(Map.Range(0, 0xC));
         if (Riff == nullptr)
             return 0;
         Map.Cursor += 0xC;
         if (Riff[0] != 0x46464952 || Riff[2] != 0x45564157) // "RIFF" / "WAVE"
             return 0;
         // A chunk pointer addresses its 8-byte header; the last chunk of each kind wins.
-        const unsigned long* FmtChunk = nullptr;  // ESI
-        const unsigned long* FactChunk = nullptr; // EBP
-        const unsigned long* TrimChunk = nullptr; // [ESP+0x3C]
-        const unsigned long* DataChunk = nullptr; // EBX
+        const uint32_t* FmtChunk = nullptr;  // ESI
+        const uint32_t* FactChunk = nullptr; // EBP
+        const uint32_t* TrimChunk = nullptr; // [ESP+0x3C]
+        const uint32_t* DataChunk = nullptr; // EBX
         for (;;)
         {
-            const unsigned long* Chunk = reinterpret_cast<const unsigned long*>(Map.Range(Map.Cursor, 8));
+            const uint32_t* Chunk = reinterpret_cast<const uint32_t*>(Map.Range(Map.Cursor, 8));
             if (Chunk == nullptr)
                 break;
             Map.Cursor += 8;
-            const unsigned long Id = Chunk[0];
+            const uint32_t Id = Chunk[0];
             if (Id == 0x74636166) // "fact"
                 FactChunk = Chunk;
             else if (Id == 0x6D697274) // "trim"
@@ -670,10 +673,10 @@ namespace
         const unsigned short Tag = Format->wFormatTag;
         if (FmtChunk[1] < (Tag == WAVE_FORMAT_PCM ? 0xEu : 0x12u))
             return 0;
-        unsigned long FactSamples = 0xFFFFFFFF;
+        unsigned long FactSamples = static_cast<unsigned long>(-1);
         if (FactChunk != nullptr && FactChunk[1] >= 4)
             FactSamples = FactChunk[2];
-        unsigned long TrimSamples = 0xFFFFFFFF;
+        unsigned long TrimSamples = static_cast<unsigned long>(-1);
         if (TrimChunk != nullptr && TrimChunk[1] == 4)
             TrimSamples = TrimChunk[2];
         const unsigned char* Samples = reinterpret_cast<const unsigned char*>(DataChunk + 2);
@@ -714,9 +717,11 @@ namespace
     // exact spills of those register values, so the single float rounding point is the same.
     float QuakeDistance(float DistSq)
     {
-        long Bits = *reinterpret_cast<long*>(&DistSq);
+        int32_t Bits = 0;
+        memcpy(&Bits, &DistSq, sizeof(Bits));
         Bits = 0x5F3759DF - (Bits >> 1);
-        const float Y = *reinterpret_cast<float*>(&Bits);
+        float Y = 0.0f;
+        memcpy(&Y, &Bits, sizeof(Y));
         const double YD = Y;
         const double XD = DistSq;
         const double Half = ((YD * YD) * XD) * static_cast<double>(0.5f);
@@ -730,6 +735,7 @@ namespace
     float SoftwareAttenuation(float MinDistance, float Dist, float DistanceFactor,
                               float RolloffFactor, float ClientAtten)
     {
+#if defined(__i386__) || defined(_M_IX86)
         static const double kTen = 10.0; // DAT_06ee9480
         float Result;
         __asm
@@ -750,6 +756,11 @@ namespace
             fstp Result
         }
         return Result;
+#else
+        const double Denom = MinDistance + RolloffFactor * (Dist * DistanceFactor - MinDistance);
+        const double Ratio = (Denom > 0.0) ? (MinDistance / Denom) : 1.0;
+        return static_cast<float>(10.0 * log10(Ratio) + ClientAtten);
+#endif
     }
 
     // FUN_06ee1670 cdecl: clamp vs DAT_06ee9220=-100 / DAT_06ee9250=100,
@@ -1358,7 +1369,7 @@ GENRESULT DACOM_API FSoundManagerFactory::CreateInstance(AGGDESC* Desc, void** I
 {
     // FUN_06ee8310 RET 0xC. No null checks on Desc, its name or Instance.
     FSoundAggDesc* SoundDesc = reinterpret_cast<FSoundAggDesc*>(Desc);
-    if (SoundDesc->Size != kAggDescSize || strcmp(SoundDesc->Name, Name) != 0)
+    if ((SoundDesc->Size != kAggDescSize && SoundDesc->Size != sizeof(FSoundAggDesc)) || strcmp(SoundDesc->Name, Name) != 0)
     {
         *Instance = nullptr; // 06ee841a
         return GR_INTERFACE_UNSUPPORTED;
@@ -1916,7 +1927,9 @@ GENRESULT DACOM_API FSoundManager::EaxGetInstance(void* Id, GUID* Set, unsigned 
                 PropertySet->QuerySupport(*Set, Prop, &Support);
                 if ((Support & 1) != 0)
                 {
-                    PropertySet->Get(*Set, Prop, nullptr, 0, Buf, Cb, Pcb);
+                    ULONG pcbOut = 0;
+                    PropertySet->Get(*Set, Prop, nullptr, 0, Buf, Cb, &pcbOut);
+                    if (Pcb) *Pcb = pcbOut;
                     Result = GR_OK;
                 }
                 PropertySet->Release();
@@ -1989,7 +2002,9 @@ GENRESULT DACOM_API FSoundManager::EaxGetPrimary(GUID* Set, unsigned long Prop, 
             PropertySet->QuerySupport(*Set, Prop, &Support);
             if ((Support & 1) != 0)
             {
-                PropertySet->Get(*Set, Prop, nullptr, 0, Buf, Cb, Pcb);
+                ULONG pcbOut = 0;
+                PropertySet->Get(*Set, Prop, nullptr, 0, Buf, Cb, &pcbOut);
+                if (Pcb) *Pcb = pcbOut;
                 Result = GR_OK;
             }
             PropertySet->Release();
@@ -2427,7 +2442,7 @@ unsigned char FSoundManager::MixerApplyInstance(FSoundInstanceNode* Node)
                                     static_cast<double>(Node->Direction.Y) * RightY) +
                                    static_cast<double>(Node->Direction.X) * RightX;
                 const long WantPan = static_cast<long>(Ftol32(Dot * Max3dPan));
-                long CurrentPan = 0;
+                LONG CurrentPan = 0;
                 Node->Buffer->GetPan(&CurrentPan);
                 if (WantPan != CurrentPan)
                 {
@@ -2452,7 +2467,7 @@ unsigned char FSoundManager::MixerApplyInstance(FSoundInstanceNode* Node)
                     ClientPan = -10000;
                 else if (ClientPan > 10000)
                     ClientPan = 10000;
-                long CurrentPan = 0;
+                LONG CurrentPan = 0;
                 Node->Buffer->GetPan(&CurrentPan);
                 if (ClientPan != CurrentPan)
                 {
@@ -2502,7 +2517,7 @@ unsigned char FSoundManager::MixerApplyInstance(FSoundInstanceNode* Node)
     else if (Volume < -10000.0)
         Volume = -10000.0;
     const long WantVolume = static_cast<long>(Ftol32(Volume));
-    long CurrentVolume = 0;
+    LONG CurrentVolume = 0;
     Node->Buffer->GetVolume(&CurrentVolume);
     if (WantVolume != CurrentVolume)
     {
@@ -3510,7 +3525,7 @@ unsigned char FSoundManager::SetupInstanceNotify(FSoundInstanceNode* Node)
     // FUN_06ee1a40 stdcall RET 4. Arg = payload (node+8).
     if (G_NotifyThread == nullptr)
     {
-        unsigned long Tid = 0;
+        DWORD Tid = 0;
         G_NotifyThread = CreateThread(nullptr, 0, NotifyThreadProc, nullptr, 0, &Tid);
         if (G_NotifyThread == nullptr)
         {
@@ -3977,7 +3992,11 @@ GENRESULT DACOM_API FSoundManager::GetInstanceStatus(int Index, void* Out)
     return GR_OK;
 }
 
+#ifdef FL_PORT
+static BOOL WINAPI DllMain_soundmanager(HINSTANCE Instance, DWORD Reason, LPVOID /*Reserved*/)
+#else
 BOOL WINAPI DllMain(HINSTANCE Instance, DWORD Reason, LPVOID /*Reserved*/)
+#endif
 {
     if (Reason == DLL_PROCESS_ATTACH)
     {
@@ -4004,3 +4023,14 @@ BOOL WINAPI DllMain(HINSTANCE Instance, DWORD Reason, LPVOID /*Reserved*/)
     }
     return TRUE;
 }
+
+#ifdef FL_PORT
+extern "C" void Init_soundmanager()
+{
+    static bool s_inited = false;
+    if (!s_inited) {
+        s_inited = true;
+        DllMain_soundmanager(nullptr, DLL_PROCESS_ATTACH, nullptr);
+    }
+}
+#endif

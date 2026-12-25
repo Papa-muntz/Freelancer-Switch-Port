@@ -223,7 +223,14 @@ bool NnMontageDrawTileAt(FButtonMontageTile const* Tile, float const* Position,
         break;
     }
     if (bRect)
-        memcpy(&Frame[1], Rect, sizeof(Rect));
+    {
+        for (int Index = 0; Index < 4; ++Index)
+        {
+            uint32_t Bits = 0;
+            memcpy(&Bits, &Rect[Index], sizeof(Bits));
+            Frame[1 + Index] = Bits;
+        }
+    }
 
     // 0x00559a24..0x00559a72: the "buttons" key, the batch node, the icon (the RGBA bytes as a
     // D3DCOLOR A:R:G:B).

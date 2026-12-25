@@ -18,11 +18,15 @@
  * Keep options local: changing the module-wide UCRT policy affects other users. */
 static int MsvcrtLegacyVsnprintf(char* Buffer, size_t Count, char const* Format, va_list Args)
 {
+#ifdef FL_PORT
+    return vsnprintf(Buffer, Count, Format, Args);
+#else
     return __stdio_common_vsprintf(
         _CRT_INTERNAL_PRINTF_LEGACY_VSPRINTF_NULL_TERMINATION |
         _CRT_INTERNAL_PRINTF_LEGACY_MSVCRT_COMPATIBILITY |
         _CRT_INTERNAL_PRINTF_LEGACY_THREE_DIGIT_EXPONENTS,
         Buffer, Count, Format, NULL, Args);
+#endif
 }
 
 static int MsvcrtLegacySnprintf(char* Buffer, size_t Count, char const* Format, ...)
@@ -63,6 +67,10 @@ static int MsvcrtIsSpecial(double Value)
 
 static void MsvcrtFormatLuaNumber(char* Buffer, double Value)
 {
+#ifdef FL_PORT
+    snprintf(Buffer, 32, "%.16g", Value);
+    return;
+#else
     char Digits[32];
     char* Cursor = Buffer;
     int Point, Sign, Length, Index;
@@ -115,12 +123,16 @@ static void MsvcrtFormatLuaNumber(char* Buffer, double Value)
         }
     }
     *Cursor = 0;
+#endif
 }
 
 /* NumberStringChild passes a widened float and a single %.Nf with a suffix.
  * VC6's fixed output pads zeros after its 17 significant decimal digits. */
 static int MsvcrtNumericVsnprintf(char* Buffer, size_t Count, char const* Format, va_list Args)
 {
+#ifdef FL_PORT
+    return vsnprintf(Buffer, Count, Format, Args);
+#else
     char const* Cursor = Format;
     int Precision = 0;
     if (Cursor[0] == '%' && Cursor[1] == '.' && Cursor[2] >= '0' && Cursor[2] <= '9')
@@ -170,5 +182,6 @@ static int MsvcrtNumericVsnprintf(char* Buffer, size_t Count, char const* Format
         }
     }
     return MsvcrtLegacyVsnprintf(Buffer, Count, Format, Args);
+#endif
 }
 #endif

@@ -121,8 +121,10 @@ const int GGameOptionDescCount = static_cast<int>(sizeof(GGameOptionDescs) / siz
 
 // Retail's loop bound is a byte count: `while (Off < 0x470)` over 0x10-byte records, so exactly
 // 0x470 / 0x10 = 71 rows. If this ever fires, a row was lost or gained in transcription.
+#ifndef FL_PORT
 static_assert(sizeof(GGameOptionDescs) / sizeof(GGameOptionDescs[0]) == 0x470 / 0x10,
               "the option descriptor table must have 71 rows, as retail's 0x470 byte span does");
+#endif
 
 // FUN_005792b0 (.text:005792b0-005792c3): `CMP EAX,0x46; JGE -> return 0; MOV EAX,[EAX*4 +
 // 0x00679be8]`. The compare is signed, so a negative index reads the options-object fields in

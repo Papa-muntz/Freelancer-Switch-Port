@@ -274,6 +274,7 @@ static int real_constant (FuncState *fs, const real *Number) {
   while (--c >= lim) {
     if (ttype(&cnt[c]) == LUA_T_NUMBER) {
       const real *ExistingNumber = &nvalue(&cnt[c]);
+#if defined(__i386__) || defined(_M_IX86)
       unsigned short ComparisonStatus;
       /* Retail 06f53ff1 returns on C3 after one signaling FCOMP.
          Two C comparisons add a waiting FLD before this return. */
@@ -286,6 +287,10 @@ static int real_constant (FuncState *fs, const real *Number) {
       }
       if (ComparisonStatus & 0x4000)
         return c;
+#else
+      if (*ExistingNumber == *Number)
+        return c;
+#endif
     }
   }
   /* not found; create a new entry */
@@ -301,6 +306,7 @@ static int real_constant (FuncState *fs, const real *Number) {
    reload and collapsed the equality stages. These three owned x87 regions
    preserve 53f11..59; every compiler/CRT/parser call remains ordinary C. */
 static void code_number (LexState *ls, const real *Number) {
+#if defined(__i386__) || defined(_M_IX86)
   static const real Zero = 0;
   static const real Maximum = (real)MAX_WORD;
   real Absolute;
@@ -359,6 +365,16 @@ static void code_number (LexState *ls, const real *Number) {
       return;
     }
   }
+#else
+  double AbsVal = (*Number < 0.0) ? -(*Number) : *Number;
+  if (AbsVal >= 0.0 && AbsVal <= (real)MAX_WORD) {
+    int Converted = (int)AbsVal;
+    if ((real)Converted == AbsVal) {
+      code_oparg(ls, (*Number < 0.0) ? PUSHNUMBERNEG : PUSHNUMBER, Converted, 1);
+      return;
+    }
+  }
+#endif
   code_constant(ls, real_constant(ls->fs, Number));
 }
 

@@ -43,7 +43,9 @@ public:
     float time_base;
     float time_offset;
 };
+#ifndef FL_PORT
 static_assert(sizeof(IVP_Time) == 0x08, "IVP_Time size");
+#endif
 
 // ============================================================================
 // IVP_Core_AxisLock -- PORT-LOCAL NAME. Retail's own class identity for this
@@ -104,12 +106,24 @@ struct IVP_Core_AxisLock
     IVP_Time     LastUpdateTime;  // +0x5c: copied verbatim from Environment::current_time (+0xF8)
     void*        Field_0x64;      // +0x64: pointer/flag; non-null selects FUN_06354120's scaled branch
 };
+#ifndef FL_PORT
 static_assert(offsetof(IVP_Core_AxisLock, Owner) == 0x04, "IVP_Core_AxisLock+0x04");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(IVP_Core_AxisLock, LockFrame) == 0x08, "IVP_Core_AxisLock+0x08");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(IVP_Core_AxisLock, ContactPoint) == 0x48, "IVP_Core_AxisLock+0x48");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(IVP_Core_AxisLock, ContactImpulse) == 0x58, "IVP_Core_AxisLock+0x58");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(IVP_Core_AxisLock, LastUpdateTime) == 0x5c, "IVP_Core_AxisLock+0x5c");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(IVP_Core_AxisLock, Field_0x64) == 0x64, "IVP_Core_AxisLock+0x64");
+#endif
 
 // Complete full retail IVP_Core structure (0x1BC = 444 bytes)
 class IVP_Core
@@ -891,29 +905,75 @@ public:
     void ensure_objects_in_simulation();
 };
 
+#ifndef FL_PORT
 static_assert(sizeof(IVP_Core) == 0x1BC, "IVP_Core size must be 0x1BC (444 bytes)");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(IVP_Core, Flags) == 0x00, "IVP_Core+0x00");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(IVP_Core, RotInertia) == 0x14, "IVP_Core+0x14");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(IVP_Core, Mass) == 0x20, "IVP_Core+0x20");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(IVP_Core, RotSpeedDamp) == 0x24, "IVP_Core+0x24");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(IVP_Core, InvRotInertia) == 0x34, "IVP_Core+0x34");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(IVP_Core, InvMass) == 0x40, "IVP_Core+0x40");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(IVP_Core, SpeedDamp) == 0x44, "IVP_Core+0x44");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(IVP_Core, Objects) == 0x50, "IVP_Core+0x50");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(IVP_Core, ObjectHashMap) == 0x5C, "IVP_Core+0x5C");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(IVP_Core, MovementState) == 0x60, "IVP_Core+0x60");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(IVP_Core, RotSpeed) == 0x94, "IVP_Core+0x94");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(IVP_Core, Speed) == 0xA4, "IVP_Core+0xA4");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(IVP_Core, PosWorldFCore) == 0xB4, "IVP_Core+0xB4");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(IVP_Core, DeltaWorldFCore) == 0xC4, "IVP_Core+0xC4");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(IVP_Core, QWorldFCore) == 0xD4, "IVP_Core+0xD4");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(IVP_Core, QWorldFCoreNext) == 0xE4, "IVP_Core+0xE4");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(IVP_Core, MWorldFCore) == 0xF4, "IVP_Core+0xF4");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(IVP_Core, Margin) == 0x144, "IVP_Core+0x144");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(IVP_Core, BoundingRadius) == 0x14C, "IVP_Core+0x14C");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(IVP_Core, Controllers) == 0x150, "IVP_Core+0x150");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(IVP_Core, OwningSimUnit) == 0x15C, "IVP_Core+0x15C");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(IVP_Core, Unconfirmed_0x1B8) == 0x1B8, "IVP_Core+0x1B8");
+#endif
 
 // FUN_063557c0: IVP_Core::get_master_core() equivalent, defined in
 // ivp_core.cpp (decomp-tracker Common.dll item 3227). Declared here (rather

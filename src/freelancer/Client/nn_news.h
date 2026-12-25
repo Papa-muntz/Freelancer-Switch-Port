@@ -138,23 +138,63 @@ private:
     NnNews& operator=(NnNews const&) = delete;
 };
 
+#ifndef FL_PORT
 static_assert(offsetof(NnNews, BasePosition) == 0x330, "NN_News +0x330");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(NnNews, ResultCallback) == 0x33c, "NN_News +0x33c");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(NnNews, TickerText) == 0x344, "NN_News +0x344");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(NnNews, TickerView) == 0x358, "NN_News +0x358");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(NnNews, MaterialGroup) == 0x55c, "NN_News +0x55c");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(NnNews, VideoMaterial) == 0x564, "NN_News +0x564");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(NnNews, ScrollOffset) == 0x578, "NN_News +0x578");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(NnNews, News) == 0x584, "NN_News +0x584");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(NnNews, IconIds) == 0x594, "NN_News +0x594");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(NnNews, CloseButton) == 0x5b4, "NN_News +0x5b4");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(NnNews, HeadlineIcons) == 0x5bc, "NN_News +0x5bc");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(NnNews, IconFrames) == 0x5d0, "NN_News +0x5d0");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(NnNews, HeadlineBoxes) == 0x5e4, "NN_News +0x5e4");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(NnNews, Headlines) == 0x5f8, "NN_News +0x5f8");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(NnNews, HeadlinePositions) == 0x60c, "NN_News +0x60c");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(NnNews, Scroll) == 0x648, "NN_News +0x648");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(NnNews, Hovered) == 0x660, "NN_News +0x660");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(NnNews, OpenSound) == 0x668, "NN_News +0x668");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(NnNews, Background) == 0x670, "NN_News +0x670");
+#endif
+#ifndef FL_PORT
 static_assert(sizeof(NnNews) == 0x674, "retail NN_News is 0x674 bytes (operator_new 0x004a6038)");
+#endif

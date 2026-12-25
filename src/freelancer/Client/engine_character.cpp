@@ -19,19 +19,45 @@
 #include <stdint.h>
 #include <string.h>
 
+#ifndef FL_PORT
 static_assert(sizeof(FEngineCharacterPartPath) == 0x94, "EngineCharacter part path is 0x94");
+#endif
+#ifndef FL_PORT
 static_assert(sizeof(FDeformPartDesc) == 0x18, "EngineCharacter part entry is 0x18");
+#endif
+#ifndef FL_PORT
 static_assert(sizeof(FDeformLodDesc) == 0xc, "EngineCharacter part source is 0xc");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FEngineCharacterBodyDesc, Entry) == 0x68, "BodyDesc entries at +0x68");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FEngineCharacterBodyDesc, Part) == 0x128, "BodyDesc paths at +0x128");
+#endif
+#ifndef FL_PORT
 static_assert(sizeof(FEngineCharacterBodyDesc) == 0x5c8, "BodyDesc is 0x5c8");
+#endif
+#ifndef FL_PORT
 static_assert(sizeof(FEngineCharacterBody) == 0x298, "EngineCharacter body is 0x298");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FEngineCharacterBody, AnimNames) == 0x44, "body anim names at +0x44");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FEngineCharacterBody, AnimIds) == 0x254, "body anim ids at +0x254");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FEngineCharacterBody, RootTransform) == 0x268, "body transform at +0x268");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FEngineCharacterAccessoryLink, AccessoryHardpoint) == 0x84, "link +0x84");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FEngineCharacterAccessoryLink, CharacterHardpoint) == 0xc8, "link +0xc8");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FEngineCharacterAccessoryLink, MaterialPaths) == 0x10c, "link +0x10c");
+#endif
 
 namespace
 {

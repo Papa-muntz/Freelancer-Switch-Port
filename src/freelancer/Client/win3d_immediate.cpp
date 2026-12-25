@@ -81,12 +81,12 @@ namespace
     // index buffer is .data 0x0065e8b8, sixteen bits per entry.
     struct FWin3DVertex
     {
-        float         X;
-        float         Y;
-        float         Z;
-        unsigned long Diffuse;
-        float         U;
-        float         V;
+        float        X;
+        float        Y;
+        float        Z;
+        unsigned int Diffuse;
+        float        U;
+        float        V;
     };
     static_assert(sizeof(FWin3DVertex) == 0x18, "the FVF 0x142 vertex is 24 bytes");
 

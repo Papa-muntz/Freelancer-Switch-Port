@@ -523,34 +523,90 @@ public:
     float Field1d8;                   // +0x1d8. Zeroed by ctor/ResetApproachState().
 };
 
+#ifndef FL_PORT
 static_assert(offsetof(FaceBehavior, CachedHandle08) == 0x08, "FaceBehavior::CachedHandle08 offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FaceBehavior, ModeSelector0xc) == 0x0c, "FaceBehavior::ModeSelector0xc offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FaceBehavior, UpdateResult10) == 0x10, "FaceBehavior::UpdateResult10 offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FaceBehavior, ThreatSourcePtr14) == 0x14, "FaceBehavior::ThreatSourcePtr14 offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FaceBehavior, DeltaTime1c) == 0x1c, "FaceBehavior::DeltaTime1c offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FaceBehavior, BehaviorMgrPtr20) == 0x20, "FaceBehavior::BehaviorMgrPtr20 offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FaceBehavior, NavHelperPtr24) == 0x24, "FaceBehavior::NavHelperPtr24 offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FaceBehavior, Flags28) == 0x28, "FaceBehavior::Flags28 offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FaceBehavior, Flag29) == 0x29, "FaceBehavior::Flag29 offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FaceBehavior, TargetKind2c) == 0x2c, "FaceBehavior::TargetKind2c offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FaceBehavior, Watcher30) == 0x30, "FaceBehavior::Watcher30 offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FaceBehavior, OrientMatrix38) == 0x38, "FaceBehavior::OrientMatrix38 offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FaceBehavior, TargetPosition5c) == 0x5c, "FaceBehavior::TargetPosition5c offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FaceBehavior, SubObjectA) == 0x68, "FaceBehavior::SubObjectA offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FaceBehavior, SubObjectB) == 0xe0, "FaceBehavior::SubObjectB offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FaceBehavior, SubObjectC) == 0x1a0, "FaceBehavior::SubObjectC offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FaceBehavior, Flag1b4) == 0x1b4, "FaceBehavior::Flag1b4 offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FaceBehavior, Field1b8) == 0x1b8, "FaceBehavior::Field1b8 offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FaceBehavior, Field1bc) == 0x1bc, "FaceBehavior::Field1bc offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FaceBehavior, Field1c0) == 0x1c0, "FaceBehavior::Field1c0 offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FaceBehavior, Flag1c4) == 0x1c4, "FaceBehavior::Flag1c4 offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FaceBehavior, Flag1c5) == 0x1c5, "FaceBehavior::Flag1c5 offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FaceBehavior, Field1c8) == 0x1c8, "FaceBehavior::Field1c8 offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FaceBehavior, Field1cc) == 0x1cc, "FaceBehavior::Field1cc offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FaceBehavior, Field1d0) == 0x1d0, "FaceBehavior::Field1d0 offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FaceBehavior, Flag1d4) == 0x1d4, "FaceBehavior::Flag1d4 offset");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FaceBehavior, Field1d8) == 0x1d8, "FaceBehavior::Field1d8 offset");
+#endif
+#ifndef FL_PORT
 static_assert(sizeof(FaceBehavior) >= 0x1dc, "FaceBehavior minimum size (largest field actually read/written this pass)");
+#endif
 
 // Retail object size, read off the factory body that allocates this class (`PUSH 0x1dc`
 // immediately before `CALL operator_new`). This is an UPPER bound on purpose: the existing
@@ -559,4 +615,6 @@ static_assert(sizeof(FaceBehavior) >= 0x1dc, "FaceBehavior minimum size (largest
 // That is exactly what happened to FormationBehavior, which carried a block of DockBehavior
 // fields up to 0x470 behind a `>= 0x470` assert while retail allocates 0x2b8. An upper bound
 // cannot fail on an incomplete model, so it is safe to assert even where the port is short.
+#ifndef FL_PORT
 static_assert(sizeof(FaceBehavior) <= 0x1dc, "FaceBehavior must not exceed its retail size 0x1dc");
+#endif

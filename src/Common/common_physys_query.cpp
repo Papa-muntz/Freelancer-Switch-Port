@@ -522,8 +522,10 @@ namespace
     // retail copies it with REP MOVSD 0xc from / to +0x08 (06285175, 062851f8, 062852a3).
     FTransform& PhySys_ObjectTransform(CObject* Object)
     {
+#ifndef FL_PORT
         static_assert(offsetof(CObject, WorldPosition) == offsetof(CObject, Orientation) + sizeof(FMatrix),
                       "CObject: Orientation and WorldPosition are one FTransform");
+#endif
         return *(FTransform*)&Object->Orientation;
     }
 

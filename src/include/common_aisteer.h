@@ -80,7 +80,9 @@ struct ObstacleAvoidance
         Vector Direction;     // +0x10  candidate deflection direction (unit-ish)
     };
 
+#ifndef FL_PORT
     static_assert(sizeof(Slot) == 0x1c, "ObstacleAvoidance::Slot stride 7 floats (Common.dll.c 0x062de490)");
+#endif
 
     // Common.dll.c 0x062de490: `*(int*)(*param_1_00 + 0xf0)` / `*(int*)(*param_1_00 + 0xc)`.
     // Owner+0xf0 matches IBehaviorManager::WatchablePtr byte-for-byte (see
@@ -133,18 +135,42 @@ struct ObstacleAvoidance
     bool GetAvoidPoint(Vector* OutPoint, unsigned* OutObjectId) const;
 };
 
+#ifndef FL_PORT
 static_assert(offsetof(ObstacleAvoidance, NoseDistance) == 0x08, "ObstacleAvoidance+0x08 NoseDistance");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(ObstacleAvoidance, Breadth) == 0x0c, "ObstacleAvoidance+0x0c Breadth");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(ObstacleAvoidance, ElapsedTime) == 0x10, "ObstacleAvoidance+0x10 ElapsedTime");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(ObstacleAvoidance, Slots) == 0x14, "ObstacleAvoidance+0x14 Slots");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(ObstacleAvoidance, CursorIndex) == 0x2d0, "ObstacleAvoidance+0x2d0 CursorIndex");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(ObstacleAvoidance, ContactPoint) == 0x2d8, "ObstacleAvoidance+0x2d8 ContactPoint");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(ObstacleAvoidance, ContactNormal) == 0x2e4, "ObstacleAvoidance+0x2e4 ContactNormal");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(ObstacleAvoidance, ContactObjectId) == 0x2f0, "ObstacleAvoidance+0x2f0 ContactObjectId");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(ObstacleAvoidance, AvoidDirection) == 0x2f4, "ObstacleAvoidance+0x2f4 AvoidDirection");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(ObstacleAvoidance, AvoidPoint) == 0x300, "ObstacleAvoidance+0x300 AvoidPoint");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(ObstacleAvoidance, ContactTimer) == 0x310, "ObstacleAvoidance+0x310 ContactTimer");
+#endif
+#ifndef FL_PORT
 static_assert(sizeof(ObstacleAvoidance) == 0x318, "ObstacleAvoidance sizeof 0x318");
+#endif
 
 // FUN_062de2a0, __thiscall on &Slots[0], RET 8. For every active (Timer > 0) slot,
 // accumulates `2 * normalize(Ship.Translation - Slot.Point) + Slot.Direction`, then
@@ -1358,14 +1384,30 @@ Vector* TransformInversePoint(Transform const* Self, Vector* Out, Vector const* 
 // FGunConvergenceStateBlock members now (common_systemmanager.h,
 // common_gunconvergence.cpp).
 
+#ifndef FL_PORT
 static_assert(offsetof(ICRSplineSegment, P0) == 0x00, "ICRSplineSegment+0x00 P0");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(ICRSplineSegment, P1) == 0x0c, "ICRSplineSegment+0x0c P1");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(ICRSplineSegment, P2) == 0x18, "ICRSplineSegment+0x18 P2");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(ICRSplineSegment, P3) == 0x24, "ICRSplineSegment+0x24 P3");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(ICRSplineSegment, ArcLength) == 0x30, "ICRSplineSegment+0x30 ArcLength");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(ICRSplineSegment, SampleCount) == 0x34, "ICRSplineSegment+0x34 SampleCount");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(ICRSplineSegment, Reserved38) == 0x38, "ICRSplineSegment+0x38 Reserved38");
+#endif
+#ifndef FL_PORT
 static_assert(sizeof(ICRSplineSegment) == 0x40, "ICRSplineSegment sizeof 0x40 (proven by operator= COMDAT fold with GunUseStruct)");
+#endif
 
 // LAB_062d68b0 (item 1603) and LAB_062d7950 (item 1618) are FaceIdea::Update and
 // DodgeIdea::Update (common_faceidea.cpp / common_dodgeidea.cpp).

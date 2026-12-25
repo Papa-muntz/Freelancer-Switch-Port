@@ -1142,8 +1142,8 @@ namespace AlchemyImpl
             {
                 const std::uint32_t Span = Texture_.FrameCount - 1u;
                 const std::int64_t Frame = static_cast<std::int64_t>(static_cast<double>(Span) * Position);
-                static_cast<ITextureLibrary2*>(G_TextureLibrary)->GetFrame(Texture_.Handle,
-                    static_cast<int>(Frame), reinterpret_cast<unsigned long*>(Texture_.Frame));
+                AlchemyGetTextureFrame(static_cast<ITextureLibrary2*>(G_TextureLibrary),
+                    Texture_.Handle, static_cast<int>(Frame), Texture_.Frame);
             }
         }
         else if (Texture_.FrameCount != 1)
@@ -1303,8 +1303,7 @@ namespace AlchemyImpl
         G_RenderPipeline->SetRenderState(D3DRS_DESTBLEND, static_cast<int>(Descriptor_->BlendInfo[1]));
 
         // node+0xbc: the first dword of the frame block FUN_06244f30 fills (Texture_.Frame[0]).
-        void* FrameTexture = nullptr;
-        std::memcpy(&FrameTexture, &Texture_.Frame[0], sizeof(FrameTexture));
+        void* FrameTexture = reinterpret_cast<void*>(AlchemyReadTextureHandle(Texture_.Frame));
         G_RenderPipeline->SetTextureStageTexture(0, FrameTexture);
 
         const float IdentityXform12[12] = {
@@ -1808,8 +1807,7 @@ namespace AlchemyImpl
                 const std::uint32_t Span = Texture_.FrameCount - 1u;
                 ITextureLibrary2* const Library = static_cast<ITextureLibrary2*>(G_TextureLibrary);
                 const std::int64_t Frame = static_cast<std::int64_t>(static_cast<double>(Span) * Position);
-                Library->GetFrame(Handle, static_cast<int>(Frame),
-                    reinterpret_cast<unsigned long*>(Texture_.Frame));
+                AlchemyGetTextureFrame(Library, Handle, static_cast<int>(Frame), Texture_.Frame);
             }
         }
         else if (Texture_.FrameCount != 1)
@@ -1953,8 +1951,7 @@ namespace AlchemyImpl
         CallSetRenderState(G_RenderPipeline, 0x13, static_cast<int>(Blend[0]));
         CallSetRenderState(G_RenderPipeline, 0x14, static_cast<int>(Blend[1]));
 
-        unsigned long FrameTexture = 0;
-        std::memcpy(&FrameTexture, &Texture_.Frame[0], sizeof(FrameTexture));
+        unsigned long FrameTexture = static_cast<unsigned long>(AlchemyReadTextureHandle(Texture_.Frame));
         CallRenderPipelineSetTexture(G_RenderPipeline, 0, static_cast<int>(FrameTexture));
 
         float ViewWorld[12];
@@ -2326,8 +2323,7 @@ namespace AlchemyImpl
                 const std::uint32_t Span = Texture_.FrameCount - 1u;
                 ITextureLibrary2* const Library = static_cast<ITextureLibrary2*>(G_TextureLibrary);
                 const std::int64_t Frame = static_cast<std::int64_t>(static_cast<double>(Span) * Position);
-                Library->GetFrame(Handle, static_cast<int>(Frame),
-                    reinterpret_cast<unsigned long*>(Texture_.Frame));
+                AlchemyGetTextureFrame(Library, Handle, static_cast<int>(Frame), Texture_.Frame);
             }
         }
         else if (Texture_.FrameCount != 1)
@@ -2406,7 +2402,7 @@ namespace AlchemyImpl
             static_cast<double>(Six[4]) * Six[4] <= Epsilon &&
             static_cast<double>(Six[5]) * Six[5] <= Epsilon;
         FVector* const Axis = reinterpret_cast<FVector*>(
-            reinterpret_cast<unsigned char*>(InstanceListTail_) + 0x30);
+            reinterpret_cast<unsigned char*>(InstanceListTail_) + sizeof(FPooledParticle));
         if (bParallel)
         {
             Axis->X = 0.0f;
@@ -2485,8 +2481,7 @@ namespace AlchemyImpl
         G_RenderPipeline->SetRenderState(D3DRS_SRCBLEND, static_cast<int>(Descriptor_->BlendInfo[0]));
         G_RenderPipeline->SetRenderState(D3DRS_DESTBLEND, static_cast<int>(Descriptor_->BlendInfo[1]));
 
-        void* FrameTexture = nullptr;
-        std::memcpy(&FrameTexture, &Texture_.Frame[0], sizeof(FrameTexture));
+        void* FrameTexture = reinterpret_cast<void*>(AlchemyReadTextureHandle(Texture_.Frame));
         G_RenderPipeline->SetTextureStageTexture(0, FrameTexture);
 
         ICamera* const Camera = reinterpret_cast<ICamera*>(static_cast<std::uintptr_t>(G_DrawCookie));
@@ -2564,7 +2559,7 @@ namespace AlchemyImpl
             if (UnroundedHalfSize <= TinyLength || Alpha <= TinyLength)
                 continue;
 
-            float* const Axis = reinterpret_cast<float*>(reinterpret_cast<unsigned char*>(Particle) + 0x30);
+            float* const Axis = reinterpret_cast<float*>(reinterpret_cast<unsigned char*>(Particle) + sizeof(FPooledParticle));
             FVector Velocity;
             std::memcpy(&Velocity, &Particle->VelX, sizeof(Velocity));
             FVector PreviousAxis;
@@ -2864,8 +2859,8 @@ namespace AlchemyImpl
             {
                 const std::uint32_t Span = Texture_.FrameCount - 1u;
                 const std::int64_t Frame = static_cast<std::int64_t>(static_cast<double>(Span) * Position);
-                static_cast<ITextureLibrary2*>(G_TextureLibrary)->GetFrame(Texture_.Handle,
-                    static_cast<int>(Frame), reinterpret_cast<unsigned long*>(Texture_.Frame));
+                AlchemyGetTextureFrame(static_cast<ITextureLibrary2*>(G_TextureLibrary),
+                    Texture_.Handle, static_cast<int>(Frame), Texture_.Frame);
             }
         }
         else if (Texture_.FrameCount != 1)
@@ -3257,8 +3252,7 @@ namespace AlchemyImpl
         ++G_DrawCounters[1];
         G_RenderPipeline->SetRenderState(D3DRS_SRCBLEND, static_cast<int>(Descriptor_->BlendInfo[0]));
         G_RenderPipeline->SetRenderState(D3DRS_DESTBLEND, static_cast<int>(Descriptor_->BlendInfo[1]));
-        void* FrameTexture;
-        std::memcpy(&FrameTexture, Texture_.Frame, sizeof(FrameTexture));
+        void* FrameTexture = reinterpret_cast<void*>(AlchemyReadTextureHandle(Texture_.Frame));
         G_RenderPipeline->SetTextureStageTexture(0, FrameTexture);
         ICamera* const Camera = reinterpret_cast<ICamera*>(static_cast<std::uintptr_t>(G_DrawCookie));
         float ViewWorld[12];
@@ -3363,8 +3357,7 @@ namespace AlchemyImpl
                     IDAComponent* const volatile& LibrarySlot = G_TextureLibrary;
                     ITextureLibrary2* const Library = static_cast<ITextureLibrary2*>(LibrarySlot);
                     const std::int64_t Frame = ConvertAlchemyFpuInteger(WideSpan * Position);
-                    Library->GetFrame(Handle, static_cast<int>(Frame),
-                                      reinterpret_cast<unsigned long*>(Texture_.Frame));
+                    AlchemyGetTextureFrame(Library, Handle, static_cast<int>(Frame), Texture_.Frame);
                 }
             }
         }
@@ -3409,7 +3402,7 @@ namespace AlchemyImpl
         AppendParticleNode(&InstanceListHead_, &InstanceListTail_, Particle);
 
         float* LastViewPos =
-            reinterpret_cast<float*>(reinterpret_cast<unsigned char*>(InstanceListTail_) + 0x30);
+            reinterpret_cast<float*>(reinterpret_cast<unsigned char*>(InstanceListTail_) + sizeof(FPooledParticle));
         CameraSpacePoint(ViewXform_, Six, LastViewPos);
         return GR_OK;
     }
@@ -3566,7 +3559,7 @@ namespace AlchemyImpl
             for (; Particle != nullptr; Particle = Particle->Next)
             {
                 float* LastView =
-                    reinterpret_cast<float*>(reinterpret_cast<unsigned char*>(Particle) + 0x30);
+                    reinterpret_cast<float*>(reinterpret_cast<unsigned char*>(Particle) + sizeof(FPooledParticle));
                 float C[3];
                 if (G_Dust3DMath == nullptr)
                     G_Dust3DMath = Create3DMath();
@@ -3744,8 +3737,7 @@ namespace AlchemyImpl
                 ++G_DrawCounters[1];
                 CallSetRenderState(G_RenderPipeline, 0x13, static_cast<int>(Descriptor_->BlendInfo[0]));
                 CallSetRenderState(G_RenderPipeline, 0x14, static_cast<int>(Descriptor_->BlendInfo[1]));
-                unsigned long FrameTexture = 0;
-                std::memcpy(&FrameTexture, &Texture_.Frame[0], sizeof(FrameTexture));
+                unsigned long FrameTexture = static_cast<unsigned long>(AlchemyReadTextureHandle(Texture_.Frame));
                 CallRenderPipelineSetTexture(G_RenderPipeline, 0, static_cast<int>(FrameTexture));
                 float Identity[12];
                 FillIdentity3x3(Identity);
@@ -3821,7 +3813,7 @@ namespace AlchemyImpl
             Particle->Age = Age;
             Particle->Duration = Duration;
             Particle->InvDuration = 1.0f / Duration;
-            *reinterpret_cast<unsigned long*>(reinterpret_cast<unsigned char*>(Particle) + 0x30) = 0;
+            *reinterpret_cast<unsigned long*>(reinterpret_cast<unsigned char*>(Particle) + sizeof(FPooledParticle)) = 0;
             ++LiveInstanceCount_;
         }
         PrependParticleNode(&InstanceListHead_, &InstanceListTail_, Particle);
@@ -4211,7 +4203,7 @@ namespace AlchemyImpl
         }
         else
         {
-            std::memcpy(&Texture, &Texture_.Frame[0], sizeof(Texture));
+            Texture = static_cast<unsigned long>(AlchemyReadTextureHandle(Texture_.Frame));
             FillMode = 3;
         }
         G_RenderPipeline->SetTextureStageTexture(0, reinterpret_cast<void*>(Texture));
@@ -4979,7 +4971,7 @@ namespace AlchemyImpl
             Particle->Duration = Duration;
             Particle->Age = Age;
             AssignComPtr(reinterpret_cast<IDAComponent**>(
-                             reinterpret_cast<unsigned char*>(Particle) + 0x30),
+                             reinterpret_cast<unsigned char*>(Particle) + sizeof(FPooledParticle)),
                          LocalMesh);
             Particle->InvDuration = 1.0f / Particle->Duration;
         }
@@ -5057,7 +5049,7 @@ namespace AlchemyImpl
                 Particle->PosY += Step[1];
                 Particle->PosZ += Step[2];
                 IFxMesh* const ParticleMesh = *reinterpret_cast<IFxMesh**>(
-                    reinterpret_cast<unsigned char*>(Particle) + 0x30);
+                    reinterpret_cast<unsigned char*>(Particle) + sizeof(FPooledParticle));
                 ParticleMesh->Slot5(reinterpret_cast<void*>(static_cast<std::uintptr_t>(DtBits)));
                 Particle = Particle->Next;
             }
@@ -5107,7 +5099,7 @@ namespace AlchemyImpl
         while (Item != nullptr)
         {
             IFxMesh* const Mesh = *reinterpret_cast<IFxMesh**>(
-                reinterpret_cast<unsigned char*>(Item) + 0x30);
+                reinterpret_cast<unsigned char*>(Item) + sizeof(FPooledParticle));
             if (Mesh != nullptr)
             {
                 I3DMathEngine* const Math = Acquire3DMath();
@@ -5166,7 +5158,7 @@ namespace AlchemyImpl
         while (Item != nullptr)
         {
             IFxMesh* const Mesh = *reinterpret_cast<IFxMesh**>(
-                reinterpret_cast<unsigned char*>(Item) + 0x30);
+                reinterpret_cast<unsigned char*>(Item) + sizeof(FPooledParticle));
             Mesh->Slot6(reinterpret_cast<void*>(static_cast<std::uintptr_t>(G_DrawCookie)));
             Item = Item->Next;
         }

@@ -84,13 +84,23 @@ public:
     WinControl* CloseText;           // +0x360
 };
 
+#ifndef FL_PORT
 static_assert(sizeof(void*) != 4 || sizeof(NnOfferDialog) == 0x364,
               "retail NN_OfferDialog is 0x364 bytes (operator_new 004a69e8)");
+#endif
+#ifndef FL_PORT
 static_assert(sizeof(void*) != 4 || offsetof(NnOfferDialog, Callback) == 0x330,
               "NN_OfferDialog +0x330 callback");
+#endif
+#ifndef FL_PORT
 static_assert(sizeof(void*) != 4 || offsetof(NnOfferDialog, bSingleButton) == 0x338,
               "NN_OfferDialog +0x338 single-button byte");
+#endif
+#ifndef FL_PORT
 static_assert(sizeof(void*) != 4 || offsetof(NnOfferDialog, AcceptButton) == 0x33c,
               "NN_OfferDialog +0x33c accept button");
+#endif
+#ifndef FL_PORT
 static_assert(sizeof(void*) != 4 || offsetof(NnOfferDialog, CloseText) == 0x360,
               "NN_OfferDialog +0x360 close text");
+#endif

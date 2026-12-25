@@ -57,6 +57,9 @@
 #include <string.h>
 #include <wchar.h>
 #include <windows.h>
+#ifdef __SWITCH__
+#include <unistd.h>
+#endif
 
 // Retail DAT_006721d0 -- WINFACTORY<NN_Preferences> (LAB_004a9270 -> FUN_004b28e0; Create
 // FUN_004b2950; atexit LAB_004a9290 -> FUN_00579380).
@@ -150,7 +153,7 @@ NnPreferences::~NnPreferences()
     // dtor -- the std::vector members do it here.
 }
 
-bool NnPreferences::Slot23(unsigned, unsigned, unsigned)
+bool NnPreferences::Slot23(unsigned, uintptr_t, uintptr_t)
 {
     // FUN_004ada30
     OutputDebugStringA("OnMessage\n");
@@ -1902,6 +1905,9 @@ bool NnPreferences::LoadOptList(char const* Path)
     }
     while (Reader.read_header())
     {
+#ifdef FL_PORT
+        std::fprintf(stderr, "[Seed] optlist header: '%s'\n", Reader.get_header_ptr());
+#endif
         if (Reader.is_header("Interface"))
             ReadOptSection(Reader, OptionsA, bSeedMode != 0);
         if (Reader.is_header("Audio"))
@@ -1910,8 +1916,21 @@ bool NnPreferences::LoadOptList(char const* Path)
             ReadOptSection(Reader, OptionsC, bSeedMode != 0);
     }
     Reader.close();
+#ifdef FL_PORT
+    std::fprintf(stderr, "[Seed] LoadOptList parsed A=%zu B=%zu C=%zu bSeed=%d\n",
+                 OptionsA.size(), OptionsB.size(), OptionsC.size(), bSeedMode);
+#ifdef __SWITCH__
+    fsync(fileno(stderr));
+#endif
+#endif
     if (bSeedMode != 0)
         ApplyChangedPerfOptions();
+#ifdef FL_PORT
+    std::fprintf(stderr, "[Seed] LoadOptList ApplyChangedPerfOptions OK\n");
+#ifdef __SWITCH__
+    fsync(fileno(stderr));
+#endif
+#endif
     return bOpened;
 }
 
@@ -2110,10 +2129,28 @@ bool NnPreferences::SeedGraphicsDefaults()
     // FUN_004a9380 (cdecl): a bare NN_Preferences (operator_new(0x980), FUN_0059f860, the nine
     // vectors, the vptrs -- no Create) in seed mode (+0x32e = 1) reads optlist.ini, which stores
     // every option's default; then the machine score (FUN_004a92a0).
+#ifdef FL_PORT
+    std::fprintf(stderr, "[Seed] new NnPreferences...\n");
+#ifdef __SWITCH__
+    fsync(fileno(stderr));
+#endif
+#endif
     NnPreferences* const Dialog = new NnPreferences();
     Dialog->bSeedMode = 1;
     Dialog->LoadOptList(kOptListPath);
+#ifdef FL_PORT
+    std::fprintf(stderr, "[Seed] ProbeMachineGraphicsLevel...\n");
+#ifdef __SWITCH__
+    fsync(fileno(stderr));
+#endif
+#endif
     float const Score = ProbeMachineGraphicsLevel();
+#ifdef FL_PORT
+    std::fprintf(stderr, "[Seed] Score=%.2f\n", static_cast<double>(Score));
+#ifdef __SWITCH__
+    fsync(fileno(stderr));
+#endif
+#endif
 
     // 0x004a94b7: FCOMP 0.0f / TEST AH,5 / JP -- only "less" returns (unordered goes on). The
     // dialog is not freed on this path.
@@ -2132,8 +2169,26 @@ bool NnPreferences::SeedGraphicsDefaults()
         SetPerfOptionValue(Advanced, 0.0f);
 
     // 0x004a95a7: FUN_004b0370(ftol(score * 100.0f)), then vt[0](1) -- the scalar deleting dtor.
+#ifdef FL_PORT
+    std::fprintf(stderr, "[Seed] ApplyPercent...\n");
+#ifdef __SWITCH__
+    fsync(fileno(stderr));
+#endif
+#endif
     Dialog->ApplyPercent(static_cast<int>(static_cast<double>(Score) * 100.0));
+#ifdef FL_PORT
+    std::fprintf(stderr, "[Seed] delete Dialog...\n");
+#ifdef __SWITCH__
+    fsync(fileno(stderr));
+#endif
+#endif
     delete Dialog;
+#ifdef FL_PORT
+    std::fprintf(stderr, "[Seed] SeedGraphicsDefaults done\n");
+#ifdef __SWITCH__
+    fsync(fileno(stderr));
+#endif
+#endif
     return true;
 }
 

@@ -22,14 +22,17 @@
 // The concrete ramp classes the node-lib readers construct with `new`, as retail does
 // (FUN_06229eb0 / FUN_06229f00 children, the FUN_06227c70 IAnimatedSingle children).
 #include "alchemy_ramp.h"
+#include "alchemy_appearances.h"
 
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <new>
+#if !defined(FL_PORT)
 #include <intrin.h>
 #include <xmmintrin.h>
+#endif
 
 // alchemy.dll — DACOM particle FX scaffolding.
 // Shared constants, CRC/hash helpers, string helpers, FDUMP/debug helpers,
@@ -220,6 +223,18 @@ namespace AlchemyImpl
     const unsigned long kDefaultUseMaterialBatcher = 1;
 
     // FUN_0623ebc0 element sizes (third arg) per appearance pool.
+#if defined(FL_PORT)
+    const unsigned long kStrideBasic = sizeof(FPooledParticle);
+    const unsigned long kStrideParticle = sizeof(FParticleAppRecord);
+    const unsigned long kStrideRect = sizeof(FPooledParticle);
+    const unsigned long kStridePerp =
+        (sizeof(FPooledParticle) + 3 * sizeof(float) + alignof(FPooledParticle) - 1) &
+        ~(alignof(FPooledParticle) - 1);
+    const unsigned long kStrideMesh = sizeof(FPooledParticle) + sizeof(void*);
+    const unsigned long kStrideOriented = sizeof(FPooledParticle);
+    const unsigned long kStrideDust = kStridePerp;
+    const unsigned long kStrideBeam = sizeof(FPooledParticle) + sizeof(void*);
+#else
     const unsigned long kStrideBasic = 0x30;
     const unsigned long kStrideParticle = 0x74;
     const unsigned long kStrideRect = 0x30;
@@ -228,6 +243,7 @@ namespace AlchemyImpl
     const unsigned long kStrideOriented = 0x30;
     const unsigned long kStrideDust = 0x3C;
     const unsigned long kStrideBeam = 0x34;
+#endif
 
     const char kCharsetValue[] = "0123456789truefalsynoxTRUEFALSYNOX+-";
     const char kCharsetDigits[] = "0123456789+-";
@@ -704,13 +720,13 @@ namespace AlchemyImpl
         // "fix": kept as one shared branch rather than duplicated per pool.
         if (Pool->Stride == kStridePerp)
         {
-            float* Axis = reinterpret_cast<float*>(Item + 0x30);
+            float* Axis = reinterpret_cast<float*>(Item + sizeof(FPooledParticle));
             Axis[0] = 0.0f;
             Axis[1] = 0.0f;
             Axis[2] = 0.0f;
         }
-        else if (Pool->Stride >= 0x34)
-            AssignComPtr(reinterpret_cast<IDAComponent**>(Item + 0x30), nullptr);
+        else if (Pool->Stride >= kStrideMesh)
+            AssignComPtr(reinterpret_cast<IDAComponent**>(Item + sizeof(FPooledParticle)), nullptr);
         return Particle;
     }
 
@@ -1075,21 +1091,22 @@ namespace AlchemyImpl
         unsigned char* const Bytes = static_cast<unsigned char*>(Item);
         if (Pool == &G_PoolMesh)
         {
-            IFxMesh** const MeshSlot = reinterpret_cast<IFxMesh**>(Bytes + 0x30);
+            IFxMesh** const MeshSlot = reinterpret_cast<IFxMesh**>(Bytes + sizeof(FPooledParticle));
             FPoolComponentSlotOwner<IFxMesh> MeshOwner = {MeshSlot};
             if (*MeshSlot != nullptr)
                 (*MeshSlot)->Slot7();
             MeshOwner.Release();
         }
-        else if (Pool->Stride != kStridePerp && Pool->Stride >= 0x34 &&
+        else if (Pool->Stride != kStridePerp && Pool->Stride >= kStrideMesh &&
                  Pool != &G_PoolParticle)
         {
-            ReleaseComPtr(reinterpret_cast<IDAComponent**>(Bytes + 0x30));
+            ReleaseComPtr(reinterpret_cast<IDAComponent**>(Bytes + sizeof(FPooledParticle)));
         }
         if (Pool == &G_PoolParticle)
         {
-            IFxEffect** const Life = reinterpret_cast<IFxEffect**>(Bytes + 0x6c);
-            IFxEffect** const Death = reinterpret_cast<IFxEffect**>(Bytes + 0x70);
+            FParticleAppRecord* const Rec = reinterpret_cast<FParticleAppRecord*>(Item);
+            IFxEffect** const Life = &Rec->LifeEffect;
+            IFxEffect** const Death = &Rec->DeathEffect;
             FPoolComponentSlotOwner<IFxEffect> LifeOwner = {Life};
             FPoolComponentSlotOwner<IFxEffect> DeathOwner = {Death};
             if (*Life != nullptr)
@@ -1425,6 +1442,7 @@ namespace AlchemyImpl
         return Value;
     }
 
+#if !defined(FL_PORT)
     // FUN_0623f590. Scalar SSE intrinsics preserve each MULSS/ADDSS store
     // precision and CVTTSS2SI's indefinite result, without C++ conversion UB.
     static void ComputeSinCosSse(float AngleRadians, float* Out)
@@ -1482,9 +1500,14 @@ namespace AlchemyImpl
         _mm_store_ss(&Out[0], CosValue);
         _mm_store_ss(&Out[1], SinValue);
     }
+#endif
 
     static void ComputeSinCosFpu(float AngleRadians, float* Output)
     {
+#if defined(FL_PORT)
+        Output[0] = std::cosf(AngleRadians);
+        Output[1] = std::sinf(AngleRadians);
+#else
         // FUN_0623f6b0: libm reduces angles that x87 deliberately leaves
         // unchanged when |AngleRadians| >= 2^63 (C2 set). Preserve the
         // instruction semantics and both float stores; no calls in asm.
@@ -1498,16 +1521,19 @@ namespace AlchemyImpl
             fsin
             fstp dword ptr [eax + 4]
         }
+#endif
     }
 
     FnAlchemySinCos G_AlchemySinCos = ComputeSinCosFpu; // PTR_FUN_062572a0
 
     void SelectAlchemyMathImplementation()
     {
+#if !defined(FL_PORT)
         int CpuInfo[4];
         __cpuid(CpuInfo, 1);
         if ((CpuInfo[3] & 0x02000000) != 0)
             G_AlchemySinCos = ComputeSinCosSse;
+#endif
     }
 
     void ComputeSinCosPair(float AngleRadians, float* OutCos, float* OutSin)
@@ -1568,7 +1594,7 @@ namespace AlchemyImpl
             G_DrawVbHandle, &Context.VbOffset, &Context.LockedVerts, VertCount);
         const GENRESULT IbLock =
             static_cast<IRPIndexBuffer*>(G_RpIndexBuffer)
-                ->LockIb(reinterpret_cast<void*>(static_cast<unsigned int>(-1)),
+                ->LockIb(reinterpret_cast<void*>(static_cast<std::intptr_t>(-1)),
                          &Context.IbOffset, &Context.LockedIndices, IndexCount);
         return VbLock >= 0 && IbLock >= 0;
     }
@@ -1587,7 +1613,7 @@ namespace AlchemyImpl
             return 0;
         }
         CallUnlockVb(G_RpVertexBuffer, G_DrawVbHandle);
-        CallUnlockIb(G_RpIndexBuffer, reinterpret_cast<void*>(static_cast<unsigned int>(-1)));
+        CallUnlockIb(G_RpIndexBuffer, reinterpret_cast<void*>(static_cast<std::intptr_t>(-1)));
         if (static_cast<long>(Context.RequestedVerts) < static_cast<long>(Context.VertCount))
         {
             FdumpDrawContextError(0xA9, kMsgMoreVerts);
@@ -1617,7 +1643,7 @@ namespace AlchemyImpl
         }
         if (CallSelectVb(G_RpVertexBuffer, G_DrawVbHandle) < 0)
             return GR_OK;
-        if (CallSelectIb(G_RpIndexBuffer, reinterpret_cast<void*>(static_cast<unsigned int>(-1)),
+        if (CallSelectIb(G_RpIndexBuffer, reinterpret_cast<void*>(static_cast<std::intptr_t>(-1)),
                          Context.VbOffset) < 0)
             return GR_OK;
         CallDrawIndexed(G_RpDraw, Context.Prim, 0, Context.VertCount, Context.IbOffset,

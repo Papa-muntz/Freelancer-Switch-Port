@@ -380,7 +380,7 @@ inline void PipeSetModelview12(IRenderPipeline* Pipeline, const float* M12)
     Pipeline->SetModelview(M12);
 }
 
-inline int FileSystemOpenNode(void* FileSystem, const char* Name)
+inline intptr_t FileSystemOpenNode(void* FileSystem, const char* Name)
 {
     return AsFileSystem(FileSystem)->OpenNode(Name);
 }
@@ -401,7 +401,7 @@ inline unsigned long FileSystemGetSize(void* FileSystem, unsigned long Handle)
     return (FileSystem != nullptr) ? AsFileSystem(FileSystem)->GetSize(Handle, 0) : 0;
 }
 
-inline int FileSystemFindFirst(void* FileSystem, const char* Pattern,
+inline intptr_t FileSystemFindFirst(void* FileSystem, const char* Pattern,
                                WIN32_FIND_DATAA* FindData)
 {
     if (FileSystem == nullptr)
@@ -410,7 +410,7 @@ inline int FileSystemFindFirst(void* FileSystem, const char* Pattern,
                               FindData);
 }
 
-inline int FileSystemFindNext(void* FileSystem, int Handle, WIN32_FIND_DATAA* FindData)
+inline int FileSystemFindNext(void* FileSystem, intptr_t Handle, WIN32_FIND_DATAA* FindData)
 {
     if (FileSystem == nullptr)
         return 0;
@@ -423,7 +423,7 @@ inline int FileSystemFindClose(void* FileSystem, int Handle)
     return (FileSystem != nullptr) ? AsFileSystem(FileSystem)->FindClose((unsigned long)Handle) : 0;
 }
 
-inline int FileSystemOpenByDesc(void* FileSystem, void* Desc)
+inline intptr_t FileSystemOpenByDesc(void* FileSystem, void* Desc)
 {
     if (FileSystem == nullptr)
         return -1;
@@ -493,7 +493,7 @@ inline bool ReadNamedBytes(void* FileSystem, const char* Name, void* Buffer, uns
         return false;
     FFileSystemDesc Desc;
     InitializeShadingFileDesc(&Desc, Name);
-    const int Handle = FileSystemOpenByDesc(FileSystem, &Desc);
+    const intptr_t Handle = FileSystemOpenByDesc(FileSystem, &Desc);
     if (Handle == -1)
         return false;
     unsigned long BytesRead = 0;
@@ -523,7 +523,7 @@ inline bool WriteNamedBytes(void* FileSystem, const char* Name, const void* Buff
     Desc.Implementation = "UTF";
     Desc.Access = 0xC0000000;
     Desc.Creation = 2;
-    const int Handle = FileSystemOpenByDesc(FileSystem, &Desc);
+    const intptr_t Handle = FileSystemOpenByDesc(FileSystem, &Desc);
     if (Handle == -1)
         return false;
     unsigned long BytesWritten = 0;
@@ -570,12 +570,14 @@ struct FTexBlock
     unsigned char Pad29[3];
 };
 
+#if defined(_M_IX86) || (defined(_WIN32) && !defined(FL_PORT))
 static_assert(sizeof(FTexBlock) == 0x2C, "FTexBlock stride 0x2C");
+#endif
 
 // Serialized frame first word selects a canonical child, never a GPU handle.
 struct FTextureFrame
 {
-    unsigned long ChildIndex;
+    uint32_t ChildIndex;
     float Uv[4];
 };
 static_assert(sizeof(FTextureFrame) == 0x14, "Texture frame file payload");

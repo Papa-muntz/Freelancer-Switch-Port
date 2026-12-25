@@ -113,7 +113,7 @@ public:
     // --- Win3D / WinControl overrides ---
     bool HitTest(float const* Ray) override;                       // slot 4  LAB_00584bd0
     void SetPosition(float const* NewPosition) override;           // slot 5  LAB_004b5020
-    bool Slot6(unsigned A) override;                               // slot 6  LAB_005846b0
+    bool Slot6(uintptr_t A) override;                               // slot 6  LAB_005846b0
     bool Create(Win3D* NewParent, void* Data) override;            // slot 9  FUN_00583e30
     void Update() override;                                        // slot 11 LAB_00584740
     void Draw() override;                                          // slot 13 LAB_00584470
@@ -231,9 +231,21 @@ private:
     ShipViewControl& operator=(ShipViewControl const&) = delete;
 };
 
+#ifndef FL_PORT
 static_assert(offsetof(ShipViewControl, ShipId) == 0x32c, "ShipViewControl +0x32c");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(ShipViewControl, ShipHolder) == 0x330, "ShipViewControl +0x330");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(ShipViewControl, Camera) == 0x388, "ShipViewControl +0x388");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(ShipViewControl, Lights) == 0x44c, "ShipViewControl +0x44c");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(ShipViewControl, Instance) == 0x4b8, "ShipViewControl +0x4b8");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(ShipViewControl, Equipment) == 0x4c8, "ShipViewControl +0x4c8");
+#endif

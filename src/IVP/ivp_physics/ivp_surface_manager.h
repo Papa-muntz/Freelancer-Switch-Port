@@ -117,9 +117,15 @@ struct IVP_SurfaceManager_OutList
     int32_t Count;    // +0x04
     void**  Elems;    // +0x08
 };
+#ifndef FL_PORT
 static_assert(offsetof(IVP_SurfaceManager_OutList, Capacity) == 0x00, "IVP_SurfaceManager_OutList+0x00");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(IVP_SurfaceManager_OutList, Count) == 0x04, "IVP_SurfaceManager_OutList+0x04");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(IVP_SurfaceManager_OutList, Elems) == 0x08, "IVP_SurfaceManager_OutList+0x08");
+#endif
 
 // Abstract base. vtable .rdata:063a56ac, 11 slots, 9 of them _purecall.
 // sizeof == 4 (vptr only): the base adds no data members -- FUN_0635d440,
@@ -226,8 +232,12 @@ public:
     // this project's placeholder policy.
     void* GeometryBlock;
 };
+#ifndef FL_PORT
 static_assert(sizeof(IVP_SurfaceManager) == 0x04, "IVP_SurfaceManager size mismatch (vptr only)");
+#endif
+#ifndef FL_PORT
 static_assert(sizeof(IVP_SurfaceManager_Default) == 0x08, "IVP_SurfaceManager_Default size mismatch");
+#endif
 
 // Size of the block IVP_SurfaceManager_Default::GeometryBlock points at, and
 // the alignment it is allocated with -- the literal `PUSH 0x10; PUSH 0x20`

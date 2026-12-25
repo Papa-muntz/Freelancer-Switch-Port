@@ -8,6 +8,7 @@
 #include "readfile.h"
 
 #include <cstdarg>
+#include <cstdint>
 #include <cstdio>
 #include <cstring>
 #include <mmsystem.h>
@@ -24,6 +25,13 @@ namespace
     FSoundStreamer* G_Streamer = nullptr;
     HACMDRIVERID G_FraunhoferDriverId = nullptr;
     HACMDRIVER G_FraunhoferDriver = nullptr;
+
+    unsigned long ReadLe32(const unsigned char* Ptr)
+    {
+        uint32_t Val = 0;
+        std::memcpy(&Val, Ptr, sizeof(Val));
+        return Val;
+    }
 
     // FDUMP is DACOM's statically initialised handler (DefaultFdump); retail calls through the
     // import with no null test.
@@ -153,7 +161,7 @@ namespace
     {
         if (Stream->Buffer != nullptr)
         {
-            long Queried = 0;
+            LONG Queried = 0;
             if (Stream->Buffer->GetVolume(&Queried) >= 0)
                 return Queried;
         }
@@ -164,7 +172,7 @@ namespace
     {
         if (Stream->Buffer != nullptr)
         {
-            long Queried = 0;
+            LONG Queried = 0;
             if (Stream->Buffer->GetPan(&Queried) >= 0)
                 return Queried;
         }
@@ -224,9 +232,9 @@ namespace
         Stream->FileSystem = FileSystem;
         if (FileSystem != nullptr)
             FileSystem->AddRef();
-        Stream->FileHandle = 0xFFFFFFFF;
-        Stream->MapHandle = 0xFFFFFFFF;
-        Stream->FactSamples = 0xFFFFFFFF;
+        Stream->FileHandle = static_cast<unsigned long>(-1);
+        Stream->MapHandle = static_cast<unsigned long>(-1);
+        Stream->FactSamples = static_cast<unsigned long>(-1);
         Stream->EncoderDelayBytes = -1;
     }
 
@@ -310,7 +318,7 @@ namespace
     {
         // 06ef28c0..28e3: map -1, or offset + size >u +0x20 -> 0; else +0x1C + offset (no view
         // test).
-        if (Stream->MapHandle == 0xFFFFFFFFu)
+        if (Stream->MapHandle == static_cast<unsigned long>(-1))
             return nullptr;
         if (Offset + Size > Stream->MappedSize)
             return nullptr;
@@ -327,7 +335,7 @@ namespace
         const unsigned long Map =
             static_cast<unsigned long>(Fs->CreateMapping(Stream->FileHandle, 0, 2, 0, 0, 0));
         Stream->MapHandle = Map;
-        if (Map == 0xFFFFFFFFu)
+        if (Map == static_cast<unsigned long>(-1))
             return 0;
         const unsigned long View = static_cast<unsigned long>(Fs->MapFileView(Map, 4, 0, 0, 0));
         Stream->MappedView = reinterpret_cast<unsigned char*>(View);
@@ -413,9 +421,12 @@ namespace
             Stream->WriteCursor = 0;
         if (Want != 0)
         {
+            DWORD b1 = 0, b2 = 0;
             const HRESULT Hr = Stream->Buffer->Lock(Stream->WriteCursor, Want, &Stream->LockPtr1,
-                                                    &Stream->LockBytes1, &Stream->LockPtr2,
-                                                    &Stream->LockBytes2, 0);
+                                                    &b1, &Stream->LockPtr2,
+                                                    &b2, 0);
+            Stream->LockBytes1 = b1;
+            Stream->LockBytes2 = b2;
             if (Hr >= 0)
                 return 1;
         }
@@ -443,7 +454,7 @@ namespace
                 Count = 0;
             }
         }
-        if (Stream->FactSamples != 0xFFFFFFFFu)
+        if (Stream->FactSamples != static_cast<unsigned long>(-1))
         {
             const unsigned long Limit = PcmFrameBytes(Stream) * Stream->FactSamples;
             if (static_cast<long>(Stream->EmittedPcm + Count) >= static_cast<long>(Limit))
@@ -520,8 +531,8 @@ namespace
         // 06ef21ae..21d6: -1 passes through; otherwise (+0xEC * dest) / +0xF0, aligned down
         // to +0x94, with both DIVs unguarded.
         unsigned long SrcWant = 0;
-        if (DestBytes == 0xFFFFFFFFu)
-            SrcWant = 0xFFFFFFFFu;
+        if (DestBytes == static_cast<unsigned long>(-1))
+            SrcWant = static_cast<unsigned long>(-1);
         else
         {
             SrcWant = Stream->AlignedSize * DestBytes / Stream->BytesPerSec;
@@ -610,7 +621,7 @@ namespace
         }
         if (DecodeHeapExhausted(Stream) == 0)
         {
-            Stream->EndMarkF8 = 0xFFFFFFFF;
+            Stream->EndMarkF8 = static_cast<unsigned long>(-1);
             return;
         }
         Stream->State = 6;
@@ -870,7 +881,7 @@ namespace
                 Stream->State = 8;
                 return 0;
             }
-            if (Stream->EndMarkF8 == 0xFFFFFFFFu && DecodeHeapExhausted(Stream) != 0)
+            if (Stream->EndMarkF8 == static_cast<unsigned long>(-1) && DecodeHeapExhausted(Stream) != 0)
                 Stream->EndMarkF8 = Stream->WriteCursor;
             DWORD Play = 0;
             const HRESULT Hr = Stream->Buffer->GetCurrentPosition(&Play, nullptr);
@@ -1002,7 +1013,7 @@ GENRESULT DACOM_API FSoundStreamerFactory::CreateInstance(AGGDESC* Desc, void** 
         return GR_GENERIC;
     *Instance = nullptr;
     FStreamerAggDesc* StreamDesc = reinterpret_cast<FStreamerAggDesc*>(Desc);
-    if (StreamDesc == nullptr || StreamDesc->Size != kAggDescSize)
+    if (StreamDesc == nullptr || (StreamDesc->Size != kAggDescSize && StreamDesc->Size != sizeof(FStreamerAggDesc)))
         return GR_INTERFACE_UNSUPPORTED;
     if (StreamDesc->Name == nullptr || strcmp(StreamDesc->Name, Name) != 0)
         return GR_INTERFACE_UNSUPPORTED;
@@ -1140,7 +1151,7 @@ bool FSoundStreamer::OpenOwnDirectSound()
 
 int DACOM_API FSoundStreamer::InitializeDevice(FStreamerInitDesc* Desc)
 {
-    if (Desc == nullptr || Desc->Size != 0x18)
+    if (Desc == nullptr || Desc->Size != sizeof(FStreamerInitDesc))
     {
         FdumpStreamer(kFdumpError, 0x1A5, "SoundStreamer - Invalid parameters."); // 06efe254
         return 0;
@@ -1275,15 +1286,15 @@ void FSoundStreamer::ReleaseStreamResources(FStreamingSound* Stream)
     if (Stream->FileSystem != nullptr)
     {
         IFileSystem* Fs = static_cast<IFileSystem*>(Stream->FileSystem);
-        if (Stream->MapHandle != 0xFFFFFFFFu)
+        if (Stream->MapHandle != static_cast<unsigned long>(-1))
         {
             Fs->CloseFile(Stream->MapHandle); // +0x10
-            Stream->MapHandle = 0xFFFFFFFF;
+            Stream->MapHandle = static_cast<unsigned long>(-1);
         }
-        if (Stream->FileHandle != 0xFFFFFFFFu)
+        if (Stream->FileHandle != static_cast<unsigned long>(-1))
         {
             Fs->CloseFile(Stream->FileHandle); // +0x10
-            Stream->FileHandle = 0xFFFFFFFF;
+            Stream->FileHandle = static_cast<unsigned long>(-1);
         }
         Stream->FileSystem->Release();
         Stream->FileSystem = nullptr;
@@ -1502,9 +1513,9 @@ bool FSoundStreamer::LoadWav(FStreamingSound* Stream, const char* Path, IDACompo
     if (Riff == nullptr)
         return false;
     Stream->ReadCursor += 0xC;
-    if (*reinterpret_cast<unsigned long*>(Riff) != 0x46464952)
+    if (ReadLe32(Riff) != 0x46464952u)
         return false;
-    if (*reinterpret_cast<unsigned long*>(Riff + 8) != 0x45564157)
+    if (ReadLe32(Riff + 8) != 0x45564157u)
         return false;
 
     unsigned char* FmtHdr = nullptr;
@@ -1517,8 +1528,8 @@ bool FSoundStreamer::LoadWav(FStreamingSound* Stream, const char* Path, IDACompo
         if (Chunk == nullptr)
             break;
         Stream->ReadCursor += 8;
-        const unsigned long Id = *reinterpret_cast<unsigned long*>(Chunk);
-        const unsigned long Size = *reinterpret_cast<unsigned long*>(Chunk + 4);
+        const unsigned long Id = ReadLe32(Chunk);
+        const unsigned long Size = ReadLe32(Chunk + 4);
         if (Id == 0x6D697274)
             TrimHdr = Chunk;
         else if (Id == 0x20746D66)
@@ -1540,14 +1551,14 @@ bool FSoundStreamer::LoadWav(FStreamingSound* Stream, const char* Path, IDACompo
     if (FmtHdr == nullptr || DataHdr == nullptr)
         return false;
 
-    if (FactHdr != nullptr && *reinterpret_cast<unsigned long*>(FactHdr + 4) >= 4)
-        Stream->FactSamples = *reinterpret_cast<unsigned long*>(FactHdr + 8);
+    if (FactHdr != nullptr && ReadLe32(FactHdr + 4) >= 4)
+        Stream->FactSamples = ReadLe32(FactHdr + 8);
     else
-        Stream->FactSamples = 0xFFFFFFFF;
+        Stream->FactSamples = static_cast<unsigned long>(-1);
 
     Stream->FmtBlob = FmtHdr + 8;
     const unsigned short Tag = *reinterpret_cast<unsigned short*>(Stream->FmtBlob);
-    const unsigned long FmtSize = *reinterpret_cast<unsigned long*>(FmtHdr + 4);
+    const unsigned long FmtSize = ReadLe32(FmtHdr + 4);
     if (Tag == 1)
     {
         if (FmtSize < 0x10)
@@ -1556,15 +1567,15 @@ bool FSoundStreamer::LoadWav(FStreamingSound* Stream, const char* Path, IDACompo
     else if (FmtSize < 0x12)
         return false;
 
-    if (TrimHdr != nullptr && *reinterpret_cast<unsigned long*>(TrimHdr + 4) == 4)
-        Stream->TrimSamples = *reinterpret_cast<unsigned long*>(TrimHdr + 8);
+    if (TrimHdr != nullptr && ReadLe32(TrimHdr + 4) == 4)
+        Stream->TrimSamples = ReadLe32(TrimHdr + 8);
     else
         Stream->TrimSamples = 0;
 
     Stream->DataPtr = DataHdr + 8;
-    Stream->DataSize = *reinterpret_cast<unsigned long*>(DataHdr + 4);
+    Stream->DataSize = ReadLe32(DataHdr + 4);
     const unsigned short BlockAlign = *reinterpret_cast<unsigned short*>(Stream->FmtBlob + 0xC);
-    const unsigned long Avg = *reinterpret_cast<unsigned long*>(Stream->FmtBlob + 8);
+    const unsigned long Avg = ReadLe32(Stream->FmtBlob + 8);
     Stream->AlignedSize = AlignUp(Avg, BlockAlign);
 
     unsigned long BufferBytes = 0;
@@ -1664,7 +1675,7 @@ void* DACOM_API FSoundStreamer::CreateStream(const char* Path, IDAComponent* Fil
         Name = Path;
         const unsigned long Attrs = FileSystemAttributes(FileSystem, Path);
         if (Attrs == static_cast<unsigned long>(-1) || (Attrs & 0x10) != 0)
-            return reinterpret_cast<void*>(static_cast<uintptr_t>(0xFFFFFFFFu));
+            return reinterpret_cast<void*>(static_cast<intptr_t>(-1));
     }
 
     // 06ef313b..3150: operator new(0x110) + FUN_06ef1200(Name, FileSystem); a null new is
@@ -1840,7 +1851,11 @@ GENRESULT DACOM_API FSoundStreamer::GetPan(void* Handle, long* Out)
     return static_cast<GENRESULT>(1);
 }
 
+#ifdef FL_PORT
+static BOOL WINAPI DllMain_soundstreamer(HINSTANCE /*Instance*/, DWORD Reason, LPVOID /*Reserved*/)
+#else
 BOOL WINAPI DllMain(HINSTANCE /*Instance*/, DWORD Reason, LPVOID /*Reserved*/)
+#endif
 {
     if (Reason == DLL_PROCESS_ATTACH)
     {
@@ -1863,3 +1878,14 @@ BOOL WINAPI DllMain(HINSTANCE /*Instance*/, DWORD Reason, LPVOID /*Reserved*/)
     }
     return TRUE;
 }
+
+#ifdef FL_PORT
+extern "C" void Init_soundstreamer()
+{
+    static bool s_inited = false;
+    if (!s_inited) {
+        s_inited = true;
+        DllMain_soundstreamer(nullptr, DLL_PROCESS_ATTACH, nullptr);
+    }
+}
+#endif

@@ -181,7 +181,12 @@ namespace AlchemyImpl
             *Instance = nullptr;
 
         const char* RequestedName = nullptr;
-        if (Desc->size == Spec_.RequiredSize)
+        const bool bSizeOk =
+            (Desc->size == Spec_.RequiredSize) ||
+            (Spec_.RequiredSize == 0x14 &&
+             (Desc->size == sizeof(FAGGDESC14) || Desc->size == sizeof(FAggDesc14))) ||
+            (Spec_.RequiredSize == 8 && Desc->size == sizeof(FAggDesc8));
+        if (bSizeOk)
         {
             RequestedName = reinterpret_cast<FAggDesc8*>(Desc)->NameAt4;
         }
@@ -315,7 +320,7 @@ namespace AlchemyImpl
             }
         }
 
-        if (Desc->size == 0x14 && !bAggregation)
+        if ((Desc->size == 0x14 || Desc->size == sizeof(FAggDesc14)) && !bAggregation)
         {
             // Non-aggregation private descriptors retain their separate
             // initialization contract; Alchemy/Runtime inner outputs are

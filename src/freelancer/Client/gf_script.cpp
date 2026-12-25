@@ -23,13 +23,27 @@
 #include <string.h>
 #include <cstring>
 
+#ifndef FL_PORT
 static_assert(sizeof(FGfCameraSlot) == 0x40, "pool slot stride 0x40");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FGfCameraSlot, Orient) == 0x10, "slot orientation +0x10");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FGfCameraSlot, HalfFovXDeg) == 0x34, "slot fov +0x34");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FGfCameraPool, Priority) == 0x4000, "pool priorities +0x4000");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FGfCameraPool, bCanBeActive) == 0x4400, "pool flags +0x4400");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FGfCameraPool, bOccupied) == 0x4500, "pool occupancy +0x4500");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FGfCameraPool, ActiveIndex) == 0x4600, "pool active +0x4600");
+#endif
 
 namespace
 {

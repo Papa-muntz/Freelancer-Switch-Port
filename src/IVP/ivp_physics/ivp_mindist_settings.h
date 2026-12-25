@@ -93,14 +93,30 @@ public:
     void SetField_0x130(float Value);
 };
 
+#ifndef FL_PORT
 static_assert(offsetof(IVP_Mindist_Settings, CollDistRamp) == 0x008, "IVP_Mindist_Settings+0x008");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(IVP_Mindist_Settings, max_coll_dist) == 0x108, "IVP_Mindist_Settings+0x108");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(IVP_Mindist_Settings, friction_dist) == 0x10C, "IVP_Mindist_Settings+0x10c");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(IVP_Mindist_Settings, distance_keepers_safety) == 0x118, "IVP_Mindist_Settings+0x118");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(IVP_Mindist_Settings, max_distance_for_friction) == 0x11C, "IVP_Mindist_Settings+0x11c");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(IVP_Mindist_Settings, max_spawned_mindist_count) == 0x12C, "IVP_Mindist_Settings+0x12c");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(IVP_Mindist_Settings, Field_0x134) == 0x134, "IVP_Mindist_Settings+0x134");
+#endif
+#ifndef FL_PORT
 static_assert(sizeof(IVP_Mindist_Settings) == 0x138, "IVP_Mindist_Settings is 0x138 bytes");
+#endif
 
 // The ramp index is `(StateFlags >> 22) & 0xff` (Common.dll.txt:0634f3bc-0634f3c9,
 // 0634fe77-0634fe7f), so retail can address CollDistRamp[0xff], i.e. byte

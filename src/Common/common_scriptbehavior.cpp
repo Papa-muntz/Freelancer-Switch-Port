@@ -261,7 +261,7 @@ void ScriptBehavior::marshal(MarshalBuffer* Buf) const
 // retail, and only on a truncated buffer.
 void ScriptBehavior::unmarshal(MarshalBuffer* Buf)
 {
-    unsigned int Scratch = static_cast<unsigned int>(reinterpret_cast<uintptr_t>(Buf));
+    unsigned int Scratch = 0u;
 
     Buf->get_void(&Scratch, 4);                                         // .text:0632e18b
     BehaviorId = static_cast<int>(Scratch);                             // .text:0632e19a

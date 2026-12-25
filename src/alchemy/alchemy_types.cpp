@@ -61,10 +61,10 @@ namespace AlchemyImpl
     bool FAleChunk::OpenChunk(IFileSystem* Fs, const char* Name, unsigned char bWrite)
     {
         Filesys = Fs;
-        Handle = 0xFFFFFFFF;
+        Handle = static_cast<unsigned long>(-1);
         FFileSystemDesc Desc;
         std::memset(&Desc, 0, sizeof(Desc));
-        Desc.Size = kAleDescSize;
+        Desc.Size = sizeof(Desc);
         Desc.ComponentName = kAleFileSystemName;
         Desc.Path = Name;
         Desc.Access = bWrite != 0 ? kAleAccessWrite : kAleAccessRead;
@@ -72,9 +72,9 @@ namespace AlchemyImpl
         Desc.Creation = bWrite != 0 ? kAleCreateAlways : kAleOpenExisting;
         Desc.Flags = kAleFileFlags;
         Desc.Field30 = 0xFFFFFFFF;
-        const int Result = Filesys->OpenByDesc(&Desc);
-        Handle = static_cast<unsigned long>(Result);
-        if (Result == -1)
+        const unsigned long Result = Filesys->OpenByDesc(&Desc);
+        Handle = Result;
+        if (Result == static_cast<unsigned long>(-1))
         {
             FDUMP(0x100001, "%s(%d) : ERROR:General:%s", "alchemy.cpp", 0x1E,
                   "Couldn't create write chunk\n");
@@ -85,10 +85,10 @@ namespace AlchemyImpl
 
     void FAleChunk::CloseChunk()
     {
-        if (Handle == 0xFFFFFFFF)
+        if (Handle == static_cast<unsigned long>(-1))
             return;
         Filesys->CloseFile(Handle);
-        Handle = 0xFFFFFFFF;
+        Handle = static_cast<unsigned long>(-1);
     }
 
     int FAleChunk::ReadBytes(void* Buffer, unsigned long Size)

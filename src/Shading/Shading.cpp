@@ -13,6 +13,13 @@
 
 namespace
 {
+    bool IsValidShadingAggDescSize(unsigned long Size)
+    {
+        return Size == 0x10 || Size == 0x14 ||
+               Size == sizeof(FMaterialAggregateDesc) ||
+               Size == sizeof(FSystemAggDesc);
+    }
+
     enum EComponentKind
     {
         KindTextureLibrary = 0,
@@ -66,7 +73,7 @@ namespace
             if (Spec.Kind == KindMaterialAnimation)
             {
                 FMaterialAggregateDesc* AnimationDesc = (FMaterialAggregateDesc*)Desc;
-                if (AnimationDesc->Size != sizeof(FMaterialAggregateDesc) ||
+                if (!IsValidShadingAggDescSize(AnimationDesc->Size) ||
                     std::strcmp(AnimationDesc->NameAt4, Spec.Name) != 0)
                 {
                     *Instance = nullptr;
@@ -89,7 +96,7 @@ namespace
             if (Spec.Kind == KindMaterialBatcher)
             {
                 FMaterialAggregateDesc* BatcherDesc = (FMaterialAggregateDesc*)Desc;
-                if (BatcherDesc->Size != sizeof(FMaterialAggregateDesc) ||
+                if (!IsValidShadingAggDescSize(BatcherDesc->Size) ||
                     std::strcmp(BatcherDesc->NameAt4, Spec.Name) != 0)
                 {
                     *Instance = nullptr;
@@ -123,7 +130,7 @@ namespace
             if (Spec.Kind == KindMaterialLibrary)
             {
                 FMaterialAggregateDesc* LibraryDesc = (FMaterialAggregateDesc*)Desc;
-                if (LibraryDesc->Size != sizeof(FMaterialAggregateDesc) ||
+                if (!IsValidShadingAggDescSize(LibraryDesc->Size) ||
                     std::strcmp(LibraryDesc->NameAt4, Spec.Name) != 0)
                 {
                     *Instance = nullptr;
@@ -156,7 +163,7 @@ namespace
             if (Spec.Kind == KindTextureLibrary)
             {
                 FSystemAggDesc* TextureDesc = (FSystemAggDesc*)Desc;
-                if (TextureDesc->Size != sizeof(FSystemAggDesc) ||
+                if (!IsValidShadingAggDescSize(TextureDesc->Size) ||
                     std::strcmp(TextureDesc->Name, Spec.Name) != 0)
                 {
                     *Instance = nullptr;
@@ -190,7 +197,7 @@ namespace
             if (Spec.Kind == KindMaterialType)
             {
                 FMaterialAggregateDesc* MaterialDesc = (FMaterialAggregateDesc*)Desc;
-                if (MaterialDesc->Size != sizeof(FMaterialAggregateDesc) ||
+                if (!IsValidShadingAggDescSize(MaterialDesc->Size) ||
                     std::strcmp(MaterialDesc->NameAt4, Spec.Name) != 0)
                 {
                     *Instance = nullptr;
@@ -221,7 +228,7 @@ namespace
             if (Spec.Kind == KindBatchedMaterial)
             {
                 FMaterialAggregateDesc* BatchedDesc = (FMaterialAggregateDesc*)Desc;
-                if (BatchedDesc->Size != sizeof(FMaterialAggregateDesc) ||
+                if (!IsValidShadingAggDescSize(BatchedDesc->Size) ||
                     std::strcmp(BatchedDesc->NameAt4, Spec.Name) != 0)
                 {
                     *Instance = nullptr;
@@ -347,6 +354,9 @@ void RegisterShadingComponents()
     RegisterMaterialComponents();
 }
 
+#if defined(FL_PORT)
+#define DllMain DllMain_shading
+#endif
 BOOL WINAPI DllMain(HINSTANCE Instance, DWORD Reason, LPVOID /*Reserved*/)
 {
     if (Reason == DLL_PROCESS_ATTACH)
@@ -355,4 +365,9 @@ BOOL WINAPI DllMain(HINSTANCE Instance, DWORD Reason, LPVOID /*Reserved*/)
         RegisterShadingComponents();
     }
     return TRUE;
+}
+
+extern "C" void Init_shading()
+{
+    DllMain(nullptr, DLL_PROCESS_ATTACH, nullptr);
 }

@@ -29,7 +29,9 @@ struct FFontAtlasPage
     FFontAtlasPage* NextY;  // +0x24 next row
 };
 
+#ifndef FL_PORT
 static_assert(sizeof(FFontAtlasPage) == 0x28, "atlas page 0x28");
+#endif
 
 // FUN_00412670 — lazy shared HDC / 256×256 DIB scratch (DAT_00616654..6c).
 void FontAtlasEnsureScratch();

@@ -70,9 +70,11 @@ void Server_SubmitChat(CHAT_ID Sender, unsigned long Size, const void* Data, CHA
 // Server.dll re-exports all three from src/Server/server_classes.cpp). They are
 // declared in rpc_iclient.h and defined here; the class is abstract and has no data,
 // so every one of them is trivial.
+#ifndef FL_PORT
 IClient::IClient() {}
 IClient::IClient(const IClient& Other) { (void)Other; }
 IClient& IClient::operator=(const IClient& Other) { (void)Other; return *this; }
+#endif
 
 // Retail keeps TWO pairs of client-interface pointers:
 //   .data:06d8f618  HMODULE of the client DLL          (FUN_06d43340 / FUN_06d43390)
@@ -474,7 +476,16 @@ void IServerImpl::SetActiveConnection(EFLConnection /*conn*/) {}
     // Slot 14: rpclocal 0x06d8f3f0 is MOV AL,1 / RET 8. Server.dll's body (0x06d519e0)
     // is likewise a RET n stub.
 bool IServerImpl::SwapConnections(EFLConnection /*conn_a*/, EFLConnection /*conn_b*/) { return true; }
-void IServerImpl::Connect(const char* server_name, unsigned short* port) {}
+void IServerImpl::Connect(const char* server_name, unsigned short* port) {
+#ifdef FL_PORT
+    (void)server_name;
+    (void)port;
+    if (g_pClientInterface != nullptr) {
+        g_pClientInterface->OnConnect(1);
+    }
+    this->OnConnect(1);
+#endif
+}
 
     // IServerImpl::DisConnect -- retail .text:06d44fd0 .. .text:06d4507e, in full:
     //   06d44fd5..06d45003  PlayerDB::is_valid inlined (sid != 0, sid-1 < max,
@@ -587,7 +598,16 @@ void IServerImpl::CharacterSelect(const CHARACTER_ID& char_id, unsigned int sess
 
         // .text:06d45449 .. .text:06d45468 -- the worker FUN_06d4a5d0 on the slot
         // (server_classes.cpp); a miss or a failed load ends here.
-        if (!PlayerData_SelectCharacter(Slot, char_id, session_id)) return;
+#ifdef FL_PORT
+        std::fprintf(stderr, "[Server] CharacterSelect sid=%u char='%s'\n", session_id, char_id.Buffer);
+#endif
+        if (!PlayerData_SelectCharacter(Slot, char_id, session_id)) {
+#ifdef FL_PORT
+            std::fprintf(stderr, "[Server] CharacterSelect FAILED in PlayerData_SelectCharacter sid=%u char='%s'\n",
+                         session_id, char_id.Buffer);
+#endif
+            return;
+        }
 
         // .text:06d4546e .. .text:06d45518 -- the SETREPUTATION argument at S+0x44:
         // FmtStr ctors (FUN_06d55bc0), +0x10 = 0, byte +0x14 = 0, word +0x48 = 0,
@@ -1022,6 +1042,10 @@ void IServerImpl::LocationExit(unsigned int location_id, unsigned int session_id
     // instead of unsubscribing it, and it skipped the wrapper's "only the base
     // you are in" test.
 void IServerImpl::BaseInfoRequest(unsigned int base_id, unsigned int session_id, bool b_full) {
+#ifdef FL_PORT
+        std::fprintf(stderr, "[Server] BaseInfoRequest sid=%u base=%u full=%d\n",
+                     session_id, base_id, b_full ? 1 : 0);
+#endif
         // .text:06d17ad2..06d17afd: PlayerDB::is_valid inlined -- and nothing more;
         // the port's extra `active` test was removed 2026-09-24
         // (claude-code:w3-baseenter).
@@ -1029,7 +1053,13 @@ void IServerImpl::BaseInfoRequest(unsigned int base_id, unsigned int session_id,
         PlayerSlot* player = &Players[session_id];
         // .text:06d17b03..06d17b17: a subscribe is honoured only for the base the
         // player is in (raw compare against player[-0x2c], no 0x3fffffff mask).
-        if (b_full && base_id != player->current_base) return;
+        if (b_full && base_id != player->current_base) {
+#ifdef FL_PORT
+            std::fprintf(stderr, "[Server] BaseInfoRequest SKIPPED base=%u != current_base=%u\n",
+                         base_id, player->current_base);
+#endif
+            return;
+        }
 
         // .text:06d17b19..06d17b20: the accessor's result is tested (FUN_06d15650
         // returns the static's address, so this never fails), then FUN_06d14570.
@@ -1043,13 +1073,23 @@ void IServerImpl::BaseInfoRequest(unsigned int base_id, unsigned int session_id,
     // room miss fell into an invented "system location" path that dispatched
     // controller event 0x31 -- retail has no such path, it FDUMPs and returns.
 void IServerImpl::LocationInfoRequest(unsigned int location_id, unsigned int session_id, bool b_full) {
+#ifdef FL_PORT
+        std::fprintf(stderr, "[Server] LocationInfoRequest sid=%u loc=%u full=%d\n",
+                     session_id, location_id, b_full ? 1 : 0);
+#endif
         // .text:06d17b42..06d17b6d: PlayerDB::is_valid inlined -- and nothing more;
         // the port's extra `active` test was removed 2026-09-24
         // (claude-code:w3-baseenter).
         if (!Players.is_valid(session_id)) return;
         PlayerSlot* player = &Players[session_id];
         // .text:06d17b73..06d17b87: compare against player[+0x3f8], unmasked.
-        if (b_full && location_id != player->current_location) return;
+        if (b_full && location_id != player->current_location) {
+#ifdef FL_PORT
+            std::fprintf(stderr, "[Server] LocationInfoRequest SKIPPED loc=%u != current_location=%u\n",
+                         location_id, player->current_location);
+#endif
+            return;
+        }
 
         // .text:06d17b89..06d17b90: the same accessor test, then FUN_06d146e0.
         if (GetBaseDB() == nullptr) return;
@@ -1085,14 +1125,14 @@ void IServerImpl::MissionResponse(unsigned int Arg0, unsigned long MissionId,
                                  unsigned char bAccepted, unsigned int SessionId) {
     struct FMissionResponseMessage {
         unsigned int Field_0x00; // TODO: forwarded first argument's meaning.
-        unsigned long MissionId;
+        unsigned int MissionId;
         unsigned char bAccepted;
         unsigned char Padding[3];
         unsigned int SessionId;
     };
     static_assert(sizeof(FMissionResponseMessage) == 0x10, "MissionResponse message size");
     FMissionResponseMessage Message;
-    Message.MissionId = MissionId;
+    Message.MissionId = static_cast<unsigned int>(MissionId);
     Message.Field_0x00 = Arg0;
     Message.bAccepted = bAccepted;
     Message.SessionId = SessionId;
@@ -1302,21 +1342,45 @@ void IServerImpl::SystemSwitchOutComplete(unsigned int ship_id, unsigned int ses
 
     // PlayerLaunch — retail 0xfb20: complex launch sequence (~160 lines decompiled)
 void IServerImpl::PlayerLaunch(unsigned int ship_id, unsigned int session_id) {
+#ifdef FL_PORT
+        std::fprintf(stderr, "[Server] PlayerLaunch sid=%u ship=%u\n", session_id, ship_id);
+#endif
         unsigned int max_players = PlayerDB_GetMaxPlayers();
         if (session_id == 0 || (session_id - 1) >= max_players) return;
         // .text:06cefb74: client_id (+0x348) != 0 -- PlayerDB_GetPlayer's null. No
         // `active` test in retail (removed, w4-server-guards).
         PlayerSlot* p = GetPlayerBySession(session_id);
-        if (!p) return;
+        if (!p) {
+#ifdef FL_PORT
+            std::fprintf(stderr, "[Server] PlayerLaunch FAILED: null player sid=%u\n", session_id);
+#endif
+            return;
+        }
         // Retail validation: not in ship ([-0x34] & 0x3fffffff == 0, .text:06cefb82),
         // a ship reserved by RequestCreateShip ([slot+0x3e8] & 0x3fffffff != 0,
         // .text:06cefb98) and param_1 == that same +0x3E8 (.text:06cefba9), then
         // the system object via FUN_06d00280(player[-0x38]). The port used to test
         // its `base_id` mirror (+0x3F4's twin) and compare against ship_object_id,
         // which the preceding test had just required to be zero.
-        if ((p->ship_object_id & 0x3fffffff) != 0) return; // Already in ship
-        if ((p->created_ship_id & 0x3fffffff) == 0) return; // No ship reserved
-        if (ship_id != p->created_ship_id) return; // Ship ID mismatch
+        if ((p->ship_object_id & 0x3fffffff) != 0) {
+#ifdef FL_PORT
+            std::fprintf(stderr, "[Server] PlayerLaunch SKIPPED: already in ship=%u\n", p->ship_object_id);
+#endif
+            return;
+        }
+        if ((p->created_ship_id & 0x3fffffff) == 0) {
+#ifdef FL_PORT
+            std::fprintf(stderr, "[Server] PlayerLaunch SKIPPED: no reserved ship\n");
+#endif
+            return;
+        }
+        if (ship_id != p->created_ship_id) {
+#ifdef FL_PORT
+            std::fprintf(stderr, "[Server] PlayerLaunch SKIPPED: ship=%u != created=%u\n",
+                         ship_id, p->created_ship_id);
+#endif
+            return;
+        }
 
         // .text:06cefbb6 .. 06cefbcb -- FUN_06d00280 on the slot's system (+0x3e0);
         // no system, no launch. Kept at [ESP+0x34].
@@ -2792,9 +2856,24 @@ static IClient* Server_LoadClientDll(const char* module_path) {
         typedef IClient* (__cdecl *GetClientInterfaceFn)();
         typedef IChatClient* (__cdecl *GetChatClientInterfaceFn)();
         GetClientInterfaceFn pfn = (GetClientInterfaceFn)GetProcAddress(g_hClientDll, "GetClientInterface");
-        GLoadedClientInterface = pfn();
         GetChatClientInterfaceFn pfn2 = (GetChatClientInterfaceFn)GetProcAddress(g_hClientDll, "GetChatClientInterface");
+#ifdef FL_PORT
+        if (pfn != nullptr) {
+            GLoadedClientInterface = pfn();
+        } else {
+            FDUMP(0x100001, "%s(%d) : *** ERROR: missing GetClientInterface in %s\n",
+                  "IServerImpl.cpp", __LINE__, module_path);
+        }
+        if (pfn2 != nullptr) {
+            GLoadedChatClientInterface = pfn2();
+        } else {
+            FDUMP(0x100001, "%s(%d) : *** ERROR: missing GetChatClientInterface in %s\n",
+                  "IServerImpl.cpp", __LINE__, module_path);
+        }
+#else
+        GLoadedClientInterface = pfn();
         GLoadedChatClientInterface = pfn2();
+#endif
     }
     return GLoadedClientInterface;
 }
@@ -3272,12 +3351,28 @@ unsigned int Server_ControllerCreate(const char* dll_path, const char* instance_
     GetModuleFileNameA(node->ModuleHandle, ModuleName, 0x104);
     FControllerCreateInstanceFn CreateInstance =
         (FControllerCreateInstanceFn)GetProcAddress(node->ModuleHandle, "CreateInstance");
+#ifdef FL_PORT
+    if (CreateInstance != nullptr) {
+        node->InterfacePtr = CreateInstance(flid, instance_name, parms);
+    } else {
+        FDUMP(0x100001, "%s(%d) : *** ERROR: missing CreateInstance in '%s'\n",
+              "IServerImpl.cpp", __LINE__, dll_path ? dll_path : "");
+        node->InterfacePtr = nullptr;
+    }
+#else
     node->InterfacePtr = CreateInstance(flid, instance_name, parms);
+#endif
     if (node->InterfacePtr != nullptr) return flid;
 
     FControllerDestroyInstanceFn DestroyInstance =
         (FControllerDestroyInstanceFn)GetProcAddress(node->ModuleHandle, "DestroyInstance");
+#ifdef FL_PORT
+    if (DestroyInstance != nullptr) {
+        DestroyInstance(node->InterfacePtr);
+    }
+#else
     DestroyInstance(node->InterfacePtr);
+#endif
     GetModuleFileNameA(node->ModuleHandle, ModuleName, 0x104);
     FreeLibrary(node->ModuleHandle);
     ListRemove(node);
@@ -3316,7 +3411,9 @@ void Server_ControllerDestroy(unsigned int flid) {
 // FUN_06d0fb40 iterates Universe systems, constructs FStarSystem for each
 // FUN_06d00280 looks up by system_id via map::lower_bound
 // The table itself is the exported SysDB::SysMap (server_sysdb.h / server_classes.cpp).
+#ifndef FL_PORT
 static_assert(sizeof(FStarSystem) == 0x100, "FStarSystem must stay 0x100 — SysDB memset/map");
+#endif
 // No "already initialised" latch: retail FUN_06d0fb40 has none, and its only
 // caller FUN_06cfffd0 (Server_PlayerSubsystemInit) runs once per server startup.
 
@@ -4375,7 +4472,20 @@ extern "C" {
 
 static HMODULE g_hInstance = nullptr;
 
+#ifdef FL_PORT
+extern "C" void Init_server() {
+    g_hInstance = FL_RegisterStaticModule("server.dll");
+    FL_RegisterStaticExport("server.dll", "GetServerInterface",
+        reinterpret_cast<FARPROC>(&GetServerInterface));
+    FL_RegisterStaticExport("server.dll", "GetChatServerInterface",
+        reinterpret_cast<FARPROC>(&GetChatServerInterface));
+    FL_RegisterStaticModuleAlias("rpclocal.dll", "server.dll");
+    FL_RegisterStaticModuleAlias("server", "server.dll");
+    FL_RegisterStaticModuleAlias("rpclocal", "server.dll");
+}
+#else
 BOOL WINAPI DllMain(HMODULE hModule, DWORD fdwReason, LPVOID lpReserved) {
     if (fdwReason == DLL_PROCESS_ATTACH) { g_hInstance = hModule; DisableThreadLibraryCalls(hModule); }
     return TRUE;
 }
+#endif

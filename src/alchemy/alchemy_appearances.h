@@ -345,7 +345,9 @@ namespace AlchemyImpl
         IFxEffect* LifeEffect;  // +0x6c
         IFxEffect* DeathEffect; // +0x70
     };
+#if !defined(FL_PORT)
     static_assert(sizeof(FParticleAppRecord) == 0x74, "retail particle record stride");
+#endif
 
     class FxParticleAppearance final : public FGenericFxObjectBase
     {
@@ -512,7 +514,7 @@ namespace AlchemyImpl
         // base default, so emitters never reached the mesh spawn.
         GENRESULT DACOM_API Pad47(const float* Six, float Age, float Duration) override
         {
-            unsigned long AgeBits = 0;
+            std::uint32_t AgeBits = 0;
             std::memcpy(&AgeBits, &Age, sizeof(AgeBits));
             return EmitOne(Six, AgeBits, Duration);
         }

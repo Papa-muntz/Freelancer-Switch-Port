@@ -123,7 +123,7 @@ namespace
         GENRESULT DACOM_API CreateInstance(AGGDESC* Desc, void** Instance) override
         {
             // LAB_066f5220: validate size/name, construct controller, then Slot22.
-            if (Desc->size != 0x14)
+            if (Desc->size != 0x14 && Desc->size != sizeof(FMaterialAggregateDesc))
             {
                 *Instance = nullptr;
                 return GR_INTERFACE_UNSUPPORTED;
@@ -202,7 +202,7 @@ namespace
         GENRESULT DACOM_API CreateInstance(AGGDESC* Desc, void** Instance) override
         {
             // LAB_066fd830: descriptor and result pointer are mandatory.
-            if (Desc->size != 0x18)
+            if (Desc->size != 0x18 && Desc->size != sizeof(FAggDesc18))
             {
                 *Instance = nullptr;
                 return GR_INTERFACE_UNSUPPORTED;
@@ -270,6 +270,9 @@ namespace
     }
 }
 
+#if defined(FL_PORT)
+#define DllMain DllMain_flmaterials
+#endif
 BOOL WINAPI DllMain(HINSTANCE Instance, DWORD Reason, LPVOID /*Reserved*/)
 {
     if (Reason == DLL_PROCESS_ATTACH)
@@ -279,3 +282,10 @@ BOOL WINAPI DllMain(HINSTANCE Instance, DWORD Reason, LPVOID /*Reserved*/)
     }
     return TRUE;
 }
+
+#if defined(FL_PORT)
+extern "C" void Init_flmaterials()
+{
+    DllMain(nullptr, DLL_PROCESS_ATTACH, nullptr);
+}
+#endif

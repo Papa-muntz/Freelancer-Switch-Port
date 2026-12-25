@@ -77,10 +77,18 @@ public:
     Matrix Orient;  // +0x0C
 };
 
+#ifndef FL_PORT
 static_assert(sizeof(Vector) == 0x0C, "Vector 3 float");
+#endif
+#ifndef FL_PORT
 static_assert(sizeof(Matrix) == 0x24, "Matrix 3x3");
+#endif
+#ifndef FL_PORT
 static_assert(sizeof(Transform) == 0x30, "Transform matrix+pos");
+#endif
+#ifndef FL_PORT
 static_assert(sizeof(Csys) == 0x30, "Csys pos+matrix");
+#endif
 
 COMMON_API Csys __cdecl Csys_identity();
 COMMON_API Csys __cdecl Csys_init(Vector const& Pos, Matrix const& Orient);

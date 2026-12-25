@@ -826,7 +826,8 @@ namespace
         // already passes the exact-case names.
         GENRESULT DACOM_API CreateInstance(AGGDESC* Desc, void** Instance) override
         {
-            if (Desc->size != G_AggDescSizeThorn)
+            if (Desc->size != 0x14 && Desc->size != sizeof(FThornAggDesc14) &&
+                Desc->size != G_AggDescSizeThorn)
             {
                 *Instance = nullptr;
                 return GR_INTERFACE_UNSUPPORTED;
@@ -1042,7 +1043,11 @@ namespace
     }
 }
 
+#ifdef FL_PORT
+static BOOL WINAPI DllMain_thorn(HINSTANCE Instance, DWORD Reason, LPVOID /*Reserved*/)
+#else
 BOOL WINAPI DllMain(HINSTANCE Instance, DWORD Reason, LPVOID /*Reserved*/)
+#endif
 {
     if (Reason == DLL_PROCESS_ATTACH)
     {
@@ -1055,3 +1060,14 @@ BOOL WINAPI DllMain(HINSTANCE Instance, DWORD Reason, LPVOID /*Reserved*/)
     }
     return TRUE;
 }
+
+#ifdef FL_PORT
+extern "C" void Init_thorn()
+{
+    static bool s_inited = false;
+    if (!s_inited) {
+        s_inited = true;
+        DllMain_thorn(nullptr, DLL_PROCESS_ATTACH, nullptr);
+    }
+}
+#endif

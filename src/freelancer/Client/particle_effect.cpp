@@ -157,6 +157,7 @@ void ParticleEffectCleanupAlchemy(FParticleEffect* This)
     }
     if (This->FxNode != nullptr)
     {
+    if (This->FxNode != nullptr && DALib::Alchemy != nullptr)
         DALib::Alchemy->DetachNode(This->FxNode);
         This->FxNode->Release();
         This->FxNode = nullptr;
@@ -221,8 +222,11 @@ unsigned char ParticleEffectCreateAlchemyNodes(FParticleEffect* This)
     // 0x004f847b..0x004f84b2: Alchemy vt+0x64 GetRootNode, vt+0x50 AttachNode(root, FxNode),
     // root vt+0x8 Release -- no null test on the root.
     void* RootRaw = nullptr;
-    DALib::Alchemy->GetRootNode(&RootRaw);
-    DALib::Alchemy->AttachNode(RootRaw, This->FxNode);
+    if (DALib::Alchemy != nullptr)
+    {
+        DALib::Alchemy->GetRootNode(&RootRaw);
+        DALib::Alchemy->AttachNode(RootRaw, This->FxNode);
+    }
     reinterpret_cast<IDAComponent*>(RootRaw)->Release();
 
     // 0x004f84b5..0x004f84c1: bit 2 set, and the answer is that bit.
@@ -434,7 +438,7 @@ unsigned char FParticleEffect::UpdateVisibility(float Dt, FSpaceCamera* Cam)
         {
             // 0x004f8762: vt+0x18c with a zeroed out-dword.
             unsigned DrawStateB = 0;
-            unsigned const DrawStateA = Watched->Slot18c(&DrawStateB);
+            uintptr_t const DrawStateA = Watched->Slot18c(&DrawStateB);
             if (DrawStateA == 0)
             {
                 // 0x004f877d: outside every field while the camera is fully inside one.
@@ -444,7 +448,7 @@ unsigned char FParticleEffect::UpdateVisibility(float Dt, FSpaceCamera* Cam)
             else
             {
                 // 0x004f8798: inside another field than the camera's.
-                if (DrawStateA != static_cast<unsigned>(reinterpret_cast<uintptr_t>(Field)))
+                if (DrawStateA != reinterpret_cast<uintptr_t>(Field))
                     return 0;
 
                 // 0x004f87ae..0x004f8827: the world transform (FUN_004f7ef0 inlined; the
@@ -792,7 +796,7 @@ FParticleEffect* ParticleEffectCreate()
 {
     // LAB_004f6e70: FUN_004f79a0(0x84) -- the Heap pool -- then FUN_004f8060(0) when it
     // returned memory.
-    void* const Mem = EffectAlloc(0x84u);
+    void* const Mem = EffectAlloc(sizeof(FParticleEffect));
     if (Mem == nullptr)
         return nullptr;
     FParticleEffect* const Effect = static_cast<FParticleEffect*>(Mem);
@@ -804,7 +808,7 @@ FParticleEffect* ParticleEffectCreateCruise()
 {
     // FUN_00528980, 0x00528bd1..0x00528bf7: FUN_004f79a0(0x90) (malloc), FUN_004f8060(0),
     // +0x84 = 1.0f, vptr PTR_FUN_005dd144.
-    void* const Mem = EffectAlloc(0x90u);
+    void* const Mem = EffectAlloc(sizeof(FParticleEffectCruise));
     if (Mem == nullptr)
         return nullptr;
     FParticleEffectCruise* Effect = static_cast<FParticleEffectCruise*>(Mem);
@@ -816,7 +820,7 @@ FParticleEffect* ParticleEffectCreateJump()
 {
     // LAB_005033a0: FUN_004f79a0(0x84) (the Heap pool); null returns null. 0x005033c0..
     // 0x005033ca: FUN_004f8060(0x25), then the vptr PTR_FUN_005daac4.
-    void* const Mem = EffectAlloc(0x84u);
+    void* const Mem = EffectAlloc(sizeof(FJumpParticleEffect));
     if (Mem == nullptr)
         return nullptr;
     FParticleEffect* const Effect = static_cast<FParticleEffect*>(Mem);
@@ -828,7 +832,7 @@ FParticleEffect* ParticleTunnelCreate()
 {
     // LAB_00513440: FUN_004f79a0(0x84) (the Heap pool); null returns null, else JMP LAB_005134a0:
     // FUN_004f8060(0), then the vptr PTR_FUN_005db770 (ParticleTunnel).
-    void* const Mem = EffectAlloc(0x84u);
+    void* const Mem = EffectAlloc(sizeof(FParticleTunnel));
     if (Mem == nullptr)
         return nullptr;
     FParticleEffect* const Effect = static_cast<FParticleEffect*>(Mem);

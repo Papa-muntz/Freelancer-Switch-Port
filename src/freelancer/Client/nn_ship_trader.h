@@ -121,12 +121,30 @@ private:
     NnShipTrader& operator=(NnShipTrader const&) = delete;
 };
 
+#ifndef FL_PORT
 static_assert(sizeof(NnShipTrader) == 0x448, "retail NN_ShipTrader is 0x448 bytes (operator_new 0x004b9738)");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(NnShipTrader, CancelButton) == 0x330, "NN_ShipTrader +0x330");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(NnShipTrader, ShipView) == 0x370, "NN_ShipTrader +0x370");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(NnShipTrader, PlayerWorth) == 0x3a4, "NN_ShipTrader +0x3a4");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(NnShipTrader, RowCount) == 0x3cc, "NN_ShipTrader +0x3cc");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(NnShipTrader, bDragStart) == 0x3e4, "NN_ShipTrader +0x3e4");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(NnShipTrader, BaseFeeling) == 0x3f8, "NN_ShipTrader +0x3f8");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(NnShipTrader, RankLevel) == 0x420, "NN_ShipTrader +0x420");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(NnShipTrader, RowClassTexts) == 0x43c, "NN_ShipTrader +0x43c");
+#endif

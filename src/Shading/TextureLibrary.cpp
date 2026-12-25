@@ -9,6 +9,7 @@
 
 #include <cmath>
 #include <cstdarg>
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -238,7 +239,9 @@ namespace
         unsigned char bHasAlpha;
         unsigned char Padding[3];
     };
+#if defined(_M_IX86) || (defined(_WIN32) && !defined(FL_PORT))
     static_assert(sizeof(FTextureFormatDescriptor) == 0x4c, "Texture format descriptor");
+#endif
 
     const FTextureFormatDescriptor GTextureFormatDescriptors[15] =
     {
@@ -447,6 +450,7 @@ namespace
 
     double PlaybackDuration(unsigned int Count, float Rate)
     {
+#if defined(_M_IX86)
         const unsigned long long IntegerCount = Count;
         const double Epsilon = 1e-6;
         double Duration;
@@ -458,6 +462,9 @@ namespace
             fstp Duration
         }
         return Duration;
+#else
+        return static_cast<double>(Count) / static_cast<double>(Rate) - 1e-6;
+#endif
     }
 
     void InitializePlayback(FTexturePlayback* Entry, FTextureEntry* Source)
@@ -494,6 +501,7 @@ namespace
 
     unsigned int TruncatePlaybackFrame(double Value)
     {
+#if defined(_M_IX86)
         // MSVCRT ftol returns the low dword of an x87 signed-qword conversion.
         // Preserve its indefinite result for NaN/overflow instead of a C++ cast.
         unsigned short SavedControl;
@@ -511,6 +519,11 @@ namespace
             fldcw SavedControl
         }
         return (unsigned int)Converted;
+#else
+        if (std::isnan(Value) || Value >= 9223372036854775808.0 || Value < -9223372036854775808.0)
+            return 0x80000000u;
+        return static_cast<unsigned int>(static_cast<long long>(Value));
+#endif
     }
 
     void SetPlaybackElapsed(FTexturePlayback* Entry, float Seconds)
@@ -535,12 +548,16 @@ namespace
         const float SecondsPerMillisecond = 0.001f;
         const double Zero = 0.0;
         double Delta;
+#if defined(_M_IX86)
         __asm
         {
             fld Milliseconds
             fmul SecondsPerMillisecond
             fstp Delta
         }
+#else
+        Delta = static_cast<double>(Milliseconds) * static_cast<double>(SecondsPerMillisecond);
+#endif
         double* Elapsed = &Entry->ElapsedTime;
         const double* Duration = &Entry->TotalDuration;
         float* Direction = &Entry->PlaybackDirection;
@@ -548,6 +565,7 @@ namespace
         switch (Entry->WrapMode)
         {
         case 0:
+#if defined(_M_IX86)
             __asm
             {
                 mov ecx, Elapsed
@@ -573,10 +591,20 @@ namespace
             ClampStore:
                 fstp Seconds
             }
+#else
+        {
+            *Elapsed += Delta;
+            double v = *Elapsed;
+            if (v > *Duration) v = *Duration;
+            if (v <= Zero) v = Zero;
+            Seconds = static_cast<float>(v);
+        }
+#endif
             break;
         case 1:
         {
             double RoundedNext;
+#if defined(_M_IX86)
             __asm
             {
                 mov ecx, Elapsed
@@ -585,6 +613,10 @@ namespace
                 fst RoundedNext
                 fstp qword ptr [ecx]
             }
+#else
+            *Elapsed += Delta;
+            RoundedNext = *Elapsed;
+#endif
             Seconds = (float)std::fmod(RoundedNext, *Duration);
             break;
         }
@@ -592,6 +624,7 @@ namespace
         {
             double RoundedNext;
             int Reflection = 0;
+#if defined(_M_IX86)
             __asm
             {
                 mov ecx, Elapsed
@@ -631,9 +664,20 @@ namespace
                 fstp Seconds
             ReflectionDone:
             }
+#else
+            *Elapsed += static_cast<double>(*Direction) * Delta;
+            RoundedNext = *Elapsed;
+            if (*Direction < 0.0f && RoundedNext < Zero)
+                Reflection = 1;
+            else if (*Direction >= 0.0f && RoundedNext >= *Duration)
+                Reflection = 2;
+            else
+                Seconds = static_cast<float>(RoundedNext);
+#endif
             if (Reflection != 0)
             {
                 const double Remainder = std::fmod(RoundedNext, *Duration);
+#if defined(_M_IX86)
                 if (Reflection == 1)
                 {
                     __asm
@@ -660,6 +704,13 @@ namespace
                     fchs
                     fstp dword ptr [ecx]
                 }
+#else
+                if (Reflection == 1)
+                    Seconds = static_cast<float>(-Remainder);
+                else
+                    Seconds = static_cast<float>(*Duration - Remainder);
+                *Direction = -(*Direction);
+#endif
             }
             break;
         }
@@ -922,7 +973,7 @@ namespace
                              unsigned long Size)
     {
         FFileSystemDesc Desc = MakeTextureDescriptor(Name);
-        const int Handle = FileSystem->OpenByDesc(&Desc);
+        const intptr_t Handle = FileSystem->OpenByDesc(&Desc);
         if (Handle == -1)
             return false;
         unsigned long BytesRead = 0;
@@ -938,9 +989,10 @@ GENRESULT FTextureLibrary::LoadLegacyTextureRecord(IFileSystem* RootFileSystem,
                                                   const char* Name, FTextureEntry** Out,
                                                   bool bRetain)
 {
-    unsigned long TextureCount = 0;
-    if (!ReadTextureProperty(TextureFileSystem, "Texture count", &TextureCount, 4))
+    uint32_t TextureCount32 = 0;
+    if (!ReadTextureProperty(TextureFileSystem, "Texture count", &TextureCount32, 4))
         return (GENRESULT)-8;
+    const unsigned long TextureCount = TextureCount32;
     std::vector<FTextureEntry*> Children;
     Children.reserve(TextureCount);
     for (unsigned long Index = 0; Index < TextureCount; ++Index)
@@ -963,17 +1015,18 @@ GENRESULT FTextureLibrary::LoadLegacyTextureRecord(IFileSystem* RootFileSystem,
     float StoredFramesPerSecond;
     if (ReadTextureProperty(TextureFileSystem, "FPS", &StoredFramesPerSecond, 4))
         FramesPerSecond = StoredFramesPerSecond;
-    unsigned long FrameCount = 0;
+    uint32_t FrameCount32 = 0;
     // Retail's late-property failures deliberately do not release earlier child refs.
-    if (!ReadTextureProperty(TextureFileSystem, "Frame count", &FrameCount, 4))
+    if (!ReadTextureProperty(TextureFileSystem, "Frame count", &FrameCount32, 4))
         return GR_GENERIC;
+    const unsigned long FrameCount = FrameCount32;
     FTextureFrame DefaultFrame = {};
     DefaultFrame.Uv[2] = 1.0f;
     DefaultFrame.Uv[3] = 1.0f;
     std::vector<FTextureFrame> Frames(FrameCount, DefaultFrame);
     unsigned long FrameBytes = FrameCount * 20u;
     FFileSystemDesc RectDesc = MakeTextureDescriptor("Frame rects");
-    const int RectHandle = TextureFileSystem->OpenByDesc(&RectDesc);
+    const intptr_t RectHandle = TextureFileSystem->OpenByDesc(&RectDesc);
     if (RectHandle == -1)
         return GR_GENERIC;
     if (FrameBytes == 0)
@@ -993,6 +1046,7 @@ GENRESULT FTextureLibrary::LoadLegacyTextureRecord(IFileSystem* RootFileSystem,
         const FTextureFrame* Source = &Frames[Index];
         FTextureFrame* Destination = &Entry->Frames[Index];
         Destination->ChildIndex = Source->ChildIndex;
+#if defined(_M_IX86)
         __asm
         {
             mov ecx, Source
@@ -1006,6 +1060,9 @@ GENRESULT FTextureLibrary::LoadLegacyTextureRecord(IFileSystem* RootFileSystem,
             fstp dword ptr [edx+12]
             fstp dword ptr [edx+16]
         }
+#else
+        std::memcpy(Destination->Uv, Source->Uv, sizeof(Destination->Uv));
+#endif
     }
     Entry->TileRate = FramesPerSecond;
     Entry->Children.resize(TextureCount, nullptr);
@@ -1028,8 +1085,8 @@ namespace
     struct FTextureFileMap
     {
         IFileSystem* FileSystem;
-        int File;
-        int Mapping;
+        intptr_t File;
+        intptr_t Mapping;
         unsigned long Size;
         unsigned char* View;
 
@@ -1186,7 +1243,7 @@ GENRESULT FTextureLibrary::LoadDdsTexture(IFileSystem* FileSystem, const char* N
         return GR_GENERIC;
     }
     unsigned long SourceFormat = D3dFormatToTextureFormat(Info.Format);
-    const unsigned long* Header = (const unsigned long*)Map.View;
+    const uint32_t* Header = (const uint32_t*)Map.View;
     const bool bPitch = (Header[2] & 8) != 0;
     unsigned long MinimumBlock = 1;
     if (!bPitch)
@@ -1255,9 +1312,9 @@ namespace
 {
     struct FTextureTgaMap
     {
-        int File;
+        intptr_t File;
         unsigned long Size;
-        int Mapping;
+        intptr_t Mapping;
         unsigned char* View;
         IFileSystem* FileSystem;
 
@@ -1292,7 +1349,7 @@ namespace
             CloseResources();
         }
 
-        void Open(IFileSystem* Source, const char* Name, int FindHandle)
+        void Open(IFileSystem* Source, const char* Name, intptr_t FindHandle)
         {
             if (FileSystem != Source)
             {
@@ -1338,7 +1395,7 @@ GENRESULT FTextureLibrary::LoadTgaTexture(IFileSystem* FileSystem, const char* N
 {
     // FUN_06ebf670: wildcard enumeration and source-format uploads, not sequential MIP0.
     WIN32_FIND_DATAA FindData;
-    const int FindHandle = FileSystem->FindFirst("MIP*",
+    const intptr_t FindHandle = FileSystem->FindFirst("MIP*",
                                              &FindData);
     if (FindHandle == -1 || (FindData.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0)
         return -8;
@@ -1528,7 +1585,7 @@ GENRESULT DACOM_API FTextureLibrary::LoadTextureGroup(void* FileSystem, int* Out
     if (bOpened)
     {
         WIN32_FIND_DATAA FindData;
-        const int FindHandle = Source->FindFirst("*.*", &FindData);
+        const intptr_t FindHandle = Source->FindFirst("*.*", &FindData);
         if (FindHandle != -1)
         {
             do
@@ -1672,7 +1729,9 @@ GENRESULT DACOM_API FTextureLibrary::FindTextureByCrc(void* Query, void** OutTex
 {
     // LAB_06ec2810 RET 0xC: CRC at Query+4 → map this+0x54 (FUN_06ecaa00).
     // Hit: FUN_06ebe560(tex) then *OutTex = node+0x10. Miss: EAX=-1.
-    const unsigned long Crc = *(unsigned long*)((unsigned char*)Query + 4);
+    uint32_t Crc32 = 0;
+    std::memcpy(&Crc32, static_cast<const unsigned char*>(Query) + sizeof(void*), sizeof(Crc32));
+    const unsigned long Crc = Crc32;
     FTextureEntry* Entry = FindEntryByCrc(Crc);
     if (Entry == nullptr)
         return GR_GENERIC;

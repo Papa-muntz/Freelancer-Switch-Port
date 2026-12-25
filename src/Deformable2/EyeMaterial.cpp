@@ -62,7 +62,9 @@ namespace
         unsigned long HasAlpha;      // +0x48 (low byte read)
     };
 
+#ifndef FL_PORT
     static_assert(sizeof(FPixelFormatDesc) == 0x4C, "PixelFormat descriptor is 0x4C bytes");
+#endif
 
     // DAT_06602c30 (.data, 0x16 dwords), read verbatim from the PE bytes.
     unsigned long G_PixelFormatD3D[0x16] = {
@@ -1572,7 +1574,8 @@ GENRESULT DACOM_API FEyeMaterialFactory::CreateInstance(AGGDESC* Desc, void** Ou
 {
     // LAB_065fe070 (RET 0xC), 065fe070..e1a8. The desc is {0x14, name, outer, inner-out}.
     FAGGDESC14* const Aggregate = (FAGGDESC14*)(Desc);
-    if (Aggregate->Size != 0x14 || std::strcmp(Aggregate->NameAt4, Name) != 0)
+    if ((Aggregate->Size != 0x14 && Aggregate->Size != sizeof(FAGGDESC14)) ||
+        std::strcmp(Aggregate->NameAt4, Name) != 0)
     {
         *Out = nullptr;
         return GR_INTERFACE_UNSUPPORTED;

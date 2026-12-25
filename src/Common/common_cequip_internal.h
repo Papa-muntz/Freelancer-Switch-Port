@@ -49,8 +49,10 @@ namespace CmnCequip
         unsigned long Field_0x54;
         unsigned long Field_0x58;
     };
+#ifndef FL_PORT
     static_assert(sizeof(FJointRelative) == G_EngineJointPayloadDwords * sizeof(unsigned long),
                   "FJointRelative is the whole IEngine joint block");
+#endif
 
     // IEngine+0xc4 for an instance id (retail never tests the result for null where it reads it).
     inline FJointRelative const* InstanceRelative(long Instance)

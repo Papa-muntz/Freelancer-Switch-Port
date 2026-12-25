@@ -89,7 +89,15 @@ void luaO_memdown (void *dest, void *src, int size) {
 #pragma runtime_checks("", off)
 #pragma optimize("gt", on)
 
-static __declspec(noinline) double Expten (unsigned int Exponent) {
+#if defined(_MSC_VER)
+#define LUA_NOINLINE __declspec(noinline)
+#elif defined(__GNUC__) || defined(__clang__)
+#define LUA_NOINLINE __attribute__((noinline))
+#else
+#define LUA_NOINLINE
+#endif
+
+static LUA_NOINLINE double Expten (unsigned int Exponent) {
   double Base = 10.0;
   double Result = 1.0;
   for (; Exponent; Exponent>>=1) {
@@ -100,7 +108,7 @@ static __declspec(noinline) double Expten (unsigned int Exponent) {
 }
 
 
-__declspec(noinline) double luaO_str2d (char *Text) {  /* LUA_NUMBER */
+LUA_NOINLINE double luaO_str2d (char *Text) {  /* LUA_NUMBER */
   double Mantissa = 0.0;
   unsigned int PointBits = 0;
   while (isdigit((unsigned char)*Text)) {
@@ -139,7 +147,7 @@ __declspec(noinline) double luaO_str2d (char *Text) {  /* LUA_NUMBER */
 }
 
 
-__declspec(noinline) int LuaParseStoredNumber (char *Text, double *Number) {
+LUA_NOINLINE int LuaParseStoredNumber (char *Text, double *Number) {
   double Parsed = luaO_str2d(Text);
   *Number = Parsed;
   /* Retail FST QWORD precedes FCOMP of the still-live extended value. */
@@ -147,7 +155,7 @@ __declspec(noinline) int LuaParseStoredNumber (char *Text, double *Number) {
 }
 
 
-__declspec(noinline) int LuaParseSignedNumberObject (char *Text, int Sign,
+LUA_NOINLINE int LuaParseSignedNumberObject (char *Text, int Sign,
                                                   TObject *Object) {
   double Parsed = luaO_str2d(Text);
   if (!(Parsed >= 0.0)) return 2;
@@ -156,7 +164,9 @@ __declspec(noinline) int LuaParseSignedNumberObject (char *Text, int Sign,
   /* Retail 06f4ce3e discards its retained operand with waiting FSTP ST0.
   ** Optimized C consumes that operand earlier and otherwise returns before
   ** an unmasked payload-store trap.  Preserve this proved waiting boundary. */
+#if defined(__i386__) || defined(_M_IX86)
   __asm { fwait }
+#endif
   return 0;
 }
 

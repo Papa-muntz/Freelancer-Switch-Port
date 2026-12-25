@@ -44,10 +44,18 @@ struct FDockingCamera : FGameCamera
     float         ElapsedSeconds;    // +0x100  ctor writes 0
 };
 
+#ifndef FL_PORT
 static_assert(sizeof(FDockingCamera) == 0x104, "FDockingCamera is 0x104");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FDockingCamera, bFadePending) == 0x0f8, "DC +0x0f8");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FDockingCamera, TotalSeconds) == 0x0fc, "DC +0x0fc");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FDockingCamera, ElapsedSeconds) == 0x100, "DC +0x100");
+#endif
 
 // FUN_0051ea20.
 void DockingCameraConstruct(FDockingCamera* Cam);

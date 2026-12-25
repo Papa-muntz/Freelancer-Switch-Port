@@ -52,7 +52,9 @@ public:
     COMMON_API char const* get_string() const;
 };
 
+#ifndef FL_PORT
 static_assert(sizeof(ID_String) == 4, "ID_String is a single uint");
+#endif
 
 COMMON_API unsigned int __cdecl MakeLocationID(unsigned int BaseId, char const* Name);
 COMMON_API unsigned short __cdecl MakeId(char const* Name);

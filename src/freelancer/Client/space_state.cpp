@@ -5,6 +5,9 @@
 // Author: Giperion.
 
 #include "space_state.h"
+#ifdef FL_PORT
+#include "SwitchInput.h"
+#endif
 #include "space_app.h"
 
 #include "character_info.h"         // ResetCharacterScripts (FUN_00435630)
@@ -384,12 +387,20 @@ void SpaceApp::Resize(int Width, int Height)
 // Slot 12: FUN_0054ab40.
 bool SpaceApp::Init(int Param)
 {
-    return InitSpaceState(this, Param);
+    bool const bOk = InitSpaceState(this, Param);
+#ifdef FL_PORT
+    if (bOk)
+        flinput::SwitchInput::Instance().SetMode(flinput::InputMode::Flight);
+#endif
+    return bOk;
 }
 
 // Slot 13: FUN_0054aec0.
 void SpaceApp::Destroy()
 {
+#ifdef FL_PORT
+    flinput::SwitchInput::Instance().SetMode(flinput::InputMode::Menu);
+#endif
     DestroySpaceState(this);
 }
 

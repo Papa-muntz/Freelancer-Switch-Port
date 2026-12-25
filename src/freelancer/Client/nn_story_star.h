@@ -88,14 +88,22 @@ private:
     MissionObjectiveWindow& operator=(MissionObjectiveWindow const&) = delete;
 };
 
+#ifndef FL_PORT
 static_assert(sizeof(void*) != 4 || sizeof(MissionObjectiveWindow) == 0x340,
               "retail MissionObjectiveWindow is 0x340 bytes (0x004bd189)");
+#endif
+#ifndef FL_PORT
 static_assert(sizeof(void*) != 4 || offsetof(MissionObjectiveWindow, Elapsed) == 0x32c,
               "MissionObjectiveWindow +0x32c");
+#endif
+#ifndef FL_PORT
 static_assert(sizeof(void*) != 4 || offsetof(MissionObjectiveWindow, HoldTime) == 0x334,
               "MissionObjectiveWindow +0x334");
+#endif
+#ifndef FL_PORT
 static_assert(sizeof(void*) != 4 || offsetof(MissionObjectiveWindow, Text) == 0x33c,
               "MissionObjectiveWindow +0x33c");
+#endif
 
 // ---------------------------------------------------------------------------------------------
 // NeuroNetStoryStar (RTTI .?AVNeuroNetStoryStar@@ : WinControl), 0x390 bytes.
@@ -125,7 +133,7 @@ public:
     // slot 13 FUN_004bc940
     void Draw() override;
     // slot 23 LAB_004bc090 (RET 0xc) -- 0xef01 show / 0xef02 tear down
-    bool Slot23(unsigned Msg, unsigned A, unsigned B) override;
+    bool Slot23(unsigned Msg, uintptr_t A, uintptr_t B) override;
     // slot 42 LAB_004bc110 (RET 0xc) -- 0x26, a button was clicked
     intptr_t SetProperty(int Msg, uintptr_t A, uintptr_t B) override;
 
@@ -171,18 +179,30 @@ private:
     NeuroNetStoryStar& operator=(NeuroNetStoryStar const&) = delete;
 };
 
+#ifndef FL_PORT
 static_assert(sizeof(void*) != 4 || sizeof(NeuroNetStoryStar) == 0x390,
               "retail NeuroNetStoryStar is 0x390 bytes (0x004bd049)");
+#endif
+#ifndef FL_PORT
 static_assert(sizeof(void*) != 4 || offsetof(NeuroNetStoryStar, HistoryText) == 0x334,
               "NeuroNetStoryStar +0x334");
+#endif
+#ifndef FL_PORT
 static_assert(sizeof(void*) != 4 || offsetof(NeuroNetStoryStar, MissionButton) == 0x36c,
               "NeuroNetStoryStar +0x36c");
+#endif
+#ifndef FL_PORT
 static_assert(sizeof(void*) != 4 || offsetof(NeuroNetStoryStar, bMissionMode) == 0x37c,
               "NeuroNetStoryStar +0x37c");
+#endif
+#ifndef FL_PORT
 static_assert(sizeof(void*) != 4 || offsetof(NeuroNetStoryStar, PendingScrollY) == 0x388,
               "NeuroNetStoryStar +0x388");
+#endif
+#ifndef FL_PORT
 static_assert(sizeof(void*) != 4 || offsetof(NeuroNetStoryStar, bPausedGame) == 0x38c,
               "NeuroNetStoryStar +0x38c");
+#endif
 
 // ---------------------------------------------------------------------------------------------
 // MissionLogMoveToNNWindow (RTTI .?AVMissionLogMoveToNNWindow@@ : WinControl, ButtonMover at

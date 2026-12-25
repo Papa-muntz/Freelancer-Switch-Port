@@ -28,7 +28,9 @@ struct FTexturePanelPiece
     float Center[3];  // +0x08  (bbox max + bbox min) * 0.5 -- slot 7 GetPiece
     float Radius;     // +0x14  |bbox max - Center| -- slot 8 GetPieceFloat
 };
+#ifndef FL_PORT
 static_assert(sizeof(FTexturePanelPiece) == 0x18, "planet ring piece record 0x18");
+#endif
 
 struct FTexturePanelsListNode
 {
@@ -76,7 +78,9 @@ struct FTexturePanels : IPlanetRing
     ~FTexturePanels() override;
 
     FShapeDB Shapes;                     // +0x04, destroyed automatically on constructor failure
+#ifndef FL_PORT
     unsigned char ShapePadding[0x18 - sizeof(FShapeDB)];
+#endif
     // Retail Load: Universe::get_zone(sysId, nickname) — IZone*, not ISystem.
     // Universe::IZone (common_universe.h); retail calls its vt +0xc/+0x28/+0x34/+0x44.
     Universe::IZone const* Zone;          // +0x1c
@@ -106,13 +110,27 @@ struct FTexturePanels : IPlanetRing
     unsigned char Pad75[3];
 };
 
+#ifndef FL_PORT
 static_assert(sizeof(FShapeDB) < 0x18, "ShapeDB leaves room for reserved owner bytes");
+#endif
+#ifndef FL_PORT
 static_assert(sizeof(FTexturePanels) == 0x78, "TexturePanels 0x78");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FTexturePanels, Shapes) == 0x04, "ShapeDB +0x04");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FTexturePanels, Zone) == 0x1c, "Zone +0x1c");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FTexturePanels, Shape) == 0x54, "Shape +0x54");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FTexturePanels, ListSentinel) == 0x68, "list +0x68");
+#endif
+#ifndef FL_PORT
 static_assert(offsetof(FTexturePanels, bLoaded) == 0x74, "bLoaded +0x74");
+#endif
 
 FTexturePanels* TexturePanelsCreate(); // FUN_0050bfa0
 

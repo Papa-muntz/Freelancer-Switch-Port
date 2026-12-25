@@ -122,7 +122,9 @@ namespace
         float U, V;              // +0x10
         float U1, V1;            // +0x18
     };
+#ifndef FL_PORT
     static_assert(sizeof(FPanelVert20) == 0x20, "panel batcher vert 0x20");
+#endif
 
     // FUN_00405840's object: a render-state saver {Pipeline, State, Old}. Retail builds it in
     // place (MOV [ESP+..],Pipeline / State, then vt+0xf4 GetRenderState(State, &Old)) and the
@@ -203,12 +205,18 @@ namespace
     // The destructor retail runs on this batch is the effect batch's FUN_0046e9c0 (one body for
     // both under /OPT:ICF): it touches only +0x04, +0x10 and +0x18, which sit at the same offsets
     // in both port types.
+#ifndef FL_PORT
     static_assert(offsetof(FPanelVertexBatcher, Verts) == offsetof(FEffectVertexBatch, Vertices),
                   "FUN_0046e9c0 frees +0x04");
+#endif
+#ifndef FL_PORT
     static_assert(offsetof(FPanelVertexBatcher, Indices) == offsetof(FEffectVertexBatch, Indices),
                   "FUN_0046e9c0 frees +0x10");
+#endif
+#ifndef FL_PORT
     static_assert(offsetof(FPanelVertexBatcher, Pipeline) == offsetof(FEffectVertexBatch, Pipeline),
                   "FUN_0046e9c0 releases +0x18");
+#endif
 
     // DAT_00675010 -- LAB_0050a020's once-flag.
     unsigned char G_PanelBatcherDtorOnce = 0;
@@ -410,7 +418,9 @@ FTexturePanels::FTexturePanels()
     // block). The memset only covers what retail leaves as it was (the padding and the
     // allocator byte at +0x64, which retail copies from an uninitialised stack byte); every
     // field is stored below as retail stores it.
+#ifndef FL_PORT
     memset(ShapePadding, 0, sizeof(ShapePadding));
+#endif
     memset(&Zone, 0, sizeof(FTexturePanels) - offsetof(FTexturePanels, Zone));
     // List sentinel 0xc (Next/Prev self).
     FTexturePanelsListNode* const Sentinel =
@@ -666,7 +676,9 @@ namespace
     // The zone's vt+0x0c transform (orientation, then position), as retail reads it.
     void ZoneToTransform(Universe::IZone const& Zone, FTransform& Out)
     {
+#ifndef FL_PORT
         static_assert(sizeof(FTransform) == sizeof(Transform), "FTransform matches Transform");
+#endif
         memcpy(&Out, &Zone.GetTransform(), sizeof(Out));
     }
 } // namespace

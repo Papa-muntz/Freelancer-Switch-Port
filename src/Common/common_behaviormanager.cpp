@@ -113,9 +113,15 @@ IBehaviorManager::IBehaviorManager(IObjRW* Owner)
     AttackOverridePeriod = 1.0f;
 
     // .text:062d226f-062d2271: the +0xF0 BaseWatcher is zeroed (Watched, Next).
+#ifndef FL_PORT
     static_assert(offsetof(IBehaviorManager, WatchablePtr) == 0xF0, "IBehaviorManager+0xF0 watcher");
+#endif
+#ifndef FL_PORT
     static_assert(offsetof(IBehaviorManager, OpaqueF4) == 0xF4, "IBehaviorManager+0xF4 watcher link");
+#endif
+#ifndef FL_PORT
     static_assert(sizeof(BaseWatcher) == 8, "BaseWatcher is Watched + Next");
+#endif
     WatchablePtr = nullptr;
     memset(OpaqueF4, 0, sizeof(OpaqueF4));
 

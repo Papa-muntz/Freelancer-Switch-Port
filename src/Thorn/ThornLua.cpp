@@ -95,10 +95,11 @@ namespace
     int LuaMillisecondsToRetailInt(lua_Object Object)
     {
         const double Scale = 1000.0;
+        const double Number = lua_getnumber(Object);
+#if defined(__i386__) || defined(_M_IX86)
         unsigned short OldControl;
         unsigned short ChopControl;
         long long Result;
-        const double Number = lua_getnumber(Object);
         __asm {
             fld qword ptr Number
             fmul qword ptr Scale
@@ -111,6 +112,9 @@ namespace
             fldcw OldControl
         }
         return static_cast<int>(static_cast<unsigned int>(Result));
+#else
+        return static_cast<int>(static_cast<unsigned int>(static_cast<long long>(Number * Scale)));
+#endif
     }
 
     // Retail per-type constructor tails use a 32-bit ADD. Preserve its bits
@@ -126,10 +130,11 @@ namespace
 
     int LuaNumberToRetailInt(lua_Object Object)
     {
+        const double Number = lua_getnumber(Object);
+#if defined(__i386__) || defined(_M_IX86)
         unsigned short OldControl;
         unsigned short ChopControl;
         long long Result;
-        const double Number = lua_getnumber(Object);
         __asm {
             fld qword ptr Number
             fwait
@@ -143,6 +148,9 @@ namespace
             fldcw OldControl
         }
         return static_cast<int>(static_cast<unsigned int>(Result));
+#else
+        return static_cast<int>(static_cast<unsigned int>(static_cast<long long>(Number)));
+#endif
     }
 
     // The inline LIGHT vectors use three float locals, then integer copies.
@@ -154,6 +162,7 @@ namespace
     // 2819c..281bf loads the next float before publishing the preceding int.
     void StoreLightColorIntegers(const float* Source, int* Output)
     {
+#if defined(__i386__) || defined(_M_IX86)
         unsigned short OldControl;
         unsigned short ChopControl;
         long long Result;
@@ -197,6 +206,11 @@ namespace
             mov eax, dword ptr Result
             mov dword ptr [edx + 8], eax
         }
+#else
+        Output[0] = static_cast<int>(static_cast<long long>(Source[0]));
+        Output[1] = static_cast<int>(static_cast<long long>(Source[1]));
+        Output[2] = static_cast<int>(static_cast<long long>(Source[2]));
+#endif
     }
 
     void ScaleLightAngle(const float* Source, float* Destination)
@@ -679,6 +693,7 @@ namespace
         const unsigned long long ZeroBits = 0;
         unsigned char Result;
         const double Number = lua_getnumber(Object);
+#if defined(__i386__) || defined(_M_IX86)
         __asm {
             fld qword ptr Number
             fcomp qword ptr ZeroBits
@@ -692,6 +707,9 @@ namespace
         FogByteStore:
             mov Result, al
         }
+#else
+        Result = (Number != 0.0) ? 1 : 0;
+#endif
         return Result;
     }
 
@@ -773,10 +791,14 @@ namespace
         lua_pushobject(Table);
         const unsigned long long IntegerIndex = Index;
         double Number;
+#if defined(__i386__) || defined(_M_IX86)
         __asm {
             fild qword ptr IntegerIndex
             fstp qword ptr Number
         }
+#else
+        Number = static_cast<double>(IntegerIndex);
+#endif
         lua_pushnumber(Number);
         return lua_gettable();
     }
@@ -800,10 +822,14 @@ namespace
     {
         const unsigned long long IntegerIndex = Index;
         float FloatIndex;
+#if defined(__i386__) || defined(_M_IX86)
         __asm {
             fild qword ptr IntegerIndex
             fstp dword ptr FloatIndex
         }
+#else
+        FloatIndex = static_cast<float>(IntegerIndex);
+#endif
         return GetLightFloatIndex(Table, &FloatIndex);
     }
 
@@ -824,6 +850,7 @@ namespace
         StoreLuaNumberFloat(GetIndexOrNil(Table, 2.0), &Coordinates[1]);
         const lua_Object Z = GetIndexOrNil(Table, 3.0);
         const double Number = lua_getnumber(Z);
+#if defined(__i386__) || defined(_M_IX86)
         __asm {
             fld qword ptr Number
             fld dword ptr Coordinates[0]
@@ -833,6 +860,11 @@ namespace
             fstp dword ptr [edx + 8]
             mov dword ptr [edx + 4], ecx
         }
+#else
+        Output[0] = Coordinates[0];
+        Output[1] = Coordinates[1];
+        Output[2] = static_cast<float>(Number);
+#endif
         return true;
     }
 
@@ -1119,6 +1151,7 @@ namespace
             // Actual C++ Debug/Release publishes R/G before FILD blue and
             // B/alpha before mask800. Retail24b80..95 instead publishes R/G
             // after FILD blue, then mask800 before its waiting FSTP32.
+#if defined(__i386__) || defined(_M_IX86)
             __asm
             {
                 mov ecx, Colors
@@ -1147,6 +1180,16 @@ namespace
                 mov esi, dword ptr [ebx + 0ch]
                 mov dword ptr [edx + 0ch], esi
             }
+#else
+            float ColorScale = 0.0f;
+            std::memcpy(&ColorScale, &ColorScaleBits, sizeof(ColorScale));
+            Diffuse[0] = static_cast<float>(Colors[0]) * ColorScale;
+            Diffuse[1] = static_cast<float>(Colors[1]) * ColorScale;
+            Diffuse[2] = static_cast<float>(Colors[2]) * ColorScale;
+            Diffuse[3] = 1.0f;
+            *Mask = EntryMask | 0x0800;
+            (void)ColorBits;
+#endif
         }
         const int InfiniteMask = *Mask;
         if ((InfiniteMask & kThornLightBitInfinite) != 0)
@@ -1165,6 +1208,7 @@ namespace
             // Actual optimized C++ compares zero to cutoff and executes a
             // waiting FSTP on the unordered return path. Retail24be4..c10
             // has no waiting instruction after FNSTSW/TEST AH,05/JP.
+#if defined(__i386__) || defined(_M_IX86)
             __asm
             {
                 mov ecx, Cutoff
@@ -1174,6 +1218,9 @@ namespace
                 test ah, 05h
                 setnp bOrderedNegative
             }
+#else
+            bOrderedNegative = (*Cutoff < 0.0f) ? 1 : 0;
+#endif
             if (bOrderedNegative != 0)
             {
                 Props->Type = 1;
@@ -1226,6 +1273,7 @@ namespace
         // Actual Debug emits FUCOMPP for C++ !=, even with local /fp:except:
         // that omits retail's invalid flag for quiet NaN. Only this ordered
         // comparison is explicit; the Lua function call remains ordinary C++.
+#if defined(__i386__) || defined(_M_IX86)
         __asm
         {
             fld qword ptr Number
@@ -1234,6 +1282,9 @@ namespace
             test ah, 44h
             setp bResult
         }
+#else
+        bResult = (Number != 0.0) ? 1 : 0;
+#endif
         return bResult != 0;
     }
 
@@ -1339,6 +1390,7 @@ namespace
         unsigned short ChopControl;
         long long Result;
         const double Number = bNil != 0 ? 0.0 : lua_getnumber(Object);
+#if defined(__i386__) || defined(_M_IX86)
         __asm {
             fld qword ptr Number
             fmul dword ptr ScaleBits
@@ -1353,12 +1405,18 @@ namespace
             fldcw OldControl
         }
         return static_cast<int>(static_cast<unsigned int>(Result));
+#else
+        float Scale = 0.0f;
+        std::memcpy(&Scale, &ScaleBits, sizeof(Scale));
+        return static_cast<int>(static_cast<unsigned int>(static_cast<long long>(Number * Scale)));
+#endif
     }
 
     // 2964b..2966c retains Z below the X/Y ftol operations. Y is loaded
     // before publishing X; the third conversion consumes the retained Z.
     void StoreSceneAmbientIntegers(const float* Source, void* Output)
     {
+#if defined(__i386__) || defined(_M_IX86)
         unsigned short OldControl;
         unsigned short ChopControl;
         long long Result;
@@ -1402,6 +1460,12 @@ namespace
             mov eax, dword ptr Result
             mov dword ptr [edx + 8], eax
         }
+#else
+        int* OutInts = static_cast<int*>(Output);
+        OutInts[0] = static_cast<int>(static_cast<long long>(Source[0]));
+        OutInts[1] = static_cast<int>(static_cast<long long>(Source[1]));
+        OutInts[2] = static_cast<int>(static_cast<long long>(Source[2]));
+#endif
     }
 
     void LoadSceneEntityDesc(lua_Object Table, FThornEntitySnap* Descriptor)

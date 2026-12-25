@@ -35,7 +35,9 @@
 #include <stdio.h>
 #include <string.h>
 
+#ifndef FL_PORT
 static_assert(sizeof(HUD_Waypoint) == 0x390, "retail HUD_Waypoint is 0x390 bytes");
+#endif
 
 namespace
 {

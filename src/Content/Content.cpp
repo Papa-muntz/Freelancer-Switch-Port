@@ -7,6 +7,7 @@
 #include "ContentInternal.h"
 #include "ContentStaticIds.h" // TU26 static IDs 06eeea30..06eeec10
 #include "ContentDefaultId.h" // TU26 06eeec30
+#include "RandomMissionGen.h"
 
 #include <cstdio>
 #include <cstring>
@@ -117,6 +118,9 @@ namespace
 
 IDLL* __cdecl CreateInstance(unsigned int ControllerId, char const* Name, void const* Parms)
 {
+    if (GRandomMissionGenerator != nullptr)
+        GRandomMissionGenerator->EnsureStaticTablesLoaded();
+
     for (int Index = 0; Index < G_FactoryCount; ++Index)
     {
         if (_stricmp(Name, G_Factories[Index].Name) == 0)
@@ -134,6 +138,17 @@ void __cdecl DestroyInstance(IDLL* Instance)
         delete Instance;
 }
 
+#ifdef FL_PORT
+extern "C" void Init_content()
+{
+    G_ContentModule = FL_RegisterStaticModule("content.dll");
+    FL_RegisterStaticExport("content.dll", "CreateInstance",
+                            reinterpret_cast<FARPROC>(&CreateInstance));
+    FL_RegisterStaticExport("content.dll", "DestroyInstance",
+                            reinterpret_cast<FARPROC>(&DestroyInstance));
+    FL_RegisterStaticModuleAlias("content", "content.dll");
+}
+#else
 BOOL WINAPI DllMain(HINSTANCE Instance, DWORD Reason, LPVOID /*Reserved*/)
 {
     if (Reason == DLL_PROCESS_ATTACH)
@@ -151,3 +166,4 @@ BOOL WINAPI DllMain(HINSTANCE Instance, DWORD Reason, LPVOID /*Reserved*/)
 
     return TRUE;
 }
+#endif

@@ -99,6 +99,7 @@ struct FMaterialSubmitContext
     void* Field20; // Material-specific context; meaning remains unknown.
 };
 
+#if defined(_M_IX86) || (defined(_WIN32) && !defined(FL_PORT))
 static_assert(offsetof(FVbListing, BaseVertex) == 8, "listing+8 base vertex");
 static_assert(sizeof(FVbListing) == 0xC, "VB listing 12 bytes");
 static_assert(offsetof(FIbScratch, Bias) == 4, "scratch+4 IRPDraw bias");
@@ -109,3 +110,4 @@ static_assert(offsetof(FMaterialSubmitContext, VbListing) == 0x14, "ctx+0x14 lis
 static_assert(offsetof(FMaterialSubmitContext, IbScratch) == 0x18, "ctx+0x18 IB scratch");
 static_assert(offsetof(FMaterialSubmitContext, ReplacedMaterial) == 0x1C, "ctx+0x1C material");
 static_assert(sizeof(FMaterialSubmitContext) == 0x24, "submit context 0x24");
+#endif

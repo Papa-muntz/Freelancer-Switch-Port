@@ -21,6 +21,9 @@
 #include <cstring>
 #include <map>
 #include <utility>
+#ifdef FL_PORT
+#include <windows.h>
+#endif
 
 namespace
 {

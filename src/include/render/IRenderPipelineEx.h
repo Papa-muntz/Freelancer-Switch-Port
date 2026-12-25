@@ -110,8 +110,10 @@ struct FRPExCaps
 
 // The size of the first published FRPExCaps (up to Reserved[3]); GetExCaps rejects less.
 const unsigned long RPExCapsSizeV1 = 32;
+#ifndef FL_PORT
 static_assert(offsetof(FRPExCaps, MaxVertexShaderSlots) == RPExCapsSizeV1,
               "FRPExCaps version 1 layout changed");
+#endif
 
 // FRPExRenderTargetDesc: Width/Height 0 -> BackBufferScale * the back buffer size (at least 1
 // texel), re-evaluated whenever the device is reset.
