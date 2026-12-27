@@ -83,5 +83,6 @@ DATA 2/
 src/DATA.zip
 build/
 build_switch/
+build_switch_dbg/
 .gigatool/
 bin/PerfOptions.ini

@@ -5,6 +5,20 @@
 
 ---
 
+## Текущий прогресс (`v0.5.23`)
+
+- **LP64-фиксы для New Game (до `v0.5.21`):** исправлены 21 баг переполнения кучи/inline-буфера в `IVP` (включая `IVP_OV_Element`), `star_sphere`, `cli_nebula`, `scroll_control`, `engine_light`, `common_sysmgr_timertable`, `nn_mission_vendor`, `nn_news`, `nn_navmap_panels`; расширены `ConnectionIndex`/`EngineIndex`/`AnimIndex` до `long`; добавлены `CliObjBaseTailOffset()` / `CliEQThrusterHpOffset()`. Временный трекер `--wrap=malloc` удалён. `StarSysEnter` проходит с 0 ошибками кучи и доходит до `SpawnPlayerShip` → `CliEngineSoundInit`.
+- **Меню, UI и ввод (`v0.5.22`–`v0.5.23`):**
+  - `rich_text_win.cpp`: формула NDC → экран в `BaseRichTextWin::EnsureSurface()` исправлена под OpenGL-проекцию `RPSDL` (текст в «Загрузках» и «Настройках» рисуется).
+  - `RPSDL.cpp`: исправлена `FRPSDL::GetDisplayModeEnum` под 24-байтную `FPipelineDisplayMode` (устранён вылет при открытии «Настроек»).
+  - `CMakeLists.txt` + `widescreen.h`: включён `FREELANCER_WIDESCREEN_SUPPORT` (Hor+ 16:9) и единая переменная `FL_SWITCH_VERSION` (`0.5.23`).
+  - `menu_enter_state.cpp` + `type_select.cpp`: 3 кнопки в главном меню Switch (**Новая игра**, **Загрузить игру**, **Настройки**) и вывод версии `v0.5.23` в правом нижнем углу.
+  - `common_rdlio.cpp`: добавлен лёгкий RDLX XML-парсер в `XMLReader::read_buffer` под `#ifdef FL_PORT` (фикс сырого `loc="center"/>` на кнопке «Главное меню»).
+  - `SwitchInput.*` + `input_manager.cpp`: скрытие стрелки курсора при касании сенсора и появление только от стика; перенос синхронизации тач-координат до `ReadBuffered()` и удаление двойного прибавления дельты (`accumDeltaX_/Y_`).
+- **Следующие шаги:** проверить `v0.5.23` на Switch (Hor+, `v0.5.23` в углу, кнопка «Главное меню», нажатие с первого раза), решить состав пунктов «Настроек», затем вернуться к отладке `New Game` (`FCliObj` 4-байтный tail padding в `CliEngineSoundInit` и оставшиеся LP64 placement-new предупреждения).
+
+---
+
 ## Этап 1 — Стабильность, жизненный цикл Switch и базовый вывод (`RPSDL`)
 
 ### T-001 — Исправить `SwitchOnAtExit`, вызов `SDL_Quit()` и буферизацию логов
