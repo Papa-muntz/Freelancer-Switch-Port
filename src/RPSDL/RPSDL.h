@@ -292,6 +292,7 @@ private:
     std::unordered_map<void*, FVertexBufferObj*> vertexBuffers_;
     std::unordered_map<void*, FIndexBufferObj*> indexBuffers_;
     std::unordered_map<void*, FTextureObj*> textures_;
+    uint32_t nextTexId_ = 1;
     std::vector<FVertexBufferObj*> transientLocks_;
     size_t transientLockCursor_ = 0;
     FIndexBufferObj scratchIb_;

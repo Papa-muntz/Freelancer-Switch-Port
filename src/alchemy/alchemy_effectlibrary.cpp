@@ -178,7 +178,7 @@ namespace AlchemyImpl
     {
         FFxEffectObject* const Effect = new FFxEffectObject();
         IFxEffectArchetype* Archetype = nullptr;
-        const unsigned long Hash = static_cast<unsigned long>(reinterpret_cast<std::uintptr_t>(Key));
+        const unsigned long Hash = static_cast<unsigned int>(reinterpret_cast<std::uintptr_t>(Key));
         if (FindByHash(Hash, &Archetype) != GR_OK)
         {
             if (Archetype != nullptr)
@@ -246,15 +246,35 @@ namespace AlchemyImpl
     // archetype. Its construction EH owns storage only until construction ends.
     GENRESULT DACOM_API FFxEffectLibrary::LoadAle(IFileSystem* Filesys)
     {
-        if (Filesys->OpenNode(kAleNodeName) == 0)
+#ifdef FL_PORT
+        static int s_aleDiag = 0;
+        const bool bDiag = (s_aleDiag < 3);
+        if (bDiag)
+            ++s_aleDiag;
+#endif
+        const int OpenNodeRes = Filesys->OpenNode(kAleNodeName);
+        if (OpenNodeRes == 0)
+        {
+#ifdef FL_PORT
+            if (bDiag)
+                std::fprintf(stderr, "[AleLoad] OpenNode=0\n");
+#endif
             return GR_ALE_LOAD_FAIL;
+        }
 
         FAleChunk Chunk;
-        Chunk.OpenChunk(Filesys, kAleNodeName, 0);
+        const bool bOpenChunkOk = Chunk.OpenChunk(Filesys, kAleNodeName, 0);
         unsigned long VersionBits = 0;
         long Count = 0;
-        if (Chunk.ReadBytes(&VersionBits, 4) < 0 || Chunk.ReadBytes(&Count, 4) < 0)
+        const int RbVer = Chunk.ReadBytes(&VersionBits, 4);
+        const int RbCnt = (RbVer < 0) ? -1 : Chunk.ReadBytes(&Count, 4);
+        if (RbVer < 0 || RbCnt < 0)
         {
+#ifdef FL_PORT
+            if (bDiag)
+                std::fprintf(stderr, "[AleLoad] OpenNode=%d OpenChunk=%d RbVer=%d RbCnt=%d\n",
+                             OpenNodeRes, bOpenChunkOk ? 1 : 0, RbVer, RbCnt);
+#endif
             Chunk.CloseChunk();
             return GR_ALE_LOAD_FAIL;
         }
@@ -265,6 +285,11 @@ namespace AlchemyImpl
         float Threshold;
         std::memcpy(&Threshold, &ThresholdBits, sizeof(Threshold));
 
+#ifdef FL_PORT
+        char FirstName[64] = {0};
+        unsigned long FirstHash = 0;
+        bool bHasFirst = false;
+#endif
         for (long Index = 0; Index < Count; ++Index)
         {
             FFxEffectArchetype* const Archetype = new (std::nothrow) FFxEffectArchetype();
@@ -313,10 +338,29 @@ namespace AlchemyImpl
                     break;
                 Archetype->AddRec8(&Rec);
             }
+#ifdef FL_PORT
+            unsigned long OutHash = 0;
+            InsertArchetype(Archetype, &OutHash);
+            if (!bHasFirst)
+            {
+                std::strncpy(FirstName, Name, sizeof(FirstName) - 1);
+                FirstHash = OutHash;
+                bHasFirst = true;
+            }
+#else
             InsertArchetype(Archetype, nullptr);
+#endif
             Archetype->Release();
         }
 
+#ifdef FL_PORT
+        if (bDiag)
+        {
+            std::fprintf(stderr, "[AleLoad] OpenNode=%d OpenChunk=%d count=%ld first='%s' hash=0x%lx totalEntries=%lu\n",
+                         OpenNodeRes, bOpenChunkOk ? 1 : 0, Count, FirstName, FirstHash, EntryCount_);
+            std::fflush(stderr);
+        }
+#endif
         Filesys->OpenNode(kAleLeaveNode);
         Chunk.CloseChunk();
         return GR_OK;

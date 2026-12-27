@@ -117,6 +117,7 @@ public:
     uint32_t ConsumeMenuActions();
     void ResetAllInputs();
     bool IsFlightFreeCursor() const { return flightFreeCursor_; }
+    bool IsCursorVisible() const { return cursorVisible_; }
 
     // Tuning
     void SetStickDeadzone(float dz) { deadzone_ = dz; }
@@ -145,6 +146,7 @@ private:
     int32_t accumDeltaY_ = 0;
     int32_t accumWheel_ = 0;
     bool buttons_[8]{};
+    bool cursorVisible_ = true;
     bool touchActive_ = false;
     int64_t activeFingerId_ = -1;
 

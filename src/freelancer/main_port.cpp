@@ -3,6 +3,7 @@
 #include "fl_vfs.h"
 
 #include <cstdio>
+#include <cstring>
 #include <fcntl.h>
 #include <string>
 #include <sys/stat.h>

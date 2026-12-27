@@ -2596,11 +2596,13 @@ void IVP_RealObjectConstructionTemplate::set_short_name(const char* Name)
         ShortNameTag[0] = 0;
         return;
     }
+#ifndef FL_PORT
     if (std::strlen(Name) > 8)
     {
         volatile int32_t* Trap = nullptr;
         *Trap = 0;
     }
+#endif
     std::strncpy(ShortNameTag, Name, 8);
 }
 

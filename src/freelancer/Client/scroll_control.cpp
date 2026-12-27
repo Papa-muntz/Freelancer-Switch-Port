@@ -973,7 +973,7 @@ void ScrollControl::Draw()
     unsigned long const Idle = G_NnPaletteArgb_679bb0;
     unsigned char const HotBytes[4] = {0xf5, 0xea, 0x52, 0xff};
     unsigned long Hot = 0;
-    memcpy(&Hot, HotBytes, sizeof(Hot));
+    memcpy(&Hot, HotBytes, sizeof(HotBytes));
     FSpaceCamera* const Camera = Win3DGetCamera();
 
     // 0x00582764..0x0058282c: the back plate -- the untinted pass unless back_no_mesh_render,

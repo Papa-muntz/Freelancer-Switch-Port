@@ -37,6 +37,9 @@ struct FStarGlowDesc
     unsigned Field48;        // +0x48
     unsigned char Field4C;   // +0x4c
     unsigned char Pad4D[3];
+#ifdef FL_PORT
+    void* ShapeSlot;
+#endif
 };
 #ifndef FL_PORT
 static_assert(sizeof(FStarGlowDesc) == 0x50, "star_glow desc 0x50");
@@ -46,6 +49,9 @@ static_assert(sizeof(FStarGlowDesc) == 0x50, "star_glow desc 0x50");
 struct FSunEffectBody
 {
     unsigned char Raw[0x30c];
+#ifdef FL_PORT
+    void* ShapeSlot;
+#endif
 };
 #ifndef FL_PORT
 static_assert(sizeof(FSunEffectBody) == 0x30c, "SunEffect body 0x30c");
@@ -56,6 +62,12 @@ static_assert(sizeof(FSunEffectBody) == 0x30c, "SunEffect body 0x30c");
 struct FStarFxChild40
 {
     unsigned char Raw[0x40];
+#ifdef FL_PORT
+    void* VecBegin;
+    void* VecEnd;
+    void* VecCap;
+    void* ShapeSlot;
+#endif
 };
 
 struct IObjInspect;

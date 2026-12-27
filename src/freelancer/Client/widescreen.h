@@ -50,6 +50,11 @@ inline double WidescreenEquivalentSurfaceWidth()
 // The desktop mode as the registry holds it (not the mode the game may have switched to).
 inline bool WidescreenGetDesktopSize(int* OutWidth, int* OutHeight)
 {
+#ifdef FL_PORT
+    if (OutWidth) *OutWidth = G_RenderSurfaceWidth > 0 ? static_cast<int>(G_RenderSurfaceWidth) : 1280;
+    if (OutHeight) *OutHeight = G_RenderSurfaceHeight > 0 ? static_cast<int>(G_RenderSurfaceHeight) : 720;
+    return true;
+#else
     DEVMODEA Desktop;
     memset(&Desktop, 0, sizeof(Desktop));
     Desktop.dmSize = sizeof(Desktop);
@@ -60,6 +65,7 @@ inline bool WidescreenGetDesktopSize(int* OutWidth, int* OutHeight)
     *OutWidth = static_cast<int>(Desktop.dmPelsWidth);
     *OutHeight = static_cast<int>(Desktop.dmPelsHeight);
     return true;
+#endif
 }
 
 #endif

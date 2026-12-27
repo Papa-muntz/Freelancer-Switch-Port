@@ -89,10 +89,19 @@ namespace
 
     // Every reader dereferences the companion without a test (0x004fda41, 0x004fdb3b,
     // 0x004fddc4, 0x004fe06b).
+    inline unsigned char const* CompanionTailBase(Archetype::ICliObj const* Comp)
+    {
+        if (Comp == nullptr)
+            return nullptr;
+        return reinterpret_cast<unsigned char const*>(Comp) +
+               (Archetype::CliObjBaseTailOffset() - 0x54u);
+    }
+
     FCliEQLightView const* CompanionAsLight(Archetype::ICliObj* Companion)
     {
         return reinterpret_cast<FCliEQLightView const*>(
-            reinterpret_cast<unsigned char const*>(Companion) + 0x54);
+            reinterpret_cast<unsigned char const*>(Companion) +
+            Archetype::CliObjBaseTailOffset());
     }
 
     struct FCliEquipGameLight;
@@ -1015,7 +1024,7 @@ namespace
         Archetype::ICliObj* const Comp = CliShieldGenCompanion(Equip);
         if (Comp == nullptr)
             return;
-        unsigned char const* const CompBytes = reinterpret_cast<unsigned char const*>(Comp);
+        unsigned char const* const CompBytes = CompanionTailBase(Comp);
         ID_String const* const Collapse = reinterpret_cast<ID_String const*>(CompBytes + 0x58);
         if (!Collapse->IsEmpty())
         {
@@ -1640,7 +1649,7 @@ namespace
         // 0x00529004..0x00529057: the companion (equipment +0xc, archetype +4; a null
         // equipment gives a null companion that is read anyway): cone angles +0x54 / +0x58 as
         // unsigned ints (zero-extended FILD qword) to float, cone outside volume +0x5c raw.
-        unsigned char const* const CompBytes = reinterpret_cast<unsigned char const*>(
+        unsigned char const* const CompBytes = CompanionTailBase(
             Wrapper->Equip != nullptr ? Wrapper->Equip->Arch->Companion : nullptr);
         float const ConeInner = static_cast<float>(
             static_cast<long long>(*reinterpret_cast<unsigned const*>(CompBytes + 0x54)));
@@ -1737,7 +1746,7 @@ namespace
         // 0x0052899d..0x005289ea: the companion (equipment +0xc, archetype +4; a null
         // equipment gives a null companion that is read anyway). trail +0x9c, when not
         // empty, through FUN_0040f080.
-        unsigned char const* const CompBytes = reinterpret_cast<unsigned char const*>(
+        unsigned char const* const CompBytes = CompanionTailBase(
             Wrapper->Equip != nullptr ? Wrapper->Equip->Arch->Companion : nullptr);
         FEffectArch* TrailArch = nullptr;
         FEffectArch* CruiseNpcArch = nullptr;
@@ -1952,8 +1961,7 @@ namespace
     {
         FClientGameobj* const Host = Wrapper->Host;
         long const Root = Host->get_index();
-        unsigned char* const Comp =
-            reinterpret_cast<unsigned char*>(Wrapper->Equip->EquipArch()->Companion);
+        unsigned char const* const Comp = CompanionTailBase(Wrapper->Equip->EquipArch()->Companion);
 
         FEffectArch* const LaneFx = FindEffectArch(reinterpret_cast<unsigned const*>(Comp + 0x84));
         if (LaneFx != nullptr)
@@ -2092,7 +2100,7 @@ namespace
             Identity.Rotation.D[0][0] = 1.0f;
             Identity.Rotation.D[1][1] = 1.0f;
             Identity.Rotation.D[2][2] = 1.0f;
-            unsigned char const* const Comp = reinterpret_cast<unsigned char const*>(
+            unsigned char const* const Comp = CompanionTailBase(
                 Equip != nullptr ? Equip->Arch->Companion : nullptr);
             long const Index = Host->get_index();
             FClientGameobj* const Owner = Host;
@@ -2168,7 +2176,7 @@ namespace
 
         // Each use re-reads the companion archetype: the equipment (+4) non-null ->
         // [[+4]+0xc]+4, else null -- and the +0x58 / +0x5c address is taken either way.
-        unsigned char const* const Comp = reinterpret_cast<unsigned char const*>(
+        unsigned char const* const Comp = CompanionTailBase(
             Wrapper->Equip != nullptr ? Wrapper->Equip->Arch->Companion : nullptr);
         // 0x0052f5a5..0x0052f5e3: operating_effect (+0x58) not empty -> FUN_0040f080 into
         // +0x30, FUN_0040e960(arch, 1).
@@ -2176,7 +2184,8 @@ namespace
         if (!Operating->IsEmpty())
         {
             Wrapper->OperatingEffect = FindEffectArch(&Operating->Id);
-            EffectArchAddRef(Wrapper->OperatingEffect, 1u);
+            if (Wrapper->OperatingEffect != nullptr)
+                EffectArchAddRef(Wrapper->OperatingEffect, 1u);
         }
         // 0x0052f5e8..0x0052f623: tractor_complete_snd (+0x5c) not empty -> FUN_0042ae40 into
         // +0x34, then its vtable +0xc (Acquire) with no test of the result.
@@ -2373,10 +2382,15 @@ namespace
 
         // 0x0052ec93..0x0052ecb3: the companion archetype ([[Equip+0xc]+4], no tests); its
         // hp_particles name (+0x58, a char pointer) empty -> done.
-        unsigned char const* const Comp =
-            reinterpret_cast<unsigned char const*>(Equip->Arch->Companion);
-        char const* const HpName = *reinterpret_cast<char const* const*>(Comp + 0x58);
-        if (HpName[0] == '\0')
+        Archetype::ICliObj const* const RawComp =
+            Equip != nullptr ? Equip->Arch->Companion : nullptr;
+        unsigned char const* const Comp = CompanionTailBase(RawComp);
+        char const* const HpName = RawComp != nullptr
+            ? *reinterpret_cast<char const* const*>(
+                  reinterpret_cast<unsigned char const*>(RawComp) +
+                  Archetype::CliEQThrusterHpOffset())
+            : nullptr;
+        if (HpName == nullptr || HpName[0] == '\0')
             return Wrapper;
         // 0x0052ecb9..0x0052ecc8: particles (+0x54, ID_String) empty -> done.
         ID_String const* const Particles = reinterpret_cast<ID_String const*>(Comp + 0x54);
@@ -2580,7 +2594,7 @@ namespace
 
         // 0x005325d2..0x00532610: the companion (a null equipment gives a null companion,
         // read anyway); an empty +0x54 or an unknown archetype (FUN_0042ae40) ends here.
-        unsigned char const* const Comp = reinterpret_cast<unsigned char const*>(
+        unsigned char const* const Comp = CompanionTailBase(
             Wrapper->Equip != nullptr ? Wrapper->Equip->Arch->Companion : nullptr);
         ID_String const* const SoundId = reinterpret_cast<ID_String const*>(Comp + 0x54);
         if (SoundId->IsEmpty())
@@ -2655,13 +2669,14 @@ namespace
         // 0x00527c7d..0x00527cc3: the companion's +0xa8 ID_String (a null equipment gives a
         // null companion, read anyway); not empty -> FUN_0040f080 into +0x5c and
         // FUN_0040e960 (EffectArch AddRef, argument 0) on it with no null test.
-        unsigned char const* const CompBytes = reinterpret_cast<unsigned char const*>(
+        unsigned char const* const CompBytes = CompanionTailBase(
             Wrapper->Equip != nullptr ? Wrapper->Equip->Arch->Companion : nullptr);
         ID_String const* const BackfireId = reinterpret_cast<ID_String const*>(CompBytes + 0xa8);
         if (!BackfireId->IsEmpty())
         {
             Wrapper->TrailEffect = FindEffectArch(&BackfireId->Id);
-            EffectArchAddRef(Wrapper->TrailEffect, 0);
+            if (Wrapper->TrailEffect != nullptr)
+                EffectArchAddRef(Wrapper->TrailEffect, 0);
         }
 
         // 0x00527cc8..0x00527cd1: FUN_00528980, FUN_00528f90.
@@ -2716,8 +2731,7 @@ namespace
             // FCOMP, TEST AH,0x41, JNZ skips the cap on <= / NaN. +0x30 set: slow down, floored
             // at 0 (DAT_005c7474) -- TEST AH,5, JP skips the floor on >= / NaN. The compare is
             // on the unrounded x87 value, the store (FST) is the float.
-            unsigned char const* const Comp =
-                reinterpret_cast<unsigned char const*>(Equip->Arch->Companion);
+            unsigned char const* const Comp = CompanionTailBase(Equip->Arch->Companion);
             float const SpinAccel = *reinterpret_cast<float const*>(Comp + 0xa8);
             float const SpinMax = *reinterpret_cast<float const*>(Comp + 0xac);
             double const Step = static_cast<double>(SpinAccel) * static_cast<double>(Dt);

@@ -33,6 +33,9 @@
 #include "../include/md5hash.h"      // MD5HASH_API: Server exports its implicit members like retail
 #include <windows.h>
 #include <mmsystem.h>
+#ifdef FL_PORT
+#include "fl_vfs.h"
+#endif
 #include <cstdlib>
 #include <cstring>
 #include <cstdio>
@@ -3519,7 +3522,13 @@ bool PlayerDB::create_restart_file(const char* AccountDir) {
     _makepath(TemplatePath, Drive, Dir, "NewPlayer.fl", nullptr);           // .text:06d537ed
 
     FSaveFileBuffer Template;                                               // .text:06d537f6
+#ifdef FL_PORT
+    char ResolvedTemplate[1024];
+    const char* OpenTemplatePath = VFS_ResolvePath(TemplatePath, ResolvedTemplate, sizeof(ResolvedTemplate)) ? ResolvedTemplate : TemplatePath;
+    Template.File = fopen(OpenTemplatePath, "r");
+#else
     Template.File = fopen(TemplatePath, "rt");                              // .text:06d5380d, .rdata:06d6b314
+#endif
     if (Template.File != nullptr) {
         // Retail reads into an uninitialised dword; zero here only so that a file
         // shorter than four bytes compares as neither magic (the ReadTail(0) arm).
@@ -3527,7 +3536,11 @@ bool PlayerDB::create_restart_file(const char* AccountDir) {
         fread(&Magic, 1, 4, Template.File);                                 // .text:06d5382a
         if (Magic == 0x31534c46u) {                                         // .text:06d5383c, "FLS1"
             Template.CloseFile();                                           // .text:06d53844 FUN_06d4eae0
+#ifdef FL_PORT
+            Template.File = fopen(OpenTemplatePath, "rb");
+#else
             Template.File = fopen(TemplatePath, "rb");                      // .text:06d53853, .rdata:06d6aea8
+#endif
             if (Template.File != nullptr) {
                 Template.ReadTail(4);                                       // .text:06d53866 FUN_06d48960
                 Template.Encode();                                          // .text:06d5386f FUN_06d48b60
@@ -3557,7 +3570,13 @@ bool PlayerDB::create_restart_file(const char* AccountDir) {
         char WorldPath[0x104];
         _makepath(WorldPath, nullptr, DataPath, g_InitialWorldPath, nullptr); // .text:06d53909
 
+#ifdef FL_PORT
+        char ResolvedWorld[1024];
+        const char* OpenWorldPath = VFS_ResolvePath(WorldPath, ResolvedWorld, sizeof(ResolvedWorld)) ? ResolvedWorld : WorldPath;
+        FILE* World = fopen(OpenWorldPath, "r");
+#else
         FILE* World = fopen(WorldPath, "rt");                               // .text:06d53915
+#endif
         if (World != nullptr) {
             char Block[0x200];
             size_t Got;

@@ -180,6 +180,11 @@ inline void* AsOpaqueDword(unsigned long Value)
     return (void*)Value;
 }
 
+inline void* AsOpaqueDword(long Value)
+{
+    return (void*)((ptrdiff_t)Value);
+}
+
 // The other direction: a dword a caller is carrying as void* going into one of the slots
 // engbase.h types as float (EvalPlayback's Time / Scale).
 inline float FloatFromOpaqueDword(void* Value)

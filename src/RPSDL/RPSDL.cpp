@@ -367,18 +367,18 @@ GENRESULT DACOM_API FRPSDL::GetDisplayModeCount(unsigned int* Out) {
 GENRESULT DACOM_API FRPSDL::GetDisplayModeEnum(unsigned int Index, void* Out) {
     if (!Out) return GR_INVALID_PARMS;
     int* dwords = static_cast<int*>(Out);
-    std::memset(dwords, 0, 40);
+    std::memset(dwords, 0, 24);
+    dwords[0] = static_cast<int>(Index);
     if (Index == 0) {
-        dwords[0] = 1280;
-        dwords[1] = 720;
-        dwords[2] = 32;
-        dwords[3] = 60;
+        dwords[1] = 1280;
+        dwords[2] = 720;
     } else {
-        dwords[0] = 800;
-        dwords[1] = 600;
-        dwords[2] = 32;
-        dwords[3] = 60;
+        dwords[1] = 800;
+        dwords[2] = 600;
     }
+    dwords[3] = 60;
+    dwords[4] = 8; // X8R8G8B8 (32 bpp in G_PixelFormatDescs)
+    dwords[5] = 0;
     return GR_OK;
 }
 
@@ -934,8 +934,10 @@ GENRESULT DACOM_API FRPSDL::CreateTexture(int Width, int Height, unsigned int* F
     tex->mipCount = Levels > 0 ? static_cast<int>(Levels) : 1;
     tex->rgba.assign(static_cast<size_t>(Width) * Height * 4, 255);
     tex->dirty = true;
-    textures_[tex] = tex;
-    *OutHandle = tex;
+    void* handle = reinterpret_cast<void*>(static_cast<uintptr_t>(nextTexId_++));
+    if (nextTexId_ == 0) nextTexId_ = 1;
+    textures_[handle] = tex;
+    *OutHandle = handle;
     return GR_OK;
 }
 
@@ -1148,7 +1150,20 @@ GENRESULT DACOM_API FRPSDL::SetRenderState(D3DRENDERSTATETYPE State, int Value) 
 GENRESULT DACOM_API FRPSDL::GetRenderState(D3DRENDERSTATETYPE State, int* Out) {
     if (!Out) return GR_INVALID_PARMS;
     auto it = renderStates_.find(State);
-    *Out = (it != renderStates_.end()) ? static_cast<int>(it->second) : 0;
+    if (it != renderStates_.end()) {
+        *Out = static_cast<int>(it->second);
+        return GR_OK;
+    }
+    switch (State) {
+    case D3DRS_ZENABLE:      *Out = 1; break;
+    case D3DRS_ZWRITEENABLE: *Out = 1; break;
+    case D3DRS_ZFUNC:        *Out = 4; break; // D3DCMP_LESSEQUAL
+    case D3DRS_CULLMODE:     *Out = 3; break; // D3DCULL_CCW
+    case D3DRS_LIGHTING:     *Out = 1; break;
+    case D3DRS_SRCBLEND:     *Out = 2; break; // D3DBLEND_ONE
+    case D3DRS_DESTBLEND:    *Out = 1; break; // D3DBLEND_ZERO
+    default:                 *Out = 0; break;
+    }
     return GR_OK;
 }
 
@@ -1771,7 +1786,9 @@ GENRESULT DACOM_API FRPSDL::LoadTexture(IFileSystem* FileSystem, const char* Pat
                       &fmt, static_cast<unsigned int>(info.MipLevels), 0, &handle) < 0) {
         return GR_GENERIC;
     }
-    auto* tex = static_cast<FTextureObj*>(handle);
+    auto tit = textures_.find(handle);
+    if (tit == textures_.end()) return GR_GENERIC;
+    FTextureObj* tex = tit->second;
     tex->rgba = std::move(decoded.rgba);
     tex->dirty = true;
     *OutHandle = tex;

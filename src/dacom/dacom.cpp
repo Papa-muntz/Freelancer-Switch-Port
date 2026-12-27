@@ -7,6 +7,9 @@
 #include "dacom.h"
 #include "luaprofile.h"
 #include "msvcrt_compat.h"
+#ifdef FL_PORT
+#include "fl_vfs.h"
+#endif
 
 #include <cctype>
 #include <cstdarg>
@@ -354,7 +357,13 @@ namespace
         {
             delete[] Buffer;
             Buffer = nullptr;
+#ifdef FL_PORT
+            char ResolvedPath[1024];
+            const char* OpenPath = (Path && VFS_ResolvePath(Path, ResolvedPath, sizeof(ResolvedPath))) ? ResolvedPath : Path;
+            FILE* File = OpenPath ? fopen(OpenPath, "rb") : nullptr;
+#else
             FILE* File = fopen(Path, "rb");
+#endif
             if (File == nullptr)
             {
                 Reset();

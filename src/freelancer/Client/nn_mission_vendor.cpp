@@ -411,7 +411,7 @@ bool NnMissionVendor::Create(Win3D* NewParent, void* Data)
     // 0x0048c347..0x0048c3b8
     DrawLayer = 0x64;
     IconPathCount = 7;
-    IconPaths = static_cast<char const**>(::operator new(0x1c));
+    IconPaths = static_cast<char const**>(::operator new(7 * sizeof(char const*)));
     for (int Index = 0; Index < 7; ++Index)
         IconPaths[Index] = kMissionIconMeshes[Index];
 

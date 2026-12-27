@@ -756,6 +756,10 @@ namespace
     // FUN_0041f150 0x0041f30a..0x0041f6e4: animate and draw the cursor in use.
     void DrawCursor()
     {
+#ifdef FL_PORT
+        if (!flinput::SwitchInput::Instance().IsCursorVisible())
+            return;
+#endif
         if (G_MouseCursorDrawFlag == 0)
             return;
 
@@ -1089,9 +1093,33 @@ void MouseFrameUpdate()
         if ((G_Mouse.Flags & kMouseNeedsPoll) != 0)
             G_Mouse.Device->Poll();
 
-        int const StartX = G_CursorX;
-        int const StartY = G_CursorY;
+        int StartX = G_CursorX;
+        int StartY = G_CursorY;
         int const StartZ = G_CursorZ;
+
+#ifdef FL_PORT
+        bool bTouchMoved = false;
+        {
+            auto& sw = flinput::SwitchInput::Instance();
+            if (sw.GetLastSource() == flinput::InputSource::Touch)
+            {
+                (void)sw.ConsumeMouseDeltaX();
+                (void)sw.ConsumeMouseDeltaY();
+                int const TouchX = sw.GetCursorX();
+                int const TouchY = sw.GetCursorY();
+                if (TouchX != G_CursorX || TouchY != G_CursorY)
+                {
+                    G_CursorX = TouchX;
+                    G_CursorY = TouchY;
+                    bTouchMoved = true;
+                    G_Mouse.bMoved = true;
+                    QueueMoveEvent();
+                    StartX = G_CursorX;
+                    StartY = G_CursorY;
+                }
+            }
+        }
+#endif
 
         // 0x0041f218..0x0041f26c: buffered mode reads the buffer (its result lands in bit 2 for
         // a moment) and then the immediate state; otherwise the buffer when there is one, else
@@ -1115,17 +1143,6 @@ void MouseFrameUpdate()
         G_Mouse.Flags = static_cast<unsigned char>((G_Mouse.Flags & ~kMouseAcquired) |
                                                    (bRead ? kMouseAcquired : 0));
 
-#ifdef FL_PORT
-        {
-            auto& sw = flinput::SwitchInput::Instance();
-            if (sw.GetLastSource() == flinput::InputSource::Touch)
-            {
-                G_CursorX = sw.GetCursorX();
-                G_CursorY = sw.GetCursorY();
-            }
-        }
-#endif
-
         int const Dx = G_CursorX - StartX;
         int const Dy = G_CursorY - StartY;
         int Wheel = G_CursorZ - StartZ;
@@ -1136,7 +1153,12 @@ void MouseFrameUpdate()
         if (Dx == 0 && Dy == 0)
 #endif
         {
+#ifdef FL_PORT
+            if (!bTouchMoved)
+                G_Mouse.bMoved = false;
+#else
             G_Mouse.bMoved = false;
+#endif
         }
         else
         {

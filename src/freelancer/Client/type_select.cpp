@@ -51,6 +51,12 @@ namespace
     float const kColumnStepY = 0.0822000017f; // DAT_005e28c4
     float const kColumnZ = -1.0f;           // DAT_005c7500
 
+#ifdef __SWITCH__
+    unsigned const kMainColumnCount = 3;
+#else
+    unsigned const kMainColumnCount = 5;
+#endif
+
     // Button i's slide position for the current AnimTime (0x00566612..0x005666d9, the same
     // body again at 0x00566772..0x00566837 for the slide-out).
     void PlaceColumnButton(TypeSelect* Self, unsigned Index)
@@ -77,7 +83,8 @@ namespace
             StaticOffset[0] = static_cast<float>(Offset + Self->AnimTime);
         }
         Self->Buttons[Index].SetPosition(Position);   // slot 5
-        Self->Statics[Index]->SetPosition(StaticOffset); // slot 5
+        if (Self->Statics[Index] != nullptr)
+            Self->Statics[Index]->SetPosition(StaticOffset); // slot 5
     }
 
     TypeSelect G_TypeSelect; // DAT_0067b780
@@ -209,6 +216,7 @@ bool TypeSelect::Create(Win3D* NewParent, void* /*Data*/)
     Win3DRegister(this);
     Flags = static_cast<unsigned char>((Flags & 0xfb) | kWin3DActive | kWin3DVisible);
 
+#ifndef __SWITCH__
     if (SensApi == nullptr)
     {
         // 0x00566939..0x005669dd: DllGetVersion of shdocvw.dll, inlined.
@@ -291,6 +299,9 @@ bool TypeSelect::Create(Win3D* NewParent, void* /*Data*/)
 
     // 0x00566a4f..0x00566aa7.
     Buttons[2].bUsePalette = ProbeMultiplayerAvailable(); // +0x34a
+#else
+    Buttons[2].bUsePalette = 1;
+#endif
     PollIntervalMs = 1000;
     LastPollMs = timeGetTime();
     return true;
@@ -345,12 +356,14 @@ void TypeSelect::Update()
     // FUN_00566510.
     Win3D::Update(); // FUN_005a17b0 inlined, 0x0056651e..0x00566548
 
+#ifndef __SWITCH__
     unsigned const Now = timeGetTime();
     if (Now - LastPollMs > PollIntervalMs)
     {
         Buttons[2].bUsePalette = ProbeMultiplayerAvailable(); // +0x34a
         LastPollMs = Now;
     }
+#endif
 
     // 0x005665a9: FCOMP 1.0 / TEST AH,0x41 / JP -- above 1.0 (or unordered) only a running
     // slide-out continues; otherwise a running slide-out continues and an idle column slides
@@ -366,7 +379,7 @@ void TypeSelect::Update()
         if (Dt > 0.5)
             Dt = 0.5;
         AnimTime = Dt * 1.5 + AnimTime;
-        for (unsigned Index = 0; Index < 5; ++Index)
+        for (unsigned Index = 0; Index < kMainColumnCount; ++Index)
             PlaceColumnButton(this, Index);
 
         // 0x005666f9: the swish while -0.8 < AnimTime < -0.1 (DAT_005d5078 / DAT_005d5070).
@@ -379,7 +392,7 @@ void TypeSelect::Update()
 
     // 0x00566741: slide-out, dt uncapped.
     AnimTime = AnimTime - GetClientFrameTimeCapped() * 1.5;
-    for (unsigned Index = 0; Index < 5; ++Index)
+    for (unsigned Index = 0; Index < kMainColumnCount; ++Index)
         PlaceColumnButton(this, Index);
 
     // 0x0056685a: the swish while -0.4 < AnimTime < 0.0 (DAT_005e28b8 / DAT_005c8ba8).
@@ -391,10 +404,11 @@ void TypeSelect::Update()
     if (!(AnimTime <= -0.90000000000000002))
         return;
     Phase = Phase + 1;
-    for (unsigned Index = 0; Index < 5; ++Index)
+    for (unsigned Index = 0; Index < kMainColumnCount; ++Index)
     {
         Buttons[Index].Flags = static_cast<unsigned char>(Buttons[Index].Flags & 0xfc);
-        Statics[Index]->Flags = static_cast<unsigned char>(Statics[Index]->Flags & 0xfc);
+        if (Statics[Index] != nullptr)
+            Statics[Index]->Flags = static_cast<unsigned char>(Statics[Index]->Flags & 0xfc);
     }
     if (Phase >= 2)
     {

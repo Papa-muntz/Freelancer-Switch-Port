@@ -80,6 +80,10 @@ bool SpawnWorldSolarFromObjectSection(INI_Reader& Reader)
     // is. Parms.ObjDb (+0x04) is set to PTR_DAT_00613ed0 before that test.
     Archetype::Solar* OutArch = nullptr;
     CSolar::ReadObj(Reader, OutArch, Parms);
+#ifdef FL_PORT
+    std::fprintf(stderr, "[SolarSpawn] ReadObj done arch=%d\n", OutArch != nullptr ? 1 : 0);
+    std::fflush(stderr);
+#endif
     Parms.ObjDb = GetClientObjDb();
     if (OutArch == nullptr)
     {
@@ -88,6 +92,10 @@ bool SpawnWorldSolarFromObjectSection(INI_Reader& Reader)
     }
 
     // 0x00548b5d..0x00548b5f: the archetype's vt+0x0c, Archetype::Root::load.
+#ifdef FL_PORT
+    std::fprintf(stderr, "[SolarSpawn] OutArch->load()\n");
+    std::fflush(stderr);
+#endif
     OutArch->load();
 
     // 0x00548b62..0x00548bf2: operator new(0x208) + the solar gameobj constructor. Retail has
@@ -95,6 +103,10 @@ bool SpawnWorldSolarFromObjectSection(INI_Reader& Reader)
     FClientGameobj* const Go = ClientGameobj_CreateSolar();
 
     // Slot 90 returns nothing; retail FUN_00548a20 (0x00548c03) goes on without a check.
+#ifdef FL_PORT
+    std::fprintf(stderr, "[SolarSpawn] Go->create(OutArch)\n");
+    std::fflush(stderr);
+#endif
     Go->create(OutArch);
 
     // 0x00548c09..0x00548c33: the object (+0x10) narrowed to a CSolar by
@@ -104,9 +116,17 @@ bool SpawnWorldSolarFromObjectSection(INI_Reader& Reader)
         (Obj != nullptr && (static_cast<unsigned>(Obj->ObjectClass) & 0x303u) == 0x303u)
             ? static_cast<CSolar*>(Obj)
             : nullptr;
+#ifdef FL_PORT
+    std::fprintf(stderr, "[SolarSpawn] Solar->init(Parms)\n");
+    std::fflush(stderr);
+#endif
     Solar->init(Parms);
 
     // 0x00548c39..0x00548c44: the archetype's companion (+0x04) vt+0x20 Load(1), no null test.
+#ifdef FL_PORT
+    std::fprintf(stderr, "[SolarSpawn] OutArch->Companion->Load(1)\n");
+    std::fflush(stderr);
+#endif
     OutArch->Companion->Load(1);
 
     // 0x00548c47..0x00548c61: FUN_004252d0(&equipment, 1), then FUN_00425480(get_index()).
@@ -116,12 +136,24 @@ bool SpawnWorldSolarFromObjectSection(INI_Reader& Reader)
     // 0x00548c69..0x00548c7c: back to the section start, then the client half FUN_005485c0
     // (ring / burn_color / dock_script / voice / jump_effect / star, then the nebula).
     Reader.set_state(SectionStart);
+#ifdef FL_PORT
+    std::fprintf(stderr, "[SolarSpawn] ReadIni(Reader)\n");
+    std::fflush(stderr);
+#endif
     static_cast<FClientSolarGameobj*>(Go)->ReadIni(Reader);
 
+#ifdef FL_PORT
+    std::fprintf(stderr, "[SolarSpawn] RegisterGameobj\n");
+    std::fflush(stderr);
+#endif
     ClientObjDb_RegisterGameobj(Go); // 0x00548c83: FUN_00540c30(Go, 0)
 
     // 0x00548c88..0x00548c8f: Archetype::Root::Release; ~CreateParms follows, return true.
     OutArch->Release();
+#ifdef FL_PORT
+    std::fprintf(stderr, "[SolarSpawn] done\n");
+    std::fflush(stderr);
+#endif
     return true;
 }
 

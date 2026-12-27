@@ -216,7 +216,7 @@ namespace
     {
         SystemManagerTimerListNode* Next;  // +0x00
         SystemManagerTimerListNode* Prev;  // +0x04
-        unsigned char Watcher[8];          // +0x08, BaseWatcher-sized payload
+        alignas(BaseWatcher) unsigned char Watcher[sizeof(BaseWatcher)]; // +0x08, BaseWatcher-sized payload
     };
 }
 

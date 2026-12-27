@@ -802,6 +802,15 @@ void BaseRichTextWin::EnsureSurface()
     double const XD = static_cast<double>(ViewX);
     float const HeightF = static_cast<float>(ViewH);
     float const YF = static_cast<float>(ViewY);
+#ifdef FL_PORT
+    int const Left = static_cast<int>((1.0 + NdcX0) * WidthD * 0.5 + XD);
+    ScreenRect[0] = Left;
+    int const Top = static_cast<int>((1.0 - static_cast<double>(NdcY0)) * HeightF * 0.5 + YF);
+    ScreenRect[1] = Top;
+    int const Right = static_cast<int>((1.0 + NdcX1) * WidthD * 0.5 + XD);
+    ScreenRect[2] = Right;
+    int const Bottom = static_cast<int>((1.0 - static_cast<double>(NdcY1)) * HeightF * 0.5 + YF);
+#else
     int const Left = static_cast<int>((1.0 - NdcX0) * WidthD * 0.5 + XD);
     ScreenRect[0] = Left;
     int const Top = static_cast<int>((static_cast<double>(NdcY0) + 1.0) * HeightF * 0.5 + YF);
@@ -809,6 +818,7 @@ void BaseRichTextWin::EnsureSurface()
     int const Right = static_cast<int>((1.0 - NdcX1) * WidthD * 0.5 + XD);
     ScreenRect[2] = Right;
     int const Bottom = static_cast<int>((static_cast<double>(NdcY1) + 1.0) * HeightF * 0.5 + YF);
+#endif
 
     int const OldPixelWidth = PixelWidth;
     int const OldPixelHeight = PixelHeight;

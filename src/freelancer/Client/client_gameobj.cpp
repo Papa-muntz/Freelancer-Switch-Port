@@ -1921,7 +1921,15 @@ void FClientSolarGameobj::Slot170()
     // FUN_00547850 (bare RET). 0x00547853: EquippedObj's slot 92 (FUN_00533e10), called
     // directly; 0x00547858..0x0054786d: the nebula at get_position (vt+0) into +0x38 and its
     // fog factor into +0x3c (FUN_005553b0, no hint).
+#ifdef FL_PORT
+    std::fprintf(stderr, "[ReadIni] Slot170\n");
+    std::fflush(stderr);
+#endif
     FClientEquippedObj::Slot170();
+#ifdef FL_PORT
+    std::fprintf(stderr, "[ReadIni] StarSysFindNebula\n");
+    std::fflush(stderr);
+#endif
     FNebulaEffect* const Nebula =
         StarSysFindNebula(&get_position(), reinterpret_cast<float*>(&DrawStateB), nullptr);
     DrawStateA = reinterpret_cast<uintptr_t>(Nebula);
@@ -2176,6 +2184,10 @@ void FClientSolarGameobj::ReadIni(INI_Reader& Reader)
     // FUN_005485c0 (thiscall, RET 4).
     // 0x005485ca: the EquippedObj body FUN_00533e10, called directly (not the solar's own
     // slot 92).
+#ifdef FL_PORT
+    std::fprintf(stderr, "[ReadIni] Slot170\n");
+    std::fflush(stderr);
+#endif
     FClientEquippedObj::Slot170();
 
     // 0x005485d8..0x00548862: every value of the (rewound) section; the first key that matches
@@ -2233,12 +2245,21 @@ void FClientSolarGameobj::ReadIni(INI_Reader& Reader)
             char Path[0x104];
             GetFileSysPath(Path, "solar\\stararch.ini", DALib::Data);
             using FStarLoad = int(__thiscall*)(FStarSphere*, char const*, char const*);
-            Field_0xe4->Load(Path, Reader.get_value_string());
+            char const* const StarName = Reader.get_value_string();
+#ifdef FL_PORT
+            std::fprintf(stderr, "[ReadIni] star='%s'\n", StarName ? StarName : "(null)");
+            std::fflush(stderr);
+#endif
+            Field_0xe4->Load(Path, StarName);
         }
     }
 
     // 0x0054886a..0x00548880: the nebula at the solar's position into +0x38, its fog factor
     // into +0x3c (FUN_005553b0, no hint).
+#ifdef FL_PORT
+    std::fprintf(stderr, "[ReadIni] StarSysFindNebula\n");
+    std::fflush(stderr);
+#endif
     FNebulaEffect* const Nebula =
         StarSysFindNebula(&get_position(), reinterpret_cast<float*>(&DrawStateB), nullptr);
     DrawStateA = reinterpret_cast<uintptr_t>(Nebula);
@@ -2499,7 +2520,7 @@ namespace
         if (Arch->SndEffect != nullptr)
             Companion[1] = CreateClientSoundSource3D();
         if (Arch->LgtRadius > 0.0f)
-            Companion[3] = GameLightConstruct(static_cast<FGameLight*>(GameLightHeapAlloc(0x12c)));
+            Companion[3] = GameLightConstruct(static_cast<FGameLight*>(GameLightHeapAlloc(sizeof(FGameLight))));
 
         if (Companion[2] != nullptr)
             ParticleEffectAttach(static_cast<FParticleEffect*>(Companion[2]), Go, EngineIndex,
@@ -2812,6 +2833,10 @@ bool FClientShipGameobj::find(unsigned const& Id)
 void FClientShipGameobj::Slot170()
 {
     // FUN_005447b0 (RET 0).
+#ifdef FL_PORT
+    std::fprintf(stderr, "[ReadIni] Slot170\n");
+    std::fflush(stderr);
+#endif
     FClientEquippedObj::Slot170();                                             // 0x005447b4
     Field_0x18c = static_cast<unsigned char>(Field_0x18c & 0xfcu);             // 0x005447c6
     // 0x005447c2..0x005447cc: the jump state back to 0 (FUN_005437d0).
@@ -5205,6 +5230,10 @@ void FClientLootGameobj::Slot170()
         }
     }
     // 0x0053e677..0x0053e68c: FUN_005553b0(&get_position(), &DrawStateB, 0) into DrawStateA.
+#ifdef FL_PORT
+    std::fprintf(stderr, "[ReadIni] StarSysFindNebula\n");
+    std::fflush(stderr);
+#endif
     FNebulaEffect* const Nebula =
         StarSysFindNebula(&get_position(), reinterpret_cast<float*>(&DrawStateB), nullptr);
     DrawStateA = reinterpret_cast<uintptr_t>(Nebula);

@@ -379,7 +379,7 @@ protected:
 
 public:
     CacheString HardpointName;        // +0x20
-    int ConnectionIndex;              // +0x24  -1
+    long ConnectionIndex;             // +0x24  -1
 };
 
 #ifndef FL_PORT
@@ -957,7 +957,7 @@ public:
     // Listing barrel 0x34: hp instance, HardpointInfo 3x3 @ +0x04, pos @ +0x28.
     struct Barrel
     {
-        int EngineIndex;              // +0x00  -1 unused
+        long EngineIndex;             // +0x00  -1 unused
         Matrix Orient;                // +0x04
         Vector Position;              // +0x28
     };
@@ -1038,7 +1038,7 @@ public:
         void Bind(CEGun* NewOwner, long Instance);
 
         CEGun* Owner;                     // +0x04
-        int EngineIndex;                  // +0x08  -1 none
+        long EngineIndex;                 // +0x08  -1 none
         // +0x0c: 1 = the joint has a limited range, so the angle delta is used as-is; cleared by
         // Bind when |min-max| >= 2pi (a full-rotation joint), which makes Tick wrap the delta
         // into (-pi, pi].

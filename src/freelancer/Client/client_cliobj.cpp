@@ -4813,4 +4813,14 @@ namespace Archetype
             Related = DALib::Engine->GetRelatedInstance(Instance, 1, Related);
         }
     }
+
+    size_t CliObjBaseTailOffset()
+    {
+        return sizeof(FCliObj);
+    }
+
+    size_t CliEQThrusterHpOffset()
+    {
+        return offsetof(FCliEQThruster, HpParticles);
+    }
 }

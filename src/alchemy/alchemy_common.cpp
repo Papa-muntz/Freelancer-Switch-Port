@@ -127,15 +127,15 @@ namespace AlchemyImpl
         if (Name == nullptr)
             return 0;
         EnsureCrc32Table();
-        unsigned long Crc = 0xFFFFFFFF;
+        unsigned int Crc = 0xFFFFFFFFu;
         const unsigned char* Bytes = reinterpret_cast<const unsigned char*>(Name);
         while (*Bytes != 0)
         {
-            const unsigned long Mix = static_cast<unsigned long>(*Bytes) ^ (Crc & 0xFF);
-            Crc = (Crc >> 8) ^ G_Crc32Table[Mix];
+            const unsigned int Mix = static_cast<unsigned int>(*Bytes) ^ (Crc & 0xFFu);
+            Crc = (Crc >> 8) ^ static_cast<unsigned int>(G_Crc32Table[Mix]);
             Bytes += 1;
         }
-        return ~Crc;
+        return static_cast<unsigned long>(~Crc);
     }
 
     // The eleven raw slot calls left in this module all reach interfaces this port does not
@@ -1044,10 +1044,8 @@ namespace AlchemyImpl
         Pool->FreeCount -= 1;
         UnlinkPoolNode(&Pool->FreeHead, &Pool->FreeTail, Node);
         AppendPoolNode(&Pool->UsedHead, &Pool->UsedTail, Node);
-        const unsigned long LinkOffset = static_cast<unsigned long>(
-            reinterpret_cast<std::uintptr_t>(Node) -
-            reinterpret_cast<std::uintptr_t>(Pool->FreeNodes));
-        const unsigned long ItemOffset = (LinkOffset >> 3) * Pool->Stride;
+        const unsigned long Index = static_cast<unsigned long>(Node - Pool->FreeNodes);
+        const unsigned long ItemOffset = Index * Pool->Stride;
         return reinterpret_cast<void*>(reinterpret_cast<std::uintptr_t>(Pool->Items) +
                                        ItemOffset);
     }
@@ -2353,7 +2351,7 @@ namespace AlchemyImpl
         }
         else if (Kind == 2 || Kind == 3)
         {
-            unsigned long Value;
+            unsigned long Value = 0;
             if (Chunk->ReadBytes(&Value, 4) < 0)
                 return;
             if (Kind == 2)
@@ -2376,9 +2374,10 @@ namespace AlchemyImpl
         }
         else if (Kind == 0x104)
         {
-            unsigned long Pair[2];
-            if (Chunk->ReadBytes(Pair, 8) < 0)
+            unsigned int RawPair[2] = {0, 0};
+            if (Chunk->ReadBytes(RawPair, 8) < 0)
                 return;
+            unsigned long Pair[2] = {RawPair[0], RawPair[1]};
             Set->SetPropPair(Hash, Pair);
         }
         else if (Kind == 0x100)

@@ -428,7 +428,7 @@ bool ClientMeshLoadFromPath(FClientMeshHolder* Holder, char const* RelPath,
         // Archetype::Load(Fs, &handle, holder +0x10) on both branches; the handle lands in
         // retail's own RelPath argument slot.
         long LoadedHandle = -1;
-        int* const AnimIndex = reinterpret_cast<int*>(&Holder->AnimOrArchIndex);
+        long* const AnimIndex = &Holder->AnimOrArchIndex;
         if (bRegisterCache)
         {
             // 0x0059eda9..0x0059ee54: a loaded handle is kept -- appended to the model cache
@@ -504,7 +504,7 @@ bool Win3DModelCachePreload(char const* Path, char const* AuxPath)
 
         // 0x0059eadc..0x0059eb08: Archetype::Load(Fs, &handle, &anim) with anim = -1.
         long LoadedHandle = -1;
-        int AnimIndex = -1;
+        long AnimIndex = -1;
         if (Archetype::Load(Filesys, &LoadedHandle, &AnimIndex))
         {
             void* const Loaded = reinterpret_cast<void*>(static_cast<ptrdiff_t>(LoadedHandle));

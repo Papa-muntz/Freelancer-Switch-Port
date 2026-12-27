@@ -33,6 +33,9 @@
 #include "../include/common_net.h"             // IsMPServer
 #include "../include/common_universe.h"
 #include "../include/common_archetype.h"
+#ifdef FL_PORT
+#include "fl_vfs.h"
+#endif
 #include "../include/common_cobject.h"         // SubObjectID::EquipIdMaker
 #include "../include/common_goods.h"           // Loadout::ReadEquipLine / ReadCargoLine
 #include "../include/common_ini.h"             // INI_Reader, StringAlloc, RefreshLoadingProgress
@@ -1144,13 +1147,23 @@ bool __cdecl PlayerData_CreateNewCharacter(PlayerData& Slot, SCreateCharacterInf
             // .text:06d4ba97 -- fopen "rt", then the same FLS1 / FLSG / plain
             // three-way FUN_06d47120 uses.
             bool bOpened = false;
+#ifdef FL_PORT
+            char ResolvedTemplate[1024];
+            const char* OpenTemplatePath = VFS_ResolvePath(TemplatePath, ResolvedTemplate, sizeof(ResolvedTemplate)) ? ResolvedTemplate : TemplatePath;
+            Template.File = fopen(OpenTemplatePath, "r");
+#else
             Template.File = fopen(TemplatePath, "rt");
+#endif
             if (Template.File != nullptr) {
                 char Magic[4] = { 0, 0, 0, 0 };
                 fread(Magic, 1, 4, Template.File);
                 if (memcmp(Magic, Server_FLS1Magic, 4) == 0) {
                     fclose(Template.File);               // .text:06d4bae3
+#ifdef FL_PORT
+                    Template.File = fopen(OpenTemplatePath, "rb");
+#else
                     Template.File = fopen(TemplatePath, "rb");
+#endif
                     if (Template.File != nullptr) {
                         Template.ReadTail(4);         // FUN_06d48960
                         Template.Encode();            // FUN_06d48b60

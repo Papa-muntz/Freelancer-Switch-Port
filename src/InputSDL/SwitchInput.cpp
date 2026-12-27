@@ -241,6 +241,7 @@ bool SwitchInput::ProcessSdlEvent(const SDL_Event& ev) {
     // --- Touchscreen (Nintendo Switch handheld mode & Menu UI) ---
     case SDL_FINGERDOWN: {
         lastSource_ = InputSource::Touch;
+        cursorVisible_ = false;
         touchActive_ = true;
         activeFingerId_ = ev.tfinger.fingerId;
         int32_t nx = static_cast<int32_t>(std::lround(ev.tfinger.x * static_cast<float>(winW_)));
@@ -248,8 +249,6 @@ bool SwitchInput::ProcessSdlEvent(const SDL_Event& ev) {
         int32_t dx = nx - cursorX_;
         int32_t dy = ny - cursorY_;
         SetCursorPos(nx, ny);
-        accumDeltaX_ += dx;
-        accumDeltaY_ += dy;
         PushPointerEvent({PointerEvent::Type::Move, cursorX_, cursorY_, dx, dy, 0, 0, InputSource::Touch});
         if (!buttons_[0]) {
             buttons_[0] = true;
@@ -263,14 +262,13 @@ bool SwitchInput::ProcessSdlEvent(const SDL_Event& ev) {
     case SDL_FINGERMOTION: {
         if (!touchActive_ || ev.tfinger.fingerId == activeFingerId_) {
             lastSource_ = InputSource::Touch;
+            cursorVisible_ = false;
             int32_t nx = static_cast<int32_t>(std::lround(ev.tfinger.x * static_cast<float>(winW_)));
             int32_t ny = static_cast<int32_t>(std::lround(ev.tfinger.y * static_cast<float>(winH_)));
             int32_t dx = nx - cursorX_;
             int32_t dy = ny - cursorY_;
             if (dx != 0 || dy != 0) {
                 SetCursorPos(nx, ny);
-                accumDeltaX_ += dx;
-                accumDeltaY_ += dy;
                 PushPointerEvent({PointerEvent::Type::Move, cursorX_, cursorY_, dx, dy, 0, 0, InputSource::Touch});
             }
         }
@@ -295,6 +293,7 @@ bool SwitchInput::ProcessSdlEvent(const SDL_Event& ev) {
     // --- Desktop Mouse (macOS/Linux dev & hybrid testing) ---
     case SDL_MOUSEMOTION: {
         lastSource_ = InputSource::MouseKeyboard;
+        cursorVisible_ = true;
         SetCursorPos(ev.motion.x, ev.motion.y);
         accumDeltaX_ += ev.motion.xrel;
         accumDeltaY_ += ev.motion.yrel;
@@ -328,16 +327,41 @@ bool SwitchInput::ProcessSdlEvent(const SDL_Event& ev) {
 
     // --- Gamepad (Nintendo Switch Joy-Con / Pro Controller) ---
     case SDL_CONTROLLERAXISMOTION: {
-        lastSource_ = InputSource::Gamepad;
         float val = ApplyDeadzone(ev.caxis.value);
         switch (ev.caxis.axis) {
-        case SDL_CONTROLLER_AXIS_LEFTX:  rawLeftX_ = val; break;
-        case SDL_CONTROLLER_AXIS_LEFTY:  rawLeftY_ = val; break;
-        case SDL_CONTROLLER_AXIS_RIGHTX: rawRightX_ = val; break;
-        case SDL_CONTROLLER_AXIS_RIGHTY: rawRightY_ = val; break;
+        case SDL_CONTROLLER_AXIS_LEFTX:
+            rawLeftX_ = val;
+            if (std::fabs(val) > 0.0f) {
+                lastSource_ = InputSource::Gamepad;
+                cursorVisible_ = true;
+            }
+            break;
+        case SDL_CONTROLLER_AXIS_LEFTY:
+            rawLeftY_ = val;
+            if (std::fabs(val) > 0.0f) {
+                lastSource_ = InputSource::Gamepad;
+                cursorVisible_ = true;
+            }
+            break;
+        case SDL_CONTROLLER_AXIS_RIGHTX:
+            rawRightX_ = val;
+            if (std::fabs(val) > 0.0f) {
+                lastSource_ = InputSource::Gamepad;
+                cursorVisible_ = true;
+            }
+            break;
+        case SDL_CONTROLLER_AXIS_RIGHTY:
+            rawRightY_ = val;
+            if (std::fabs(val) > 0.0f) {
+                lastSource_ = InputSource::Gamepad;
+                cursorVisible_ = true;
+            }
+            break;
         case SDL_CONTROLLER_AXIS_TRIGGERLEFT: {
             float prev = rawTriggerL_;
             rawTriggerL_ = std::max(0.0f, static_cast<float>(ev.caxis.value) / 32767.0f);
+            if (rawTriggerL_ > 0.35f)
+                lastSource_ = InputSource::Gamepad;
             if (mode_ == InputMode::Flight && !flightFreeCursor_) {
                 bool wasPressed = prev > 0.35f;
                 bool isPressed = rawTriggerL_ > 0.35f;
@@ -351,6 +375,8 @@ bool SwitchInput::ProcessSdlEvent(const SDL_Event& ev) {
         case SDL_CONTROLLER_AXIS_TRIGGERRIGHT: {
             float prev = rawTriggerR_;
             rawTriggerR_ = std::max(0.0f, static_cast<float>(ev.caxis.value) / 32767.0f);
+            if (rawTriggerR_ > 0.35f)
+                lastSource_ = InputSource::Gamepad;
             if (mode_ == InputMode::Flight && !flightFreeCursor_) {
                 bool wasPressed = prev > 0.35f;
                 bool isPressed = rawTriggerR_ > 0.35f;

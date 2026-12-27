@@ -1,7 +1,7 @@
 DEVKITPRO   ?= /opt/devkitpro
 BUILD_DIR   ?= build_switch
 NRO         := $(BUILD_DIR)/freelancer.nro
-SWITCH_IP   ?= 192.168.1.111
+SWITCH_IP   ?= 192.168.1.110
 NXLINK      := $(DEVKITPRO)/tools/bin/nxlink
 
 .PHONY: all configure build run clean

@@ -25,17 +25,19 @@ struct IFileSystem;
 // These are node IDs / edges, not factory names — no emitter/field objects from them.
 struct FAleRec16
 {
-    unsigned long A;
-    unsigned long B;
-    unsigned long C;
-    unsigned long D;
+    unsigned int A;
+    unsigned int B;
+    unsigned int C;
+    unsigned int D;
 };
+static_assert(sizeof(FAleRec16) == 16, "FAleRec16 must be 16 bytes");
 
 struct FAleRec8
 {
-    unsigned long A;
-    unsigned long B;
+    unsigned int A;
+    unsigned int B;
 };
+static_assert(sizeof(FAleRec8) == 8, "FAleRec8 must be 8 bytes");
 
 struct IFxEffectArchetype : IDAComponent
 {

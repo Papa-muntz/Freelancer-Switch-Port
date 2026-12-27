@@ -1,3 +1,5 @@
+set(FL_SWITCH_VERSION "0.5.23")
+
 add_library(freelancer_client STATIC
     Client/client_state.cpp
     Client/voice_profiles.cpp
@@ -246,6 +248,11 @@ add_library(freelancer_client STATIC
     Client/startup_config.cpp
 )
 
+target_compile_definitions(freelancer_client PRIVATE
+    FL_SWITCH_VERSION="${FL_SWITCH_VERSION}"
+    FREELANCER_WIDESCREEN_SUPPORT
+)
+
 target_include_directories(freelancer_client PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}
     ${CMAKE_CURRENT_SOURCE_DIR}/Client
@@ -304,7 +311,7 @@ if(BUILD_SWITCH)
     add_custom_command(
         OUTPUT "${_NACP_FILE}"
         COMMAND "${_DKP}/tools/bin/nacptool" --create
-            "Freelancer" "Papa-muntz" "0.5.0" "${_NACP_FILE}"
+            "Freelancer" "Papa-muntz" "${FL_SWITCH_VERSION}" "${_NACP_FILE}"
         COMMENT "Generating Nintendo Switch NACP metadata"
         VERBATIM
     )

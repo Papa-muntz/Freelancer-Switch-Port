@@ -392,7 +392,7 @@ namespace Archetype
 
         bool is_loaded() const;
         long get_engine_index() const { return EngineIndex; }
-        int get_script_index() const { return AnimIndex; }
+        long get_script_index() const { return AnimIndex; }
         unsigned get_id() const { return Nickname.Id; }
         void AddRef();
         int Release();
@@ -420,7 +420,7 @@ namespace Archetype
         bool bPhantomPhysics;               // +0x39
         int LoadCount;                      // +0x3C  AddRef/Release *and* load attempts
         long EngineIndex;                   // +0x40  -1 = not loaded
-        int AnimIndex;                      // +0x44  -1
+        long AnimIndex;                     // +0x44  -1
         // +0x48: the surfaces map PhyArch::LoadSurfaces fills (retail's export takes it as
         // std::map<unsigned int, PhyArch::Part>&). A modern std::map is smaller than retail's
         // 0x14-byte span here, so the pad keeps every derived archetype's offsets unchanged.
@@ -2205,8 +2205,8 @@ namespace Archetype
 
     // Mesh bind — Common.dll listing 0x8fd80 (IFileSystem*) / 0x8fe40 (path).
     // CRC hit → IEngine+0x44; miss → open FS + IEngine+0x30. PhyArch surfaces not here.
-    COMMON_API bool __cdecl Load(char const* Path, long* EngineIndex, int* AnimIndex);
-    COMMON_API bool __cdecl Load(IFileSystem* Filesys, long* EngineIndex, int* AnimIndex);
+    COMMON_API bool __cdecl Load(char const* Path, long* EngineIndex, long* AnimIndex);
+    COMMON_API bool __cdecl Load(IFileSystem* Filesys, long* EngineIndex, long* AnimIndex);
 
     // Table loaders (common_archetypeloader.cpp). int = ArchDB insert delta (0 = open fail /
     // nothing added).

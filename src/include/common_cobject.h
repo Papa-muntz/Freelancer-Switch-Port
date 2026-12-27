@@ -140,7 +140,7 @@ public:
     float const get_radius() const;
     void update_tree() const;
 
-    int EngineInstanceId; // +0x04  FEngineInstance* from initialize_instance
+    long EngineInstanceId; // +0x04  FEngineInstance* from initialize_instance
     Matrix Orientation;   // +0x08  identity — IEngine+0xa0 / +0x98
     Vector WorldPosition; // +0x2c
     float Radius;         // +0x38

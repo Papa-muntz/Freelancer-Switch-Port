@@ -174,4 +174,6 @@ namespace Archetype
     // and of every instance IEngine::GetRelatedInstance(Instance, 1, ...) walks to. Callers:
     // FUN_0054b520 (0x0054b7fe) and eight Gameobj/equipment paths.
     void HookUpInstanceTreeMaterials(long EngineIndex);
+    size_t CliObjBaseTailOffset();
+    size_t CliEQThrusterHpOffset();
 }

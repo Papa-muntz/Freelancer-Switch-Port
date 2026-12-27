@@ -1298,6 +1298,200 @@ bool XMLReader::extract_text_from_buffer(wchar_t* /*Dest*/, unsigned int /*MaxSi
 
 bool XMLReader::read_buffer(RenderDisplayList& Rdl, const char* Buffer, unsigned int Size)
 {
+#ifdef FL_PORT
+    if (Buffer == nullptr || Size < 4)
+        return false;
+
+    std::wstring Xml;
+    bool const bUtf16 =
+        (Size >= 2 && (Size % 2) == 0 &&
+         ((static_cast<unsigned char>(Buffer[0]) == 0xFF && static_cast<unsigned char>(Buffer[1]) == 0xFE) ||
+          (Buffer[0] == '<' && Buffer[1] == '\0')));
+    if (bUtf16)
+    {
+        unsigned int const U16Count = Size / 2;
+        Xml.reserve(U16Count);
+        for (unsigned int i = 0; i < U16Count; ++i)
+        {
+            unsigned int lo = static_cast<unsigned char>(Buffer[i * 2]);
+            unsigned int hi = static_cast<unsigned char>(Buffer[i * 2 + 1]);
+            wchar_t ch = static_cast<wchar_t>(lo | (hi << 8));
+            if (i == 0 && ch == 0xFEFF)
+                continue;
+            Xml.push_back(ch);
+        }
+    }
+    else
+    {
+        Xml.reserve(Size);
+        for (unsigned int i = 0; i < Size; ++i)
+            Xml.push_back(static_cast<wchar_t>(static_cast<unsigned char>(Buffer[i])));
+    }
+
+    auto IsSpace = [](wchar_t c) { return c == L' ' || c == L'\t' || c == L'\r' || c == L'\n'; };
+    auto UnescapeXml = [](std::wstring const& s) -> std::wstring {
+        std::wstring Out;
+        Out.reserve(s.size());
+        for (size_t i = 0; i < s.size(); ++i)
+        {
+            if (s[i] == L'&')
+            {
+                if (s.compare(i, 5, L"&amp;") == 0) { Out.push_back(L'&'); i += 4; }
+                else if (s.compare(i, 4, L"&lt;") == 0) { Out.push_back(L'<'); i += 3; }
+                else if (s.compare(i, 4, L"&gt;") == 0) { Out.push_back(L'>'); i += 3; }
+                else if (s.compare(i, 6, L"&quot;") == 0) { Out.push_back(L'"'); i += 5; }
+                else if (s.compare(i, 6, L"&apos;") == 0) { Out.push_back(L'\''); i += 5; }
+                else Out.push_back(s[i]);
+            }
+            else
+            {
+                Out.push_back(s[i]);
+            }
+        }
+        return Out;
+    };
+    auto FindAttr = [&](std::wstring const& TagBody, wchar_t const* AttrName) -> std::wstring {
+        size_t const NameLen = wcslen(AttrName);
+        size_t Pos = 0;
+        while (Pos < TagBody.size())
+        {
+            while (Pos < TagBody.size() && IsSpace(TagBody[Pos])) ++Pos;
+            size_t const KeyStart = Pos;
+            while (Pos < TagBody.size() && TagBody[Pos] != L'=' && !IsSpace(TagBody[Pos]) && TagBody[Pos] != L'/') ++Pos;
+            size_t const KeyLen = Pos - KeyStart;
+            while (Pos < TagBody.size() && IsSpace(TagBody[Pos])) ++Pos;
+            if (Pos >= TagBody.size() || TagBody[Pos] != L'=')
+                continue;
+            ++Pos;
+            while (Pos < TagBody.size() && IsSpace(TagBody[Pos])) ++Pos;
+            if (Pos >= TagBody.size())
+                break;
+            wchar_t Quote = 0;
+            if (TagBody[Pos] == L'"' || TagBody[Pos] == L'\'')
+            {
+                Quote = TagBody[Pos++];
+                size_t const ValStart = Pos;
+                while (Pos < TagBody.size() && TagBody[Pos] != Quote) ++Pos;
+                if (KeyLen == NameLen && wcsncmp(TagBody.c_str() + KeyStart, AttrName, NameLen) == 0)
+                    return TagBody.substr(ValStart, Pos - ValStart);
+                if (Pos < TagBody.size()) ++Pos;
+            }
+            else
+            {
+                size_t const ValStart = Pos;
+                while (Pos < TagBody.size() && !IsSpace(TagBody[Pos]) && TagBody[Pos] != L'/') ++Pos;
+                if (KeyLen == NameLen && wcsncmp(TagBody.c_str() + KeyStart, AttrName, NameLen) == 0)
+                    return TagBody.substr(ValStart, Pos - ValStart);
+            }
+        }
+        return L"";
+    };
+
+    if (Xml.find(L"<RDL") == std::wstring::npos && Xml.find(L"<rdl") == std::wstring::npos)
+        return false;
+
+    size_t Pos = 0;
+    while (Pos < Xml.size())
+    {
+        size_t const Lt = Xml.find(L'<', Pos);
+        if (Lt == std::wstring::npos)
+            break;
+        size_t const Gt = Xml.find(L'>', Lt + 1);
+        if (Gt == std::wstring::npos)
+            break;
+        Pos = Gt + 1;
+
+        if (Lt + 1 >= Gt)
+            continue;
+        if (Xml[Lt + 1] == L'?' || Xml[Lt + 1] == L'!' || Xml[Lt + 1] == L'/')
+            continue;
+
+        size_t NameStart = Lt + 1;
+        while (NameStart < Gt && IsSpace(Xml[NameStart])) ++NameStart;
+        size_t NameEnd = NameStart;
+        while (NameEnd < Gt && !IsSpace(Xml[NameEnd]) && Xml[NameEnd] != L'/') ++NameEnd;
+        std::wstring const TagName = Xml.substr(NameStart, NameEnd - NameStart);
+        bool const bSelfClose = (Xml[Gt - 1] == L'/');
+        std::wstring const AttrBody =
+            (NameEnd < Gt) ? Xml.substr(NameEnd, (bSelfClose ? Gt - 1 : Gt) - NameEnd) : L"";
+
+        if (TagName == L"PUSH")
+        {
+            AttribStackNode Temp(AttribStackNode::Op_Push);
+            RdlxAppendNode(Rdl, Temp);
+        }
+        else if (TagName == L"POP")
+        {
+            AttribStackNode Temp(AttribStackNode::Op_Pop);
+            RdlxAppendNode(Rdl, Temp);
+        }
+        else if (TagName == L"PARA")
+        {
+            ParagraphNode Temp;
+            RdlxAppendNode(Rdl, Temp);
+        }
+        else if (TagName == L"JUST")
+        {
+            std::wstring const Loc = FindAttr(AttrBody, L"loc");
+            TextJustify Mode = TextJustifyLeft;
+            if (!Loc.empty())
+            {
+                wchar_t const C = Loc[0];
+                if (C == L'C' || C == L'c') Mode = TextJustifyCenter;
+                else if (C == L'R' || C == L'r') Mode = TextJustifyRight;
+            }
+            JustifyNode Temp(Mode);
+            RdlxAppendNode(Rdl, Temp);
+        }
+        else if (TagName == L"STYLE")
+        {
+            std::wstring const IdStr = FindAttr(AttrBody, L"id");
+            StyleNode Temp;
+            unsigned short StyleId = 0;
+            if (!IdStr.empty())
+                StyleId = static_cast<unsigned short>(ParseRdlxNumber(IdStr.c_str(), static_cast<unsigned int>(IdStr.size())));
+            Temp.set_style_id(StyleId);
+            RdlxAppendNode(Rdl, Temp);
+        }
+        else if (TagName == L"TRA")
+        {
+            std::wstring const DataStr = FindAttr(AttrBody, L"data");
+            std::wstring const MaskStr = FindAttr(AttrBody, L"mask");
+            std::wstring const DefStr = FindAttr(AttrBody, L"def");
+            unsigned int DataVal = 0;
+            unsigned int MaskVal = 0;
+            unsigned int DefVal = 0;
+            if (!DataStr.empty())
+                DataVal = ParseRdlxNumber(DataStr.c_str(), static_cast<unsigned int>(DataStr.size()));
+            if (!MaskStr.empty())
+                MaskVal = ParseRdlxNumber(MaskStr.c_str(), static_cast<unsigned int>(MaskStr.size()));
+            if (!DefStr.empty())
+                DefVal = ParseRdlxNumber(DefStr.c_str(), static_cast<unsigned int>(DefStr.size()));
+            TextRenderAttributes Attrs;
+            Attrs.Packed = DataVal;
+            TRANode Temp(Attrs, MaskVal, DefVal);
+            RdlxAppendNode(Rdl, Temp);
+        }
+        else if (TagName == L"TEXT")
+        {
+            if (bSelfClose)
+                continue;
+            size_t const Close = Xml.find(L"</TEXT>", Pos);
+            std::wstring Inner;
+            if (Close != std::wstring::npos)
+            {
+                Inner = UnescapeXml(Xml.substr(Pos, Close - Pos));
+                Pos = Close + 7;
+            }
+            if (!Inner.empty())
+            {
+                TextNode Temp(Inner.c_str(), static_cast<int>(Inner.size()));
+                RdlxAppendNode(Rdl, Temp);
+            }
+        }
+    }
+    return true;
+#else
     // .text:0632ac30-0632ae10. Same sink / reader ownership as read_file: the sink is zeroed
     // on the stack (.text:0632ac5a-0632ac6a), the reader is created into its +0x04 and the
     // sink's destructor releases it (.text:0632adb7 / 0632ade8).
@@ -1355,6 +1549,7 @@ bool XMLReader::read_buffer(RenderDisplayList& Rdl, const char* Buffer, unsigned
 
     // `TEST EDI,EDI; SETZ` -- exactly S_OK. Raw is released next (FUN_0632aed0), then the sink.
     return ParseHr == S_OK;
+#endif
 }
 
 // Common.dll.c 0xc5ec0

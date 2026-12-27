@@ -27,6 +27,7 @@
 #include "nn_preferences.h"  // NnPreferences::bClosed (+0x32c)
 #include "nn_static_control.h"
 #include "nn_text_control.h"
+#include "nn_ui_pulse.h"
 #include "page_account_select.h" // PageAccountSelect (DAT_0067aa10)
 #include "page_character_create.h" // PageCharacterCreate (DAT_0067a890)
 #include "page_character_select.h" // PageCharacterSelect (DAT_0067b180), G_NoCharacterId
@@ -100,13 +101,23 @@ namespace
         int Command;
     };
 
-    FMainColumnSlot const kMainColumnSlots[5] = {
+#ifdef __SWITCH__
+    int const kMainColumnCount = 3;
+    FMainColumnSlot const kMainColumnSlots[kMainColumnCount] = {
+        {0x4f4u, 0x10},
+        {0x4f5u, 0x03},
+        {0x4f8u, 0x0a},
+    };
+#else
+    int const kMainColumnCount = 5;
+    FMainColumnSlot const kMainColumnSlots[kMainColumnCount] = {
         {0x4f4u, 0x10},
         {0x4f5u, 0x03},
         {0x4f6u, 0x04},
         {0x4f8u, 0x0a},
         {0x4f9u, 0x0b},
     };
+#endif
 
     // The page fields the Update poll reads are the ported pages' own: PageCharacterSelect's
     // Result / SelectedCharacter (+0x2b4 / +0x399, DAT_0067b434 / DAT_0067b519) and
@@ -275,8 +286,11 @@ namespace
             static_cast<float>(static_cast<unsigned>(NormalFont->GetLineHeight())) *
             kFontLineScale;
 
-        // 0x005745f8..0x0057469c: five "bImg" StaticControls, FRONT_button.cmp, one per row.
         for (int Index = 0; Index < 5; ++Index)
+            Column.Statics[Index] = nullptr;
+
+        // 0x005745f8..0x0057469c: "bImg" StaticControls, FRONT_button.cmp, one per row.
+        for (int Index = 0; Index < kMainColumnCount; ++Index)
         {
             Win3D* const Created = WinFactoryCreate("bImg", "StaticControl", &Column, nullptr);
             Column.Statics[Index] = Created;
@@ -298,7 +312,7 @@ namespace
 
         // 0x005746a2..0x005747d2: the captions, FUN_004347e0(DAT_0067eca8, ids, buf, 0x40),
         // then FUN_005753d0(&TypeSelect, buf, 0.25, height, command).
-        for (int Index = 0; Index < 5; ++Index)
+        for (int Index = 0; Index < kMainColumnCount; ++Index)
         {
             wchar_t Caption[0x40];
             GetIdsStringWWithRawFallback(kMainColumnSlots[Index].LabelIds, Caption, 0x40);
@@ -306,7 +320,7 @@ namespace
                                        kMainColumnSlots[Index].Command);
         }
         // 0x005747d7..0x00574808.
-        for (int Index = 0; Index < 5; ++Index)
+        for (int Index = 0; Index < kMainColumnCount; ++Index)
         {
             Column.Buttons[Index].FieldE8 = 1;
             Column.Buttons[Index].SetFlagsE4E5(1, 1);
@@ -318,10 +332,26 @@ namespace
         Column.Version = VersionWin;
         if (VersionWin != nullptr)
         {
+            NnTextControl* const VersionText = static_cast<NnTextControl*>(VersionWin);
+#ifdef FL_SWITCH_VERSION
+            float const VersionPos[3] = {0.50f, -0.34f, kVersionPosZ};
+            VersionText->Init("Normal", VersionPos, nullptr, kMainColumnBoxWidth, BoxHeight, 1.0f,
+                              0u, 2, 0, 0);
+            VersionText->TextColour = G_NnPaletteArgb_679bb0;
+
+            char const* const VerAscii = FL_SWITCH_VERSION;
+            wchar_t Text[0x100];
+            Text[0] = L'v';
+            size_t Vi = 0;
+            for (; VerAscii[Vi] != '\0' && Vi + 2 < 0x100; ++Vi)
+                Text[Vi + 1] = static_cast<wchar_t>(static_cast<unsigned char>(VerAscii[Vi]));
+            Text[Vi + 1] = L'\0';
+            VersionText->SetProperty(0x1d, reinterpret_cast<uintptr_t>(Text), 0);
+            VersionText->Flags = static_cast<unsigned char>(VersionText->Flags | 3);
+#else
             // 0x00574846..0x00574877: FUN_0058a110("Normal", &(0.32, -0.35, -1), no hardpoint,
             // width 0.25, height = the caption box height (ESI), Arg6 1.0, no ids, +0x358 = 1,
             // +0x344 = 0, +0x378 = 0) -- the text comes from slot 42 below.
-            NnTextControl* const VersionText = static_cast<NnTextControl*>(VersionWin);
             float const VersionPos[3] = {kVersionPosX, kVersionPosY, kVersionPosZ};
             VersionText->Init("Normal", VersionPos, nullptr, kMainColumnBoxWidth, BoxHeight, 1.0f,
                               0u, 1, 0, 0);
@@ -337,6 +367,7 @@ namespace
             // slot 42 (+0xa8) with property 0x1d: set the text. TODO(UI_CTRL): the port's
             // WinControl::SetProperty handles 1..11 only, so the text is not shown yet.
             VersionText->SetProperty(0x1d, reinterpret_cast<uintptr_t>(Text), 0);
+#endif
         }
 
         Column.RegisterEvent(0xf); // FUN_005760d0 on +0x7c, USER_CANCEL

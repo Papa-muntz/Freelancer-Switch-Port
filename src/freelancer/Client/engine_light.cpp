@@ -1756,7 +1756,7 @@ void* GameLightHeapAlloc(size_t Size)
 {
     // FUN_00537a90 — GameLight::operator new: size==0x12c → Heap::Malloc(DAT_006789a4); else
     // malloc.
-    if (Size != 0x12c)
+    if (Size != sizeof(FGameLight))
         return malloc(Size);
     return G_GameLightHeap.Malloc();
 }

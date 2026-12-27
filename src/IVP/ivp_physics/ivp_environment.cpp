@@ -1079,7 +1079,8 @@ void IVP_U_Vector_Base_Realloc(IVP_U_Vector_Base* v)
 {
     // 063441a9-063441b1: malloc(mem_size * 8 + 8). Note the *8, not *4: the
     // new capacity is itself 2*mem_size+1 pointers, and the +8 covers the +1.
-    void** NewBuffer = static_cast<void**>(malloc(static_cast<size_t>(v->mem_size) * 8 + 8));
+    void** NewBuffer = static_cast<void**>(
+        malloc((static_cast<size_t>(v->mem_size) * 2 + 2) * sizeof(void*)));
 
     // 063441b8-063441ca: capacity doubles, plus one. Retail computes this in
     // 16 bits (SHL DX,1; INC EDX with DX the live half), so it wraps at 0xFFFF
@@ -1095,7 +1096,7 @@ void IVP_U_Vector_Base_Realloc(IVP_U_Vector_Base* v)
     // one that sits immediately after this header (the LEA EDX,[ESI+8]
     // sentinel -- the same test IVP_Environment_Process_Wake_Queue makes on
     // event_queue).
-    void** InlineBuffer = reinterpret_cast<void**>(reinterpret_cast<char*>(v) + 8);
+    void** InlineBuffer = reinterpret_cast<void**>(v + 1);
     if (v->elems != InlineBuffer && v->elems != nullptr)
     {
         free(v->elems);
@@ -1979,7 +1980,7 @@ IVP_Environment* IVP_Environment_Construct(IVP_Environment* env,
     env->cluster_manager = new IVP_Cluster_Manager(env);           // 0634c2a9-0634c2dc (ctor 0634ad70)
     env->sim_units_manager = new IVP_Sim_Units_Manager(env);       // 0634c2cf-0634c30d (ctor 06349380)
     {
-        void* p = ::operator new(0x1C);                            // 0634c303
+        void* p = ::operator new(sizeof(IVP_Sim_Unit_Manager));    // 0634c303
         IVP_SimUnitManager_Construct(p);                           // 0634c32a, FUN_063608a0
         env->sim_unit_manager = static_cast<IVP_Sim_Unit_Manager*>(p); // 0634c33d
     }

@@ -8,6 +8,9 @@
 // freelancer.exe .text 0x00552b60..0x00555760. See star_sys.h for the globals map.
 
 #include "star_sys.h"
+#ifdef FL_PORT
+#include <cstdio>
+#endif
 
 #include "cli_asteroid.h"
 #include "cli_nebula.h"
@@ -265,6 +268,10 @@ namespace
 
         while (Reader.read_header())
         {
+#ifdef FL_PORT
+            std::fprintf(stderr, "[StarSysIni] header='%s'\n", Reader.get_header_ptr());
+            std::fflush(stderr);
+#endif
             if (Reader.is_header("System") || Reader.is_header("SystemInfo"))
             {
                 while (Reader.read_value())
@@ -339,6 +346,10 @@ namespace
 
                     if (Arch != nullptr)
                     {
+#ifdef FL_PORT
+                        std::fprintf(stderr, "[StarSysIni] arch='%s'\n", Value ? Value : "(null)");
+                        std::fflush(stderr);
+#endif
                         Arch->load(); // Root slot 3
                         if (Arch->Companion != nullptr)
                             Arch->Companion->Load(1); // ICliObj slot 8
@@ -396,7 +407,7 @@ namespace
             }
             else if (Reader.is_header("LightSource"))
             {
-                void* const Mem = GameLightHeapAlloc(0x12c); // FUN_00537a90
+                void* const Mem = GameLightHeapAlloc(sizeof(FGameLight)); // FUN_00537a90
                 FGameLight* Light = nullptr;
                 if (Mem != nullptr)
                     Light = GameLightConstruct(static_cast<FGameLight*>(Mem)); // FUN_005374e0
@@ -470,6 +481,10 @@ namespace
             }
         }
         Reader.close();
+#ifdef FL_PORT
+        std::fprintf(stderr, "[StarSysIni] RebuildSpatial...\n");
+        std::fflush(stderr);
+#endif
         ClientObjDb_RebuildSpatial(); // 00554280: FUN_00540eb0
     }
 
@@ -852,15 +867,31 @@ void StarSysEnter(unsigned SystemId)
     G_MusicDangerScanTime = 1000.0f;
     G_bMusicDanger = 0;
 
+#ifdef FL_PORT
+    std::fprintf(stderr, "[StarSys] PreloadSystemObjectArchetypes path='%s'...\n", Path);
+    std::fflush(stderr);
+#endif
     PreloadSystemObjectArchetypes(&SystemId); // FUN_005547c0
 
     PhySys::m_pCollisionFilter = &StarSysCollisionFilter; // LAB_005544e0
+#ifdef FL_PORT
+    std::fprintf(stderr, "[StarSys] PhySys::Startup(%u)...\n", SystemId);
+    std::fflush(stderr);
+#endif
     PhySys::Startup(SystemId);
     RefreshLoadingProgress();
 
+#ifdef FL_PORT
+    std::fprintf(stderr, "[StarSys] StarSysLoadIni('%s')...\n", Path);
+    std::fflush(stderr);
+#endif
     StarSysLoadIni(Path); // FUN_00553740
     RefreshLoadingProgress();
 
+#ifdef FL_PORT
+    std::fprintf(stderr, "[StarSys] releasing G_ObjectArchetypes (%zu)...\n", G_ObjectArchetypes.size());
+    std::fflush(stderr);
+#endif
     for (std::list<Archetype::Root*>::iterator It = G_ObjectArchetypes.begin();
          It != G_ObjectArchetypes.end(); ++It)
         (*It)->Release();
@@ -879,6 +910,10 @@ void StarSysEnter(unsigned SystemId)
          It != G_KeepAliveRoots.end(); ++It)
         (*It)->Release();
     G_KeepAliveRoots.clear();
+#ifdef FL_PORT
+    std::fprintf(stderr, "[StarSys] StarSysEnter done!\n");
+    std::fflush(stderr);
+#endif
 }
 
 void StarSysLeave(IObjRW* Player)

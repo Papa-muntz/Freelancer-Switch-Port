@@ -12,6 +12,9 @@
 #include "game_options.h"
 #include "misc_util.h"
 #include "vis_effect_arch.h"
+#ifdef FL_PORT
+#include <cstdio>
+#endif
 
 namespace
 {
@@ -40,10 +43,13 @@ bool FLightsCameraParticles::Create(FVisEffectArch* InVis)
     void* Node = nullptr;
     AGGDESC Desc = {8, "FxNode"};
     bool bFailed = true;
-    if (DALib::Dacom->CreateInstance(&Desc, &Node) == GR_OK)
+    GENRESULT CiRes = DALib::Dacom->CreateInstance(&Desc, &Node);
+    GENRESULT CeRes = -999;
+    if (CiRes == GR_OK)
     {
-        if (DALib::FxEffectLibrary->CreateEffect(Node, reinterpret_cast<void*>(Vis->EffectCrc),
-                                                 &Effect) == GR_OK)
+        CeRes = DALib::FxEffectLibrary->CreateEffect(Node, reinterpret_cast<void*>(Vis->EffectCrc),
+                                                     &Effect);
+        if (CeRes == GR_OK)
         {
             void* Root = nullptr;
             DALib::Alchemy->GetRootNode(&Root);
@@ -55,6 +61,16 @@ bool FLightsCameraParticles::Create(FVisEffectArch* InVis)
     }
     if (bFailed)
     {
+#ifdef FL_PORT
+        static int s_diagCount = 0;
+        if (s_diagCount < 3)
+        {
+            ++s_diagCount;
+            std::fprintf(stderr, "[AlchemyDiag] '%s' crc=0x%lx ci=%d ce=%d\n",
+                         Vis->Nickname, Vis->EffectCrc, (int)CiRes, (int)CeRes);
+            std::fflush(stderr);
+        }
+#endif
         FDUMP(0x100001, "%s(%d) : *** ERROR: ParticleEffect could not create Alchemy effect (%s)\n",
               GLightsCameraFile, 0x215, Vis->Nickname);
         VisEffectArchRelease(Vis);

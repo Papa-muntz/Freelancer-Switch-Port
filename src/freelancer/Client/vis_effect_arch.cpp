@@ -753,7 +753,7 @@ namespace
                 if (Reader->is_value("effect_crc"))
                 {
                     // 0x0042de51: get_value_int(0) into +0x04.
-                    Entry->EffectCrc = static_cast<unsigned long>(Reader->get_value_int(0));
+                    Entry->EffectCrc = static_cast<unsigned int>(Reader->get_value_int(0));
                 }
                 else if (Reader->is_value("has_alpha"))
                 {

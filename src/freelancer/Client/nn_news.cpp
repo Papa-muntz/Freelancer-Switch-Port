@@ -363,7 +363,7 @@ bool NnNews::Create(Win3D* NewParent, void* Data)
 
     // 0x004a4bcf..0x004a4c7b
     IconPathCount = 7;
-    IconPaths = static_cast<char const**>(::operator new(0x1c));
+    IconPaths = static_cast<char const**>(::operator new(7 * sizeof(char const*)));
     for (int Index = 0; Index < 7; ++Index)
         IconPaths[Index] = kNewsIconMeshes[Index];
     for (int Index = 0; Index < 7; ++Index)

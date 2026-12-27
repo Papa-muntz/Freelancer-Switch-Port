@@ -902,13 +902,13 @@ bool InitSpaceState(SpaceApp* State, int Param)
     State->bCameraReady = 1;
     RegisterAcceleratorGroup("IDR_SPACE");
 
-    // 0x0054ab97..0x0054aba9: IServer (DAT_0067ecd0, no test) slot 64 RequestCreateShip with
-    // the connection DAT_00673344.
+    // 0x0054ab97..0x0054aba9: clear before RequestCreateShip so a synchronous local loopback
+    // response is not wiped out before WaitForServerResponse.
+    ClearPlayerCreateShipResponse();
     static_cast<IServer*>(GetLocalServerInterface())->RequestCreateShip(GetPlayerConnectionId());
 
-    // 0x0054abaf..0x0054abca: DAT_00678b95 / 94 cleared, then FUN_005a89b0(&DAT_00678b95,
-    // 5.0f, 60.0f) -- the pushes are 60.0f (0x42700000), 5.0f (0x40a00000), the address.
-    ClearPlayerCreateShipResponse();
+    // 0x0054abaf..0x0054abca: FUN_005a89b0(&DAT_00678b95, 5.0f, 60.0f) -- the pushes are 60.0f
+    // (0x42700000), 5.0f (0x40a00000), the address.
     WaitForServerResponse(GetPlayerCreateShipAnsweredByte(), 5.0f, 60.0f);
 
     // 0x0054abcf..0x0054ac0e: no answer -- single player raises DAT_0067ecbd (leave the frame
@@ -950,30 +950,54 @@ bool InitSpaceState(SpaceApp* State, int Param)
     // 0x0054aca1..0x0054acb1: RefreshLoadingProgress, FUN_005545a0(FUN_004c4830()),
     // RefreshLoadingProgress.
     RefreshLoadingProgress();
+#ifdef FL_PORT
+    std::fprintf(stderr, "[SpaceInit] StarSysEnter(%u)...\n", GetPlayerStarSystemIdRetail());
+    std::fflush(stderr);
+#endif
     StarSysEnter(GetPlayerStarSystemIdRetail());
     RefreshLoadingProgress();
 
     // 0x0054acb3: FUN_0054b520, the result dropped.
+#ifdef FL_PORT
+    std::fprintf(stderr, "[SpaceInit] SpawnPlayerShip...\n");
+    std::fflush(stderr);
+#endif
     SpawnPlayerShip();
 
     // 0x0054acb8..0x0054acc5: RefreshLoadingProgress, IServer slot 11 (+0x2c) Update,
     // RefreshLoadingProgress.
     RefreshLoadingProgress();
+#ifdef FL_PORT
+    std::fprintf(stderr, "[SpaceInit] IServer::Update...\n");
+    std::fflush(stderr);
+#endif
     static_cast<IServer*>(GetLocalServerInterface())->Update();
     RefreshLoadingProgress();
 
     // 0x0054acc7..0x0054ad62: the cockpit ini, the four cockpit camera loaders, FUN_004c73d0.
+#ifdef FL_PORT
+    std::fprintf(stderr, "[SpaceInit] InitPlayerCockpitSlice...\n");
+    std::fflush(stderr);
+#endif
     InitPlayerCockpitSlice();
 
     // 0x0054ad67..0x0054ad82: +0xbaa = 0, RefreshLoadingProgress, FUN_00549bc0(this, 0, 0), the
     // cockpit shake amplitude DAT_00675294 = 0, RefreshLoadingProgress.
     State->bDockingPending = 0;
     RefreshLoadingProgress();
+#ifdef FL_PORT
+    std::fprintf(stderr, "[SpaceInit] InstallSpaceCamera...\n");
+    std::fflush(stderr);
+#endif
     InstallSpaceCamera(nullptr, false);
     ResetCameraShakeAmount();
     RefreshLoadingProgress();
 
     // 0x0054ad84..0x0054ad8b: FUN_00549830 (cameras.ini), RefreshLoadingProgress.
+#ifdef FL_PORT
+    std::fprintf(stderr, "[SpaceInit] SpaceAppLoadCamerasIni...\n");
+    std::fflush(stderr);
+#endif
     SpaceAppLoadCamerasIni(State);
     RefreshLoadingProgress();
 
@@ -994,6 +1018,10 @@ bool InitSpaceState(SpaceApp* State, int Param)
 
     // 0x0054adea..0x0054adec: RefreshLoadingProgress, FUN_0045b490 (the system-arrival caption).
     RefreshLoadingProgress();
+#ifdef FL_PORT
+    std::fprintf(stderr, "[SpaceInit] NnArrivalTextShowSystemNow...\n");
+    std::fflush(stderr);
+#endif
     NnArrivalTextShowSystemNow();
 
     // 0x0054adf1..0x0054ae06: +0xba9 = 1; FUN_004c8110(8) -- session flag 8 -> +0xba4 = 0 (first
@@ -1004,11 +1032,25 @@ bool InitSpaceState(SpaceApp* State, int Param)
 
     // 0x0054ae0c..0x0054ae1c: no camera installed yet -> FUN_00549e70(this, "player", 0).
     if (State->ActiveCamera == nullptr)
+    {
+#ifdef FL_PORT
+        std::fprintf(stderr, "[SpaceInit] SwitchSpaceCameraMode...\n");
+        std::fflush(stderr);
+#endif
         SwitchSpaceCameraMode("player", nullptr);
+    }
 
     // 0x0054ae21..0x0054ae56: FUN_005a89b0(&DAT_00678b96, 5.0f, 60.0f); no launch answer ->
     // DAT_0067ecbd (single player) or DAT_0067ecbe.
+#ifdef FL_PORT
+    std::fprintf(stderr, "[SpaceInit] WaitForServerResponse(launch)...\n");
+    std::fflush(stderr);
+#endif
     WaitForServerResponse(GetPlayerLaunchAcknowledgedByte(), 5.0f, 60.0f);
+#ifdef FL_PORT
+    std::fprintf(stderr, "[SpaceInit] done!\n");
+    std::fflush(stderr);
+#endif
     if (*GetPlayerLaunchAcknowledgedByte() == 0)
     {
         if (SinglePlayer())
