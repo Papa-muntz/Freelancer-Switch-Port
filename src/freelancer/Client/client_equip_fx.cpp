@@ -168,28 +168,26 @@ namespace
 
     FCliEquipFxListNode*& EquipFxSentinelRef(FClientGameobj* Host)
     {
-        unsigned char* Base = reinterpret_cast<unsigned char*>(Host);
-        return *reinterpret_cast<FCliEquipFxListNode**>(Base + 0xb8);
+        return *reinterpret_cast<FCliEquipFxListNode**>(
+            &static_cast<FClientEquippedObj*>(Host)->EquipFx.Head);
     }
 
     int& EquipFxCountRef(FClientGameobj* Host)
     {
-        unsigned char* Base = reinterpret_cast<unsigned char*>(Host);
-        return *reinterpret_cast<int*>(Base + 0xbc);
+        return static_cast<FClientEquippedObj*>(Host)->EquipFx.Count;
     }
 
     // Host+0xc4 — retail std::list of FFuseBurnNode (FUN_00534240 Ignite /
     // FUN_00534010 Burn). Sentinel allocated in FClientGameobj ctor.
     FFuseBurnNode*& HostFuseSentinelRef(FClientGameobj* Host)
     {
-        unsigned char* Base = reinterpret_cast<unsigned char*>(Host);
-        return *reinterpret_cast<FFuseBurnNode**>(Base + 0xc4);
+        return *reinterpret_cast<FFuseBurnNode**>(
+            &static_cast<FClientEquippedObj*>(Host)->Fuses.Head);
     }
 
     int& HostFuseCountRef(FClientGameobj* Host)
     {
-        unsigned char* Base = reinterpret_cast<unsigned char*>(Host);
-        return *reinterpret_cast<int*>(Base + 0xc8);
+        return static_cast<FClientEquippedObj*>(Host)->Fuses.Count;
     }
 
     // FUN_00534240 — Host vt+0x1c0 Ignite (NOT FUN_005340b0 which is +0x1a0).
@@ -745,7 +743,7 @@ namespace
         Local.Translation.Y = Hardpoint.Position.y;
         Local.Translation.Z = Hardpoint.Position.z;
         long const Part = External->GetParentConnector(false);
-        EffectAttach(Light, Host, static_cast<int>(Part), &Local);
+        EffectAttach(Light, Host, static_cast<intptr_t>(Part), &Local);
 
         // 0x00531d95..0x00531da9: the arch's +4 (Companion, the CliEQLight), null without an
         // equipment.
@@ -814,8 +812,7 @@ namespace
         if (Arch == nullptr || Arch->ExplosionArch.IsEmpty())
             return;
         Archetype::Explosion* Expl = Archetype::GetExplosion(Arch->ExplosionArch);
-        *reinterpret_cast<Archetype::Explosion**>(reinterpret_cast<unsigned char*>(Host) + 0x40) =
-            Expl;
+        Host->ExplosionArch = Expl;
         ExplosionArchAddRef(Expl);
     }
 
@@ -925,7 +922,7 @@ namespace
                 &static_cast<CECloakingDevice*>(Device)->CloakArch()->CloakOutFx);
             if (!FxId->IsEmpty())
             {
-                CliCreateEffectOneShot(FindEffectArch(&FxId->Id), Owner, static_cast<int>(Root),
+                CliCreateEffectOneShot(FindEffectArch(&FxId->Id), Owner, static_cast<intptr_t>(Root),
                                        &Identity, nullptr);
             }
             return;
@@ -1683,7 +1680,7 @@ namespace
                 SetClientSoundSourceCone(Emitter, ConeInner, ConeOuter);
                 SetClientSoundSourceConeOutsideVolume(Emitter, ConeOutsideVol);
             }
-            Emitter->SetPose(static_cast<int>(Wrapper->Host->get_index()),
+            Emitter->SetPose(static_cast<intptr_t>(Wrapper->Host->get_index()),
                              reinterpret_cast<float const*>(&PoseXform));
             Emitter->SetLooping(kEngineSoundLoop[Index]);
         }
@@ -1803,7 +1800,7 @@ namespace
             FCliEngineNozzleSlot* const Slot = CliEngineNozzlePushBack(Wrapper);
             Slot->SubObjId = Cur->SubObjId;
             FTransform const* const Local = reinterpret_cast<FTransform const*>(&HpXform);
-            int const Part = static_cast<int>(Cur->ParentInstance);
+            intptr_t const Part = static_cast<intptr_t>(Cur->ParentInstance);
 
             // 0x00528b52..0x00528bc5: trail -- EffectAlloc(0x84) + FUN_004f8060(0) (a failed
             // allocation leaves null, used anyway), FUN_004f7d20 (host, nozzle +8, frame),
@@ -1854,9 +1851,9 @@ namespace
         // parameter 0 of GetId()'s instance -- IEngine slot 50 (+0xc8). Dt is not read.
         void Tick(float Dt) override;
         // LAB_004313f0 (ICF-folded, also in 005c8cc8 / 005cacf8): `return [this+4]`.
-        int GetId() const override;
+        long GetId() const override;
 
-        int ChildIndex;                         // +0x04
+        long ChildIndex;                        // +0x04
         FCliTradeLaneEquipFx* Owner;            // +0x08 set by FUN_00516af0
     };
 #ifndef FL_PORT
@@ -1908,7 +1905,7 @@ namespace
                                       &Radians);
     }
 
-    int FTradeLaneRingChannel::GetId() const
+    long FTradeLaneRingChannel::GetId() const
     {
         return ChildIndex;
     }
@@ -1931,7 +1928,7 @@ namespace
             char const* Text = "";
             if (Name != nullptr && Name->Text != nullptr)
                 Text = Name->Text;
-            int const ChildId = static_cast<int>(reinterpret_cast<ptrdiff_t>(Child));
+            long const ChildId = static_cast<long>(reinterpret_cast<ptrdiff_t>(Child));
             if (std::strcmp(Text, "TLR_Right") == 0)
             {
                 Wrapper->TlrRight.ChildIndex = ChildId;
@@ -1975,7 +1972,7 @@ namespace
                 Xform.Translation.X = HpInfo.Position.x;
                 Xform.Translation.Y = HpInfo.Position.y;
                 Xform.Translation.Z = HpInfo.Position.z;
-                CliCreateEffectOneShot(LaneFx, Host, static_cast<int>(Root), &Xform, nullptr);
+                CliCreateEffectOneShot(LaneFx, Host, static_cast<intptr_t>(Root), &Xform, nullptr);
             }
             if (FindHardpoint_PS(Root, "HpLeftLane", HpHandle, HpInfo))
             {
@@ -1983,7 +1980,7 @@ namespace
                 Xform.Translation.X = HpInfo.Position.x;
                 Xform.Translation.Y = HpInfo.Position.y;
                 Xform.Translation.Z = HpInfo.Position.z;
-                CliCreateEffectOneShot(LaneFx, Host, static_cast<int>(Root), &Xform, nullptr);
+                CliCreateEffectOneShot(LaneFx, Host, static_cast<intptr_t>(Root), &Xform, nullptr);
             }
         }
 
@@ -2000,7 +1997,7 @@ namespace
                 Xform.Translation.X = HpInfo.Position.x;
                 Xform.Translation.Y = HpInfo.Position.y;
                 Xform.Translation.Z = HpInfo.Position.z;
-                CliCreateEffectOneShot(ShieldFx, Host, static_cast<int>(Root), &Xform, nullptr);
+                CliCreateEffectOneShot(ShieldFx, Host, static_cast<intptr_t>(Root), &Xform, nullptr);
             }
         }
     }
@@ -2107,7 +2104,7 @@ namespace
             ID_String const* const FxId = reinterpret_cast<ID_String const*>(Comp + 0x54);
             if (!FxId->IsEmpty())
             {
-                CliCreateEffectOneShot(FindEffectArch(&FxId->Id), Owner, static_cast<int>(Index),
+                CliCreateEffectOneShot(FindEffectArch(&FxId->Id), Owner, static_cast<intptr_t>(Index),
                                        &Identity, Companion);
             }
             // 0x00532b33..0x00532b56: the player's host (FUN_0054baf0, not reaped vt+0x158)
@@ -2306,7 +2303,7 @@ namespace
                 Identity.Rotation.D[1][1] = 1.0f;
                 Identity.Rotation.D[2][2] = 1.0f;
                 long const Index = Host->get_index();
-                CliCreateEffectOneShot(OperatingEffect, Host, static_cast<int>(Index), &Identity,
+                CliCreateEffectOneShot(OperatingEffect, Host, static_cast<intptr_t>(Index), &Identity,
                                        OperatingCompanion);
             }
             break;
@@ -2419,7 +2416,7 @@ namespace
             return Wrapper;
         // 0x0052ed38..0x0052ed57: FUN_0040f080(&particles), FUN_00503070 on DAT_00674c60 with the
         // host, the hardpoint handle, the frame and &this+0x10.
-        CliCreateEffectOneShot(FindEffectArch(&Particles->Id), Host, static_cast<int>(HpHandle),
+        CliCreateEffectOneShot(FindEffectArch(&Particles->Id), Host, static_cast<intptr_t>(HpHandle),
                                &Xform, Wrapper->Companion);
         return Wrapper;
     }
@@ -2488,7 +2485,8 @@ namespace
     FCliEQAttachedFXView const* CompanionAsAttachedFX(Archetype::ICliObj* Companion)
     {
         return reinterpret_cast<FCliEQAttachedFXView const*>(
-            reinterpret_cast<unsigned char const*>(Companion) + 0x54);
+            reinterpret_cast<unsigned char const*>(Companion) +
+            Archetype::CliObjBaseTailOffset());
     }
 
     FCliAttachedFxEquipFx::FCliAttachedFxEquipFx(CEquip* EquipParam, FClientGameobj* HostParam)
@@ -2529,7 +2527,7 @@ namespace
 
         // 0x00532357..0x00532375: FUN_0040f080 on the id, then FUN_00503070 on DAT_00674c60
         // with the host, the part, the frame and &this+0x10.
-        CliCreateEffectOneShot(FindEffectArch(&View->Particles.Id), Host, static_cast<int>(Part),
+        CliCreateEffectOneShot(FindEffectArch(&View->Particles.Id), Host, static_cast<intptr_t>(Part),
                                &Local, Companion);
     }
 
@@ -2616,7 +2614,7 @@ namespace
         IdentityXform.Rotation.D[0][0] = 1.0f;
         IdentityXform.Rotation.D[1][1] = 1.0f;
         IdentityXform.Rotation.D[2][2] = 1.0f;
-        Voice->SetPose(static_cast<int>(Host->get_index()),
+        Voice->SetPose(static_cast<intptr_t>(Host->get_index()),
                        reinterpret_cast<float const*>(&IdentityXform));
         Voice->Start(SoundArch, 0);
         return Wrapper;
@@ -2710,7 +2708,7 @@ namespace
         Wrapper->TlrLeft.ChildIndex = -1;
         Wrapper->TlrRight.ChildIndex = -1;
         Wrapper->SpinSpeed = *reinterpret_cast<float const*>(
-            reinterpret_cast<unsigned char const*>(Equip->Arch->Companion) + 0xac);
+            CompanionTailBase(Equip->Arch->Companion) + 0xac);
         CliTradeLaneFindTlrHardpoints(Wrapper);
         CliTradeLaneAttachLaneEffects(Wrapper);
         // 0x00516ca7..0x00516cb0: FUN_0040c690 on the companion, no test.
@@ -2977,7 +2975,7 @@ namespace
                 if (Cur->GetHardpointOffset_NS(Xform))
                 {
                     CliCreateEffectOneShot(Wrapper->TrailEffect, Wrapper->Host,
-                                           static_cast<int>(Cur->ParentInstance),
+                                           static_cast<intptr_t>(Cur->ParentInstance),
                                            reinterpret_cast<FTransform const*>(&Xform), nullptr);
                 }
             }
@@ -3049,7 +3047,7 @@ namespace
             ISoundSource* const Emitter = Wrapper->SoundEmitters[Index];
             if (Emitter != nullptr)
             {
-                Emitter->SetPose(static_cast<int>(Wrapper->Host->get_index()),
+                Emitter->SetPose(static_cast<intptr_t>(Wrapper->Host->get_index()),
                                  reinterpret_cast<float const*>(&Pose));
             }
         }
@@ -3199,7 +3197,7 @@ namespace
     FCliEQEngineRangesView const* CompanionAsEngineRanges(Archetype::ICliObj* Companion)
     {
         return reinterpret_cast<FCliEQEngineRangesView const*>(
-            reinterpret_cast<unsigned char const*>(Companion) + 0x64);
+            CompanionTailBase(Companion) + 0x64);
     }
 
     // DAT_005c75dc / DAT_005c75f8.
@@ -3575,6 +3573,10 @@ void EquippedObjCreateEquipFx(FClientGameobj* Host, unsigned short EquipId)
     if (Equip == nullptr)
         return;
     unsigned const Type = Equip->GetType();
+#ifdef FL_PORT
+    std::fprintf(stderr, "[EquipFx] create id=%u type=0x%x\n", static_cast<unsigned>(EquipId), Type);
+    std::fflush(stderr);
+#endif
     FClientEquip* Wrapper = nullptr;
     unsigned const EquipTypeTradeLane = 0x800000u;
 
@@ -3613,6 +3615,10 @@ void EquippedObjCreateEquipFx(FClientGameobj* Host, unsigned short EquipId)
     if (Wrapper == nullptr)
         return;
     EquipFxListInsert(Host, Wrapper);
+#ifdef FL_PORT
+    std::fprintf(stderr, "[EquipFx] create id=%u done\n", static_cast<unsigned>(EquipId));
+    std::fflush(stderr);
+#endif
 }
 
 void EquippedObjRebuildEquipFx(FClientGameobj* Host)
@@ -3630,8 +3636,20 @@ void EquippedObjRebuildEquipFx(FClientGameobj* Host)
         EquippedObjCreateEquipFx(Host, Equip->GetID());
         Equip = Eq->EquipManager.Traverse(Walk);
     }
+#ifdef FL_PORT
+    std::fprintf(stderr, "[EquipFx] ScanFuse\n");
+    std::fflush(stderr);
+#endif
     EquippedObjScanFuseIgnitions(Host);
+#ifdef FL_PORT
+    std::fprintf(stderr, "[EquipFx] ResolveExplosion\n");
+    std::fflush(stderr);
+#endif
     EquippedObjResolveExplosion(Host);
+#ifdef FL_PORT
+    std::fprintf(stderr, "[EquipFx] Rebuild done\n");
+    std::fflush(stderr);
+#endif
 }
 
 // The port's CliEquipLight driver that stood here (AttachClientEquipFxForShip /

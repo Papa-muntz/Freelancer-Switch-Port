@@ -15,6 +15,7 @@
 
 #include "space_camera_first.h"  // G_FirstPersonMathEngine (DAT_00675220, shared Cockpit.cpp cache)
 
+#include "client_gameobj.h"
 #include "common_cobject.h"
 #include "common_csys.h"         // Acquire3DMathEngine (FUN_005b73e0)
 #include "common_iface.h"        // IObjRW (thiscall getters)
@@ -33,6 +34,7 @@ namespace
     // .rdata 0x005dbf48: the double 0x400921fb60000000, i.e. (double)(float)pi -- the yaw the
     // rear view turns the ship's orientation by.
     const double kRearViewYaw = 3.1415927410125732;
+    static constexpr size_t kWatchableOffset = sizeof(void*) * 2;
 
 }
 
@@ -71,9 +73,18 @@ void RearViewCameraUpdate(FRearViewCamera* Cam, float DeltaSeconds)
             reinterpret_cast<const unsigned char*>(Hud->Watched.target()));
         if (Held != nullptr)
         {
-            unsigned char* const Object = Held - 8;
+            unsigned char* const Object = Held - kWatchableOffset;
             if (Object != nullptr)
             {
+#ifdef FL_PORT
+                FClientGameobj* const Obj = dynamic_cast<FClientGameobj*>(
+                    reinterpret_cast<IObjInspect*>(Object));
+                CEqObj* const EqObj =
+                    (Obj != nullptr) ? static_cast<CEqObj*>(Obj->GetObject()) : nullptr;
+                if (EqObj != nullptr &&
+                    (static_cast<unsigned>(EqObj->ObjectClass) & 0x503u) == 0x503u)
+                    bShip = true;
+#else
                 unsigned char* const Plus0c = Object + 0xc;
                 if (Plus0c != nullptr)
                 {
@@ -82,6 +93,7 @@ void RearViewCameraUpdate(FRearViewCamera* Cam, float DeltaSeconds)
                         (static_cast<unsigned>(EqObj->ObjectClass) & 0x503u) == 0x503u)
                         bShip = true;
                 }
+#endif
             }
         }
     }

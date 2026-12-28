@@ -93,7 +93,11 @@
 
 // sizeof(FAiTarget) == 0x88. Kept as a named constant because retail's own
 // pointer arithmetic is written in raw bytes throughout this cluster.
+#ifdef FL_PORT
+inline constexpr std::size_t kElemStride = sizeof(FAiTarget);
+#else
 inline constexpr std::size_t kElemStride = 0x88;
+#endif
 
 // ----------------------------------------------------------------------------
 // The object at SystemManager+0x34. FAiTargetVector and every field this

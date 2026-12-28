@@ -40,7 +40,7 @@ static void* HeaderBlockFromWatched(Watchable const* Watched)
     if (Watched == nullptr)
         return nullptr;
     return const_cast<void*>(
-        static_cast<void const*>(reinterpret_cast<char const*>(Watched) - 8));
+        static_cast<void const*>(reinterpret_cast<char const*>(Watched) - sizeof(void*) * 2));
 }
 
 // DockBehavior -- see common_dockbehavior.h for the full RTTI/layout writeup
@@ -158,7 +158,7 @@ void* DockBehavior::GetWatchedRawBlock() const
     char const* Watched = reinterpret_cast<char const*>(Watcher324.target());
     if (Watched == nullptr)
         return nullptr;
-    return const_cast<char*>(Watched) - 8;
+    return const_cast<char*>(Watched) - sizeof(void*) * 2;
 }
 
 // Own vtable slot 7 (offset 0x1c), Update/dispatch entry point.
@@ -176,7 +176,7 @@ int DockBehavior::Update()
     // of exactly 8 -> result 3.
     void const* Watched = Watcher324.target();
     if (ThreatSourcePtr14 == nullptr || Watched == nullptr ||
-        reinterpret_cast<char const*>(Watched) - 8 == nullptr)
+        reinterpret_cast<char const*>(Watched) - sizeof(void*) * 2 == nullptr)
     {
         UpdateResult10 = 3;
         return 3;
@@ -276,7 +276,7 @@ bool DockBehavior::OnResult(int Param1, int Param2, int Param3)
         // invalid" test.
         void const* Watched = Watcher324.target();
         bool const bInvalidBlock =
-            (Watched == nullptr) || (reinterpret_cast<char const*>(Watched) - 8 == nullptr);
+            (Watched == nullptr) || (reinterpret_cast<char const*>(Watched) - sizeof(void*) * 2 == nullptr);
 
         if (bInvalidBlock || Param3 == -1)
         {
@@ -460,7 +460,7 @@ void DockBehavior::RecomputeApproach()
 
     void const* Watched = Watcher324.target();
     bool const bInvalidBlock =
-        (Watched == nullptr) || (reinterpret_cast<char const*>(Watched) - 8 == nullptr);
+        (Watched == nullptr) || (reinterpret_cast<char const*>(Watched) - sizeof(void*) * 2 == nullptr);
     if (bInvalidBlock)
     {
         EnterState(0xd);                                             // 062c375b
@@ -491,7 +491,7 @@ void DockBehavior::RecomputeApproach()
         // 062c37bc-062c37e8: owner->get_lane_start(watched object, &TargetShipPtr388,
         // &DestPoint3cc, &Facing38c) (IObjInspect +0x138; the object is target - 8, or null).
         IObjInspect const* const WatchedObj = ObjInspectOf(Watched != nullptr
-            ? static_cast<void const*>(reinterpret_cast<char const*>(Watched) - 8)
+            ? static_cast<void const*>(reinterpret_cast<char const*>(Watched) - sizeof(void*) * 2)
             : nullptr);
         ObjInspectOf(ThreatSourcePtr14)->get_lane_start(
             WatchedObj, *static_cast<IObjInspect const**>(static_cast<void*>(&TargetShipPtr388)),
@@ -649,8 +649,7 @@ void DockBehavior::Disengage()
             CObject const* const Obj = ObjInspectOf(ThreatSourcePtr14)->cobject(); // +0x150
             CShip* Ship = nullptr;
             if (Obj != nullptr &&
-                (*reinterpret_cast<unsigned int const*>(reinterpret_cast<char const*>(Obj) + 0x4c) &
-                 0x503) == 0x503)
+                (static_cast<unsigned int>(Obj->ObjectClass) & 0x503u) == 0x503u)
                 Ship = const_cast<CShip*>(static_cast<CShip const*>(Obj));
             Ship->request_exit_tradelane();
         }
@@ -700,7 +699,7 @@ void DockBehavior::CancelOwnerRequest(int RequestType)
 {
     unsigned int Id = 0;
     Watchable const* const Watched = Watcher324.target();
-    if (Watched != nullptr && reinterpret_cast<char const*>(Watched) - 8 != nullptr)
+    if (Watched != nullptr && reinterpret_cast<char const*>(Watched) - sizeof(void*) * 2 != nullptr)
     {
         Watchable const* const Again = Watcher324.target();
         void const* const Obj = Again != nullptr
@@ -815,7 +814,7 @@ void DockBehavior::SubmitGotoDirective(Vector const& ReferencePoint)
         Op.Field_0C = 0;
         Watchable const* const Watched = Watcher324.target();
         void const* const Obj = Watched != nullptr
-            ? static_cast<void const*>(reinterpret_cast<char const*>(Watched) - 8)
+            ? static_cast<void const*>(reinterpret_cast<char const*>(Watched) - sizeof(void*) * 2)
             : nullptr;
         Op.Field_1C = static_cast<int32_t>(ObjInspectOf(Obj)->get_id()); // 062c561f
     }
@@ -843,7 +842,7 @@ void DockBehavior::OnWatchedObjectDestroyed(void* Message)
             return;
         Watchable const* const Watched = Watcher324.target();
         void const* const Obj = Watched != nullptr
-            ? static_cast<void const*>(reinterpret_cast<char const*>(Watched) - 8)
+            ? static_cast<void const*>(reinterpret_cast<char const*>(Watched) - sizeof(void*) * 2)
             : nullptr;
         if (ObjInspectOf(Obj)->get_id() != *reinterpret_cast<unsigned int const*>(Payload + 0x10))
             return;
@@ -1251,12 +1250,12 @@ void DockBehavior::RefreshApproachState()
     if (Field43c < -1)
         return;
     Watchable const* const Watched = Watcher324.target();
-    if (Watched == nullptr || reinterpret_cast<char const*>(Watched) - 8 == nullptr)
+    if (Watched == nullptr || reinterpret_cast<char const*>(Watched) - sizeof(void*) * 2 == nullptr)
         return;
 
     // 062c5112-062c5148: object->get_dock_hardpoints(Field43c, &SubStateValue440, &A, &B,
     // &C, &Field408) (IObjInspect +0xc8; the object is re-read as target - 8).
-    IObjInspect const* const Obj = ObjInspectOf(reinterpret_cast<char const*>(Watched) - 8);
+    IObjInspect const* const Obj = ObjInspectOf(reinterpret_cast<char const*>(Watched) - sizeof(void*) * 2);
     Transform XformA;   // [ESP+0x40] local_90 -- left uninitialised by retail
     Transform XformB;   // [ESP+0x70] local_60
     Transform XformC;   // [ESP+0xa0] local_30
@@ -1372,7 +1371,7 @@ int DockBehavior::UpdateApproachTail()
         // (vtable +0x1c); anything but 2 leaves through the default case. Retail tests
         // NavPilotPtr for null nowhere (the old port did, 2026-10-08).
         Behavior* const Pilot = static_cast<Behavior*>(GotoDirective.NavPilotPtr);
-        *reinterpret_cast<float*>(reinterpret_cast<char*>(Pilot) + 0x1c) = DeltaTime;
+        Pilot->SetTickDelta(DeltaTime);
         if (Pilot->Slot7() != 2)
             return UpdateResult10;
 

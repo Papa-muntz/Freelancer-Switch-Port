@@ -267,6 +267,14 @@ int FmtStrSprintf(FmtStr const* Fmt, wchar_t* Dest, int DestChars)
             unsigned const Ids = Val->Value;
             if (Ids == 2)
                 break;
+#ifdef FL_PORT
+            if (Ids > 0x00100000u)
+            {
+                std::fprintf(stderr, "[FmtStr] bad s-ids=0x%08x (%u) madlib=0x%x idx=%u\n",
+                             Ids, Ids, Fmt->MadLibId, static_cast<unsigned>(Index));
+                std::fflush(stderr);
+            }
+#endif
             MiscUtilAppendIds(&Cursor, End, Ids);
             break;
         }

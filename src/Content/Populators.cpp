@@ -533,6 +533,10 @@ namespace
         }
         case EMessage::SpaceEnter:
         {
+#ifdef FL_PORT
+            std::fprintf(stderr, "[SpaceEnter] Populators\n");
+            std::fflush(stderr);
+#endif
             // 06f5c4a2: player launch {system, player, dock target, terminal}; neither the
             // state nor its ship is null-tested.
             if (GSpacePopPopulationEnabled == 0)

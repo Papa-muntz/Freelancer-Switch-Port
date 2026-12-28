@@ -189,6 +189,13 @@ public:
 #ifndef FL_PORT
 static_assert(sizeof(TBehaviorTypeDesc<NullBehavior>) == sizeof(BehaviorTypeDesc),
               "a typed descriptor must stay the same 0x2C object retail's initialisers build");
+#else
+static_assert(offsetof(NullBehavior, BehaviorMgrPtr) == 0x30, "NullBehavior LP64 prefix");
+static_assert(offsetof(BuzzBehavior, BehaviorMgrPtr) == 0x30, "BuzzBehavior LP64 prefix");
+static_assert(offsetof(GotoBehavior, BehaviorMgrPtr20) == 0x30, "GotoBehavior LP64 prefix");
+static_assert(offsetof(LaunchBehavior, BehaviorMgrPtr20) == 0x30, "LaunchBehavior LP64 prefix");
+static_assert(offsetof(CruiseBehavior, BehaviorMgrPtr20) == 0x30, "CruiseBehavior LP64 prefix");
+static_assert(offsetof(DockBehavior, Field20) == 0x30, "DockBehavior LP64 prefix");
 #endif
 
 // Retail id order, read straight off the twenty-one initialisers (the literal

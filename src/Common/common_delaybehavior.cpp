@@ -130,7 +130,7 @@ int DelayBehavior::Update()
 // (LAB_062d0b40), 10 instructions.
 bool DelayBehavior::ApplyDirective(void const* Param)
 {
-    float Value = *reinterpret_cast<float const*>(static_cast<unsigned char const*>(Param) + 0x0c);
+    float Value = static_cast<pub::AI::DirectiveDelayOp const*>(Param)->DelaySeconds;
 
     Field40 = Value;
     Flags28 = static_cast<unsigned char>(Flags28 | 0x2);

@@ -500,6 +500,11 @@ void InstallSpaceCamera(FSpaceCamera* NewCam, bool bForce)
 
         // 0x00549c7e..0x00549ca0: slot 0x58 with the player's IObjRW (DAT_00679744 minus eight,
         // or null); the result is not read.
+#ifdef FL_PORT
+        std::fprintf(stderr, "[CamInstall] Attach cam=%p target=%p\n",
+                     static_cast<void*>(NewCam), GetPlayerObjRW());
+        std::fflush(stderr);
+#endif
         ((FGameCamera*)NewCam)->Attach(GetPlayerObjRW());
 
         // 0x00549ca3..0x00549cdd: slot 0x64 with that rect when both extents are positive
@@ -510,6 +515,10 @@ void InstallSpaceCamera(FSpaceCamera* NewCam, bool bForce)
             View[2] = static_cast<int>(G_RenderSurfaceWidth) - 1;
             View[3] = static_cast<int>(G_RenderSurfaceHeight) - 1;
         }
+#ifdef FL_PORT
+        std::fprintf(stderr, "[CamInstall] Activate %dx%d\n", View[2], View[3]);
+        std::fflush(stderr);
+#endif
         ((FGameCamera*)NewCam)->Activate(View);
 
         // 0x00549ce0..0x00549d23: the fog colour at the camera's position (slot 0x0c,
@@ -517,18 +526,30 @@ void InstallSpaceCamera(FSpaceCamera* NewCam, bool bForce)
         // clear), then FUN_0051b500 clears now. Every camera the controller installs is a
         // GameCamera.
         unsigned char Fog[4];
+#ifdef FL_PORT
+        std::fprintf(stderr, "[CamInstall] GetFogColor\n");
+        std::fflush(stderr);
+#endif
         StarSysGetFogColor(reinterpret_cast<Vector const*>(AsCamera(NewCam)->GetPosition()), Fog);
         FGameCamera* const Game = reinterpret_cast<FGameCamera*>(NewCam);
         Game->ClearColor[0] = Fog[0];
         Game->ClearColor[1] = Fog[1];
         Game->ClearColor[2] = Fog[2];
         Game->Flags = static_cast<unsigned char>(Game->Flags | 3);
+#ifdef FL_PORT
+        std::fprintf(stderr, "[CamInstall] GameCameraClear\n");
+        std::fflush(stderr);
+#endif
         GameCameraClear(Game);
     }
 
     // 0x00549d28..0x00549d34: the new camera (or null) becomes the active one and the sound
     // listener (FUN_0040f140).
     G_SpaceApp.ActiveCamera = NewCam;
+#ifdef FL_PORT
+    std::fprintf(stderr, "[CamInstall] SetClientSoundListenerObject\n");
+    std::fflush(stderr);
+#endif
     SetClientSoundListenerObject(NewCam);
 
     // 0x00549d37..0x00549dc5: the incoming transform through slot 0x10, or an inline identity

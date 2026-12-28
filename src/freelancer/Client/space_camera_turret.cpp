@@ -15,6 +15,7 @@
 
 #include "space_camera_first.h"   // G_FirstPersonMathEngine (DAT_00675220)
 
+#include "client_gameobj.h"
 #include "common_cobject.h"
 #include "common_csys.h"          // Acquire3DMathEngine (FUN_005b73e0)
 #include "common_iface.h"         // IObjRW
@@ -34,6 +35,7 @@
 namespace
 {
     const char kCockpitCpp[] = "E:\\FL\\Scratch\\Source\\Client\\space\\Cockpit.cpp";
+    static constexpr size_t kWatchableOffset = sizeof(void*) * 2;
 
 
     // The face's slot 0 is called __thiscall (face in ECX, id on the stack); __fastcall with an
@@ -119,12 +121,18 @@ bool TurretCameraComputeView(FTurretCamera* Cam, float* Out12, float DeltaSecond
     {
         const unsigned char* const Held =
             reinterpret_cast<const unsigned char*>(Hud->Watched.target());
-        if (Held == nullptr || Held - 8 == nullptr)
+        if (Held == nullptr || Held - kWatchableOffset == nullptr)
             return true;
-        const unsigned char* const Plus0c = Held - 8 + 0xc;
+#ifdef FL_PORT
+        FClientGameobj* const Obj = dynamic_cast<FClientGameobj*>(
+            reinterpret_cast<IObjInspect*>(const_cast<unsigned char*>(Held - kWatchableOffset)));
+        CEqObj* const EqObj = (Obj != nullptr) ? static_cast<CEqObj*>(Obj->GetObject()) : nullptr;
+#else
+        const unsigned char* const Plus0c = Held - kWatchableOffset + 0xc;
         if (Plus0c == nullptr)
             return true;
         CEqObj* const EqObj = *reinterpret_cast<CEqObj* const*>(Plus0c + 4);
+#endif
         if (EqObj == nullptr ||
             (static_cast<unsigned>(EqObj->ObjectClass) & 0x503u) != 0x503u)
             return true;

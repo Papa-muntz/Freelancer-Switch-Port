@@ -89,7 +89,7 @@ public:
     int ModeSelector0xc;            // +0x0c, Slot5's result.
     int UpdateResult10;             // +0x10, Slot7's result.
     void* OwnerContext;             // +0x14, the owner IObjRW* (binder).
-    unsigned char Opaque18[0x1c - 0x18];
+    unsigned char Opaque18[sizeof(void*)];
     float DeltaTime;                // +0x1c
     IBehaviorManager* BehaviorMgrPtr; // +0x20 (binder)
     SystemManager* NavHelper;       // +0x24 (binder)

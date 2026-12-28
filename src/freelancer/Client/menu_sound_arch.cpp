@@ -208,10 +208,10 @@ namespace
         // IDPMsgHandler::OnReceive (RET 8, slot 37); only Sound::Source3D has bodies.
         unsigned long __thiscall Slot35(void* /*Arg*/) override { return 0; }
         void __thiscall SetVelocity(const float* /*Velocity*/) override {}
-        void __thiscall SetPose(int /*AttachHandle*/, const float* /*Transform*/) override {}
+        void __thiscall SetPose(intptr_t /*AttachHandle*/, const float* /*Transform*/) override {}
         void __thiscall SetPitch(float NewPitch) override;
         // FUN_00450870 -- `OR EAX,0xffffffff; RET`: not attached.
-        int __thiscall GetAttachHandle() override { return -1; }
+        intptr_t __thiscall GetAttachHandle() override { return -1; }
 
         // FUN_0044fd00 -- `XOR AL,AL; RET`.
         unsigned char __thiscall Slot40() override { return 0; }
@@ -356,9 +356,9 @@ namespace
         // Slot 35 (+0x8c), LAB_00429ca0: the world position setter (see the body).
         unsigned long __thiscall Slot35(void* Arg) override;
         void __thiscall SetVelocity(const float* Velocity) override;
-        void __thiscall SetPose(int AttachHandle, const float* Transform) override;
+        void __thiscall SetPose(intptr_t AttachHandle, const float* Transform) override;
         // LAB_00428810 -- slot 39: `MOV EAX,[ECX+0x60]; RET`.
-        int __thiscall GetAttachHandle() override { return Source3dId; }
+        intptr_t __thiscall GetAttachHandle() override { return Source3dId; }
         void* __thiscall ScalarDeletingDestructor(unsigned char bDelete) override;
 
         // LAB_0042a020 (RET 8).
@@ -408,7 +408,7 @@ namespace
 
         float Spatial[12]; // +0x30..+0x5c: pos [0..2], cone direction [3..5] (1.0 at [5]),
                            // velocity [6..8], cone inner [9], outer [10] (360), outside volume [11]
-        int Source3dId;    // +0x60  attached engine instance, -1 = free
+        intptr_t Source3dId;    // +0x60  attached engine instance, -1 = free
     };
 
 #ifndef FL_PORT
@@ -1065,7 +1065,7 @@ namespace
     // the stack — identity rows at +0x00/+0x10/+0x20 and a zero Vector at +0x24). Retail keeps
     // only the position; the orientation is re-fetched from the attached object when it needs
     // one. +0x60 first, then the three dwords; no test of the pointer.
-    void __thiscall FSpatialSource::SetPose(int AttachHandle, const float* Transform)
+    void __thiscall FSpatialSource::SetPose(intptr_t AttachHandle, const float* Transform)
     {
         Source3dId = AttachHandle;
         Spatial[0] = Transform[9];  // +0x24
@@ -3763,7 +3763,7 @@ void SetClientSoundSourceConeOutsideVolume(void* SourcePtr, float Volume)
     Source->Spatial[11] = Volume;
 }
 
-void SetClientSoundSourcePose(void* SourcePtr, int AttachHandle, float const* Transform)
+void SetClientSoundSourcePose(void* SourcePtr, intptr_t AttachHandle, float const* Transform)
 {
     // Slot 37 (vt+0x94) on the source.
     static_cast<ISoundSource*>(SourcePtr)->SetPose(AttachHandle, Transform);

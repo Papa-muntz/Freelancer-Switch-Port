@@ -1,0 +1,32 @@
+[Player]
+name = TestPilot
+rank = 1
+money = 10000
+voice = trent_voice
+costume = trent
+com_costume = trent
+system = SW_TEST
+pos = 0, 0, 0
+rotate = 0, 0, 0
+ship_archetype = ge_fighter
+equip = ge_gf1_engine_01, , 1
+equip = ge_gf1_power01, , 1
+equip = ge_s_scanner_01, , 1
+equip = ge_s_tractor_01, , 1
+equip = shield01_mark01_lf, HpShield01, 1
+equip = ge_s_thruster_01, HpThruster01, 1
+equip = li_gun01_mark01, HpWeapon01, 1
+equip = li_gun01_mark01, HpWeapon02, 1
+equip = ge_s_cm_01, HpCM01, 1
+equip = contrail01, HpContrail01, 1
+equip = contrail01, HpContrail02, 1
+equip = DockingLightRedSmall, HpDockLight01, 1
+equip = DockingLightRedSmall, HpDockLight02, 1
+house = 0.91, li_n_grp
+house = 0.91, li_lsf_grp
+house = 0.65, li_p_grp
+
+[StoryInfo]
+ship_bought = true
+Mission = No_Mission
+MissionNum = 13

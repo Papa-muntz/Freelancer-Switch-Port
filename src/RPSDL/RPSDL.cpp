@@ -1001,7 +1001,27 @@ GENRESULT DACOM_API FRPSDL::UnlockTexture(void* Handle, int Level) {
 GENRESULT DACOM_API FRPSDL::GetTextureFormat(void* Handle, int* OutFormat) {
     auto it = textures_.find(Handle);
     if (it == textures_.end() || !OutFormat) return GR_GENERIC;
-    *OutFormat = static_cast<int>(it->second->format);
+    unsigned int fmt = it->second->format;
+    if (fmt <= 14u) {
+        *OutFormat = static_cast<int>(fmt);
+    } else {
+        switch (fmt) {
+        case 20u: *OutFormat = 2; break;         // D3DFMT_R8G8B8
+        case 21u: *OutFormat = 7; break;         // D3DFMT_A8R8G8B8
+        case 22u: *OutFormat = 8; break;         // D3DFMT_X8R8G8B8
+        case 23u: *OutFormat = 3; break;         // D3DFMT_R5G6B5
+        case 24u: *OutFormat = 4; break;         // D3DFMT_X1R5G5B5
+        case 25u: *OutFormat = 6; break;         // D3DFMT_A1R5G5B5
+        case 26u: *OutFormat = 5; break;         // D3DFMT_A4R4G4B4
+        case 41u: *OutFormat = 1; break;         // D3DFMT_P8
+        case 0x31545844u: *OutFormat = 10; break; // DXT1
+        case 0x32545844u: *OutFormat = 11; break; // DXT2
+        case 0x33545844u: *OutFormat = 12; break; // DXT3
+        case 0x34545844u: *OutFormat = 13; break; // DXT4
+        case 0x35545844u: *OutFormat = 14; break; // DXT5
+        default: *OutFormat = 7; break;          // A8R8G8B8
+        }
+    }
     return GR_OK;
 }
 
@@ -1032,6 +1052,8 @@ GENRESULT DACOM_API FRPSDL::SetTextureLevelData(void* Handle, int Level, int Src
     unsigned int fmt = SrcFormat ? *SrcFormat : tex->format;
     if (!ConvertPixelsToRgba8(fmt, static_cast<uint32_t>(SrcW), static_cast<uint32_t>(SrcH),
                               Pitch, Pixels, &tex->rgba, Palette)) {
+        std::fprintf(stderr, "[RPSDL] ConvertPixelsToRgba8 FAILED fmt=%u (%dx%d pitch=%u)\n",
+                     fmt, SrcW, SrcH, Pitch);
         return GR_GENERIC;
     }
     tex->width = SrcW;
@@ -1791,7 +1813,7 @@ GENRESULT DACOM_API FRPSDL::LoadTexture(IFileSystem* FileSystem, const char* Pat
     FTextureObj* tex = tit->second;
     tex->rgba = std::move(decoded.rgba);
     tex->dirty = true;
-    *OutHandle = tex;
+    *OutHandle = handle;
     return GR_OK;
 }
 

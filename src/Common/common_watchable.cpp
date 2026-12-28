@@ -9,7 +9,11 @@
 
 #include "common_net.h"
 #include "common_ini.h" // INI_Reader -- CommReferrable::read_comm_ini_data
-#include "common_goods.h" // BaseWatcher (the nodes of Watchable's chain)
+#include "common_goods.h"
+#ifdef FL_PORT
+#include <cstdint>
+#include <cstdio>
+#endif // BaseWatcher (the nodes of Watchable's chain)
 
 // ===========================================================================
 // Watchable
@@ -41,6 +45,19 @@ unsigned int Watchable::unwatch()
     BaseWatcher* Node = Head;
     while (Node != nullptr)
     {
+#ifdef FL_PORT
+        if (reinterpret_cast<uintptr_t>(Node) < 0x100000000ULL)
+        {
+            static bool s_logged = false;
+            if (!s_logged)
+            {
+                s_logged = true;
+                std::fprintf(stderr, "[Watchable] unwatch corrupted node=%p head=%p\n",
+                             static_cast<void*>(Node), static_cast<void*>(Head));
+            }
+            break;
+        }
+#endif
         BaseWatcher* const Next = Node->Next;
         Count++;
         Node->Watched = nullptr;

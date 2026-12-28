@@ -16,6 +16,7 @@
 #include "server_connect.h"     // GetLocalServerInterface (DAT_0067ecd0)
 
 #include <cstdint>
+#include <cstring>
 #include <new>
 #include <utility>
 
@@ -238,14 +239,25 @@ void FCliAsteroidCube::ApplyEvent(CmnAsteroid::asteroid_marker const* Event)
 
 FCliAsteroidCubeMap& CliAsteroidCubeMap(FCliAsteroid* Field)
 {
+#ifdef FL_PORT
+    FCliAsteroidCubeMap* Map = nullptr;
+    std::memcpy(&Map, Field->MapAt08, sizeof(Map));
+    return *Map;
+#else
     return *reinterpret_cast<FCliAsteroidCubeMap*>(Field->MapAt08);
+#endif
 }
 
 void CliAsteroidCubeMapConstruct(FCliAsteroid* Field)
 {
     // FUN_005201e0 0x00520201..0x0052021a: the allocator bytes (+0x08, +0x09), the byte at
     // +0x14 and FUN_005274a0's head node -- one std::map here.
+#ifdef FL_PORT
+    FCliAsteroidCubeMap* Map = new FCliAsteroidCubeMap();
+    std::memcpy(Field->MapAt08, &Map, sizeof(Map));
+#else
     new (Field->MapAt08) FCliAsteroidCubeMap();
+#endif
 }
 
 void CliAsteroidCubeMapDestruct(FCliAsteroid* Field)
@@ -254,5 +266,13 @@ void CliAsteroidCubeMapDestruct(FCliAsteroid* Field)
     // destructor FUN_00522480 runs the value's FUN_00524af0), then the head node and the
     // allocator block freed inline (FUN_00520500's body; FUN_00520500 itself is the EH unwind
     // copy, XREFs 0x005bff96 / 0x005bfff6).
+#ifdef FL_PORT
+    FCliAsteroidCubeMap* Map = nullptr;
+    std::memcpy(&Map, Field->MapAt08, sizeof(Map));
+    delete Map;
+    Map = nullptr;
+    std::memcpy(Field->MapAt08, &Map, sizeof(Map));
+#else
     CliAsteroidCubeMap(Field).~FCliAsteroidCubeMap();
+#endif
 }

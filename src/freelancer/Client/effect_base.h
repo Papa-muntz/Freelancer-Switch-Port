@@ -23,7 +23,7 @@ struct FEffectBase
     explicit FEffectBase(unsigned TypeId);
     void AddRef();
     int Release();
-    void Attach(void* WatchableOwner, int EngineIndex, FTransform const* LocalXform);
+    void Attach(void* WatchableOwner, intptr_t EngineIndex, FTransform const* LocalXform);
     virtual unsigned char Start(FEffectArch* Arch);
     virtual void Kill();
     virtual float GetWorldPos(FVector* Out) = 0;
@@ -44,7 +44,7 @@ struct FEffectBase
     unsigned char Pad09[3];
     float Priority0C;              // +0x0C
     FTransform LocalXform;         // +0x10 … +0x3F
-    int EngineIndex;               // +0x40  = -1
+    intptr_t EngineIndex;          // +0x40  = -1
     BaseWatcher Watcher;           // +0x44 … +0x4B
     unsigned char Pad4C[0x0C];     // +0x4C … +0x57
     unsigned RefCount;             // +0x58  FUN_004f7a80 / FUN_004f7a90
@@ -98,7 +98,7 @@ unsigned char EffectBaseStart(FEffectBase* This, FEffectArch* Arch);
 void EffectBaseDestruct(FEffectBase* This);
 
 // FUN_004f7d20 — attach Watchable(+8) + EngineIndex + local xform (shared).
-void EffectAttach(FEffectBase* This, void* WatchableOwner, int EngineIndex,
+void EffectAttach(FEffectBase* This, void* WatchableOwner, intptr_t EngineIndex,
                   FTransform const* LocalXform);
 
 // The object the effect's watcher holds (+0x44 minus 8), or null. Retail spells this inline

@@ -25,7 +25,7 @@ namespace AnimDB {
 struct VChannel
 {
     virtual void Tick(float Dt) = 0;   // slot 0 (+0x00)
-    virtual int GetId() const = 0;     // slot 1 (+0x04): engine instance, -1 when unbound
+    virtual long GetId() const = 0;    // slot 1 (+0x04): engine instance, -1 when unbound
 };
 
 COMMON_API void __cdecl Add(int PlaybackId);                 // 0x0627d8a0 ?Add@AnimDB@@YAXH@Z

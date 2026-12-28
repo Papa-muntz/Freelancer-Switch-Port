@@ -237,13 +237,25 @@ static FStarFxChild40* AllocChild40(float Field38, float Field3C)
         if (Shape != nullptr)
         {
             IRenderPipeline* const Pipe = DALib::Pipeline;
-            if (Pipe->GetTextureFormat(ResolveShapeTextureHandle(Shape), &Format) == 0)
+            void* const Tex = ResolveShapeTextureHandle(Shape);
+            GENRESULT const Gr = Pipe->GetTextureFormat(Tex, &Format);
+            if (Gr == 0)
             {
                 if (Format >= 10 && Format <= 14)
                     bHasAlpha = 1;
                 else
                     bHasAlpha = static_cast<unsigned char>(PixelFormatGetDesc(Format)->HasAlpha & 0xffu);
             }
+#ifdef FL_PORT
+            static int s_probeLogCount = 0;
+            if (s_probeLogCount < 10)
+            {
+                ++s_probeLogCount;
+                std::fprintf(stderr, "[StarSphere] ProbeShapeAlpha shape=%p tex=%p gr=%d fmt=%d hasAlpha=%u\n",
+                             static_cast<void const*>(Shape), Tex, static_cast<int>(Gr), Format,
+                             static_cast<unsigned>(bHasAlpha));
+            }
+#endif
         }
         return bHasAlpha;
     }

@@ -206,7 +206,7 @@ public:
     int UpdateResult10;        // +0x10. Update()'s own tri-state result (1=active/3=idle)
                                // and ResetTickState()'s own write (=1).
     void* OwnerContextPtr14;   // +0x14. Set by SetContext() (Param1); null-checked by Update().
-    unsigned char Opaque18[0x1c - 0x18];
+    unsigned char Opaque18[sizeof(void*)];
     float DeltaTime1c;         // +0x1c. Passed to Watcher2c's Evaluate(dt) call and
                                // accumulated into Field44 by Update().
     // +0x20. Set by SetContext() (Param2); read by Disengage()'s shared FUN_062d20f0 tail-call

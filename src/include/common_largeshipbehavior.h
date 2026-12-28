@@ -298,7 +298,7 @@ public:
     int UpdateResult10;         // +0x10. Update()'s own tri-state result (1/2/3-shaped, see Update()).
     void* ThreatSourcePtr14;    // +0x14. Set by SetContext() (Param1); vcall receiver for
                                  // SetModeFromFlags()'s own vtbl+0x88 query.
-    unsigned char Opaque18[0x1c - 0x18];
+    unsigned char Opaque18[sizeof(void*)];
     float DeltaTime1c;           // +0x1c. Zeroed by the shared FUN_062d20d0 reset effect inside
                                   // Engage() (CONFIRMED: FUN_062d20d0 is the SAME shared routine
                                   // every other sibling's own ResetTickState()/Engage() calls,

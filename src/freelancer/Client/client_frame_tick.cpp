@@ -31,7 +31,19 @@
 #include "space_scene_draw.h"
 #include "space_scene_load.h"
 #include "space_scene_obj_draw.h"
+#include "space_state.h"
 #include "engine_light.h"
+#ifdef FL_PORT
+#include <cstdio>
+#ifdef __SWITCH__
+#include <switch.h>
+#define FL_FLUSH_LOG() do { std::fflush(stderr); svcSleepThread(5000000ULL); } while (0)
+#else
+#define FL_FLUSH_LOG() do { std::fflush(stderr); } while (0)
+#endif
+extern bool G_LogWin3DUpdateOnce;
+extern bool G_LogServerTickOnce;
+#endif
 #include "star_sys.h"
 #include "tradelane_fx.h"
 #include "win3d.h"
@@ -225,15 +237,26 @@ void TickClientFrame(double DeltaSeconds)
 
     // 0x005b2936..0x005b2938: FUN_0059e080(dt) -- the only per-frame Update of the registered
     // Win3D roots (modal dialogs included); the NN modal loops call it themselves (FUN_004739xx).
+#ifdef FL_PORT
+    static bool sLoggedSpaceTick = false;
+    const bool bLogSpaceTick = !sLoggedSpaceTick && (g_client.current_state == GetSpaceState());
+    if (bLogSpaceTick) { std::fprintf(stderr, "[FrameTick] Space: Win3DUpdateAll...\n"); FL_FLUSH_LOG(); }
+#endif
     FClientTickScope UiProfile(EClientTickSection::Ui);
     Win3DUpdateAll(DeltaSeconds);
     UiProfile.Stop();
 
     // 0x005b293d..0x005b296d: DAT_0067ecd0 non-null and FUN_0042d740 false -> IServer slot 11
     // Update, slot 12 ElapseTime((float)dt) -- both inside TickLocalServer.
+#ifdef FL_PORT
+    if (bLogSpaceTick) { G_LogServerTickOnce = true; std::fprintf(stderr, "[FrameTick] Space: TickLocalServer...\n"); FL_FLUSH_LOG(); }
+#endif
     FClientTickScope ServerProfile(EClientTickSection::Server);
     TickLocalServer(static_cast<float>(DeltaSeconds));
     ServerProfile.Stop();
+#ifdef FL_PORT
+    if (bLogSpaceTick) { std::fprintf(stderr, "[FrameTick] Space: CurrentState->Update...\n"); FL_FLUSH_LOG(); sLoggedSpaceTick = true; }
+#endif
 
     // EBP: the state to enter (0 = stay); ECX: DAT_0067ecac as last read.
     int NextState = 0;

@@ -67,8 +67,13 @@ namespace
         // `ADD EAX,0xc / TEST EAX,EAX`: an IObjRW* of -0xc is the other "no object" value.
         if (ObjRW == nullptr || ObjRW == reinterpret_cast<void*>(static_cast<intptr_t>(-0xc)))
             return nullptr;
+#ifdef FL_PORT
+        CEqObj* const EqObj =
+            static_cast<CEqObj*>(const_cast<CObject*>(static_cast<IObjRW*>(ObjRW)->cobject()));
+#else
         CEqObj* const EqObj =
             *reinterpret_cast<CEqObj**>(static_cast<unsigned char*>(ObjRW) + 0x10);
+#endif
         if (EqObj == nullptr)
             return nullptr;
         if ((static_cast<unsigned>(EqObj->ObjectClass) & 0x503u) != 0x503u)
@@ -198,7 +203,7 @@ void HUDItem::SetTarget(IObjRW* NewTarget)
     // differs from the one watched, which is BaseWatcher::set.
     Watchable const* const Watched = (NewTarget == nullptr)
         ? nullptr
-        : reinterpret_cast<Watchable const*>(reinterpret_cast<unsigned char const*>(NewTarget) + 8);
+        : reinterpret_cast<Watchable const*>(reinterpret_cast<unsigned char const*>(NewTarget) + sizeof(void*) * 2);
     Target.set(Watched);
 }
 

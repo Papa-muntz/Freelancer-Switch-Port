@@ -78,6 +78,10 @@ namespace
             Info.Type = 1;
             Info.EquipId = 1;
             Info.Field_0x0c = TargetId;
+            static_assert(sizeof(pub::SpaceObj::EQInfo::CargoOut) >= sizeof(EquipDescVector) &&
+                              (offsetof(pub::SpaceObj::EQInfo, CargoOut) % alignof(EquipDescVector) == 0) &&
+                              alignof(pub::SpaceObj::EQInfo) >= alignof(EquipDescVector),
+                          "EQInfo::CargoOut fits EquipDescVector");
             Result = new (Info.CargoOut) EquipDescVector();
         }
         FCargoScanRequest(FCargoScanRequest const&) = delete;

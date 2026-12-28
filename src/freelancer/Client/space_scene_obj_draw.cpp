@@ -1008,7 +1008,7 @@ namespace
         FSweepEffectNode* Prev;  // +0x04
         void* Slot0;             // +0x08  companion +0
         ISoundSource* Sound;     // +0x0c  companion +4
-        unsigned char* Particle; // +0x10  companion +8
+        FEffectBase* Particle;   // +0x10  companion +8
         FGameLight* Light;       // +0x14  companion +0xc
     };
 #ifndef FL_PORT
@@ -1028,7 +1028,7 @@ namespace
         FSweepEffectNode* Node = static_cast<FSweepEffectNode*>(List->Head)->Next;
         while (Node != static_cast<FSweepEffectNode*>(List->Head))
         {
-            bool bKeep = Node->Particle != nullptr && (Node->Particle[8] & 2u) == 0;
+            bool bKeep = Node->Particle != nullptr && (Node->Particle->Flags08 & 2u) == 0;
             if (!bKeep && Node->Sound != nullptr && Node->Sound->IsActive() != 0)
                 bKeep = true;
             if (!bKeep && Node->Light != nullptr && Node->Light->Anim.Keys == nullptr)
@@ -1048,7 +1048,7 @@ namespace
 
             if (Node->Particle != nullptr)
             {
-                Node->Particle[8] = static_cast<unsigned char>(Node->Particle[8] | 1u);
+                Node->Particle->Flags08 = static_cast<unsigned char>(Node->Particle->Flags08 | 1u);
                 EffectTypeListLink(Node->Particle);
             }
             Node = Node->Next;
@@ -1528,17 +1528,23 @@ namespace
     void EffectTypeBucketWalk(FSpaceCamera* Cam, float Dt, int TypeIndex)
     {
         // 004f781a: `MOV EAX,[TypeIndex*0xc + DAT_00674ce4]` -- no range test.
+        struct FEffectLinkNode
+        {
+            void* Prev;
+            void* Next;
+            void* Self;
+        };
         void* Node = G_EffectTypeBuckets[TypeIndex].Head;
         while (Node != nullptr)
         {
-            unsigned char* const N = static_cast<unsigned char*>(Node);
-            void* const Next = *reinterpret_cast<void**>(N + 4);
-            void* const Effect = *reinterpret_cast<void**>(N + 8);
+            FEffectLinkNode* const Link = static_cast<FEffectLinkNode*>(Node);
+            void* const Next = Link->Next;
+            void* const Effect = Link->Self;
             Node = Next;
 
             // 0x004f783b: no null test on the node's effect or on anything read through it.
-            unsigned char* const E = static_cast<unsigned char*>(Effect);
-            if ((*reinterpret_cast<unsigned char*>(E + 8) & 2u) != 0)
+            FEffectBase* const TypedEffect = static_cast<FEffectBase*>(Effect);
+            if ((TypedEffect->Flags08 & 2u) != 0)
             {
                 // LAB_004f7910 — already dead: unlink + release (signed DEC, slot +0x20 at <= 0).
                 EffectTypeListUnlinkAndRelease(Effect);
@@ -1548,10 +1554,10 @@ namespace
             // 0x004f7849..0x004f787d: EngineIndex == -1 -> translation (+0x34) += Dt * velocity
             // (+0x4c). The x and y products stay on the FPU (exact in double); the z product is
             // stored to a float local first (FSTP [local_4]) and then added.
-            if (*reinterpret_cast<int*>(E + 0x40) == -1)
+            if (TypedEffect->EngineIndex == -1)
             {
-                float* const Pos = reinterpret_cast<float*>(E + 0x34);
-                float const* const Vel = reinterpret_cast<float const*>(E + 0x4c);
+                float* const Pos = &TypedEffect->LocalXform.Translation.X;
+                float const* const Vel = reinterpret_cast<float const*>(TypedEffect->Pad4C);
                 float const StepZ = Dt * Vel[2];
                 Pos[0] = static_cast<float>(static_cast<double>(Dt) * Vel[0] + Pos[0]);
                 Pos[1] = static_cast<float>(static_cast<double>(Dt) * Vel[1] + Pos[1]);
@@ -1563,19 +1569,17 @@ namespace
             typedef unsigned char(__thiscall * FSlot18)(void*, float, FSpaceCamera*);
             typedef void(__thiscall * FSlot1c)(void*, FSpaceCamera*);
             typedef unsigned char(__thiscall * FSlot10)(void*);
-            FEffectBase* const TypedEffect = (FEffectBase*)Effect;
             unsigned char const UpdateOk = TypedEffect->UpdateVisibility(Dt, Cam);
 
             // 0x004f7897: FUN_004fd560(+0x5c)->+0x14 (EXIST_OFFSCREEN), read without a null test.
             FEffectTypeInfo const* const Info =
-                EffectTypeInfoByIndex(*reinterpret_cast<int*>(E + 0x5c));
+                EffectTypeInfoByIndex(static_cast<int>(TypedEffect->EffectTypeId));
             if (Info->VisibilityOffscreen == 0 && UpdateOk == 0)
             {
                 // 0x004f78aa..0x004f78ce: the inlined FUN_004f7af0 link (same two tests).
                 EffectTypeListLink(Effect);
-                EffectFreezeToWorld(static_cast<FEffectBase*>(Effect));   // 0x004f78d3
-                *reinterpret_cast<unsigned char*>(E + 8) =
-                    static_cast<unsigned char>(*reinterpret_cast<unsigned char*>(E + 8) | 2u);
+                EffectFreezeToWorld(TypedEffect);   // 0x004f78d3
+                TypedEffect->Flags08 = static_cast<unsigned char>(TypedEffect->Flags08 | 2u);
             }
             else
             {
@@ -1593,7 +1597,7 @@ namespace
             // 0x004f78ff: a dead effect goes straight to the unlink; a live one asks slot +0x10
             // (AlwaysAlive/IsAlive) and is unlinked only when that returns 0. The vtable is
             // re-read (MOV EDX,[ESI]) as retail does.
-            if ((*reinterpret_cast<unsigned char*>(E + 8) & 2u) == 0)
+            if ((TypedEffect->Flags08 & 2u) == 0)
             {
                 if (TypedEffect->IsAlive() != 0)
                     continue;
@@ -2275,12 +2279,18 @@ unsigned* GameobjPickLodRetail(FClientGameobj* Self, unsigned* OutLod, void* Cam
 
         // 0x005398ca..0x0053990c: the archetype's companion (+4), or 0 without an object or an
         // archetype; its +0x08 / +0x0c are read with no further test.
-        unsigned char const* Companion = nullptr;
+        Archetype::ICliObj* Companion = nullptr;
         if (Self->Object != nullptr && Self->Object->get_archetype() != nullptr)
-            Companion = reinterpret_cast<unsigned char const*>(
-                Self->Object->get_archetype()->Companion);
-        const float DistRender = *reinterpret_cast<float const*>(Companion + 0x08);
-        const float DistLod = *reinterpret_cast<float const*>(Companion + 0x0c);
+            Companion = Self->Object->get_archetype()->Companion;
+#ifdef FL_PORT
+        const float DistRender = Companion != nullptr ? Archetype::CliObjDistanceRender(Companion) : -1.0f;
+        const float DistLod = Companion != nullptr ? Archetype::CliObjLodPick(Companion) : -1.0f;
+#else
+        const float DistRender = *reinterpret_cast<float const*>(
+            reinterpret_cast<unsigned char const*>(Companion) + 0x08);
+        const float DistLod = *reinterpret_cast<float const*>(
+            reinterpret_cast<unsigned char const*>(Companion) + 0x0c);
+#endif
 
         // 0x0053990c..0x00539932: +0x08 > 0 (TEST AH,0x41 / JNZ skips <= and unordered):
         // DistSq strictly below its square ends the pick (TEST AH,5 / JNP); otherwise high = 1.

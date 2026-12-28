@@ -303,7 +303,7 @@ public:
                                // Update(). Same role/offset as
                                // BaseFollowerBehavior::OwnerContext /
                                // DockBehaviorFields::ThreatSourcePtr14.
-    unsigned char Opaque18[0x1c - 0x18];
+    unsigned char Opaque18[sizeof(void*)];
     float DeltaTime1c;         // +0x1c. Zeroed by ResetTickState(); passed to
                                // IdleWatcher's Evaluate(dt) call in Update().
                                // Same role/offset as

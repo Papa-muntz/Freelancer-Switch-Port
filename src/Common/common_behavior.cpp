@@ -267,29 +267,67 @@ Transform const* Behavior_InvokeNodeSlotC(void* Node)
 // (.text:062d335d-062d336a, `FLD [ESI+0xd4]` / `FSTP [EDI+0x1c]` / `CALL [EAX+0x1c]`).
 // ============================================================================
 
+#ifdef FL_PORT
+namespace
+{
+    struct FBehaviorBaseLayout
+    {
+        void* Vptr;
+        int TypeId;
+        unsigned int CachedHandle08;
+        int ModeSelector0xc;
+        int UpdateResult10;
+        void* OwnerContext;
+        IObjDB* ObjectDb;
+        float DeltaTime;
+        IBehaviorManager* BehaviorMgrPtr;
+        SystemManager* NavHelper;
+        unsigned char Flags28;
+        unsigned char Flag29;
+    };
+}
+#endif
+
 float Behavior::GetTickDelta() const
 {
+#ifdef FL_PORT
+    return reinterpret_cast<FBehaviorBaseLayout const*>(this)->DeltaTime;
+#else
     return *reinterpret_cast<float const*>(reinterpret_cast<char const*>(this) + 0x1c);
+#endif
 }
 
 void Behavior::SetTickDelta(float Delta)
 {
+#ifdef FL_PORT
+    reinterpret_cast<FBehaviorBaseLayout*>(this)->DeltaTime = Delta;
+#else
     *reinterpret_cast<float*>(reinterpret_cast<char*>(this) + 0x1c) = Delta;
+#endif
 }
 
 // Vtable slot 2 (+0x08), 0x0629afd0: `MOV EAX,[ESP+4]; MOV [ECX+0x18],EAX; RET 4`. Same
 // raw-offset device as SetTickDelta -- +0x18 is declared on each subclass (see common_behavior.h).
 void Behavior::Slot2(IObjDB* ObjectDb)
 {
+#ifdef FL_PORT
+    reinterpret_cast<FBehaviorBaseLayout*>(this)->ObjectDb = ObjectDb;
+#else
     *reinterpret_cast<IObjDB**>(reinterpret_cast<char*>(this) + 0x18) = ObjectDb;
+#endif
 }
 
 // Vtable slot 23 (+0x5c), LAB_062c2f50: `AND byte ptr [ECX+0x28],0xfd; RET`. Shared by all 21
 // Behavior vtables. Callers: IBehaviorManager::set_current_directive (one entry, then all 21).
 void Behavior::cancel_notify()
 {
+#ifdef FL_PORT
+    FBehaviorBaseLayout* const Self = reinterpret_cast<FBehaviorBaseLayout*>(this);
+    Self->Flags28 = static_cast<unsigned char>(Self->Flags28 & 0xfd);
+#else
     unsigned char* const Flags28 = reinterpret_cast<unsigned char*>(this) + 0x28;
     *Flags28 = static_cast<unsigned char>(*Flags28 & 0xfd);
+#endif
 }
 
 // Same raw-offset device, same reason, for the type id FUN_062d2020 parks at +0x04 -- see the
@@ -298,14 +336,22 @@ void Behavior::cancel_notify()
 // constructor argument.
 int Behavior::GetTypeId() const
 {
+#ifdef FL_PORT
+    return reinterpret_cast<FBehaviorBaseLayout const*>(this)->TypeId;
+#else
     return *reinterpret_cast<int const*>(reinterpret_cast<char const*>(this) + 0x04);
+#endif
 }
 
 // Same raw-offset device again, for the NavHelper pointer at +0x24 -- see the declaration's
 // comment in common_behavior.h. Read-only; the binder FUN_062d2090 is what writes it.
 void* Behavior::GetNavHelper() const
 {
+#ifdef FL_PORT
+    return reinterpret_cast<FBehaviorBaseLayout const*>(this)->NavHelper;
+#else
     return *reinterpret_cast<void* const*>(reinterpret_cast<char const*>(this) + 0x24);
+#endif
 }
 
 // Vtable slot 3 (+0x0c), FUN_062d20d0 (Common.dll.txt 210738-210750), 6 instructions:
@@ -313,12 +359,20 @@ void* Behavior::GetNavHelper() const
 // MOV dword [ECX+0x1c],0; RET`.
 void Behavior::Slot3()
 {
+#ifdef FL_PORT
+    FBehaviorBaseLayout* const Self = reinterpret_cast<FBehaviorBaseLayout*>(this);
+    Self->ModeSelector0xc = 1;
+    Self->UpdateResult10 = 1;
+    Self->Flags28 = static_cast<unsigned char>(Self->Flags28 & 0xfe);
+    Self->DeltaTime = 0.0f;
+#else
     char* const Self = reinterpret_cast<char*>(this);
     *reinterpret_cast<int*>(Self + 0x0c) = 1;                        // 062d20d5
     *reinterpret_cast<int*>(Self + 0x10) = 1;                        // 062d20d8
     unsigned char* const Flags28 = reinterpret_cast<unsigned char*>(Self + 0x28);
     *Flags28 = static_cast<unsigned char>(*Flags28 & 0xfe);          // 062d20db
     *reinterpret_cast<float*>(Self + 0x1c) = 0.0f;                   // 062d20df (dword 0)
+#endif
 }
 
 // Vtable slot 4 (+0x10), FUN_062d20f0 (Common.dll.txt 210760-210776), 8 instructions:
@@ -326,17 +380,39 @@ void Behavior::Slot3()
 // pointer itself is not null-tested.
 void Behavior::Slot4()
 {
+#ifdef FL_PORT
+    FBehaviorBaseLayout* const Self = reinterpret_cast<FBehaviorBaseLayout*>(this);
+    IBehaviorManager* const Manager = Self->BehaviorMgrPtr;
+    PathfindManager* const Pathfind = Manager->Pathfind;
+    if (Pathfind != nullptr)
+        Pathfind->Field_064 = 0;
+    Self->Flag29 = 0;
+#else
     char* const Self = reinterpret_cast<char*>(this);
     IBehaviorManager* const Manager = *reinterpret_cast<IBehaviorManager* const*>(Self + 0x20);
     PathfindManager* const Pathfind = Manager->Pathfind;              // 062d20f3
     if (Pathfind != nullptr)
         Pathfind->Field_064 = 0;                                     // 062d20fc
     *reinterpret_cast<unsigned char*>(Self + 0x29) = 0;              // 062d20ff
+#endif
 }
 
 // FUN_062d2020 (.text:062d2020-062d205a), all 16 instructions, the vptr store aside.
 void Behavior::ConstructBase(int TypeId)
 {
+#ifdef FL_PORT
+    FBehaviorBaseLayout* const Self = reinterpret_cast<FBehaviorBaseLayout*>(this);
+    Self->TypeId = TypeId;
+    Self->CachedHandle08 = 0;
+    Self->OwnerContext = nullptr;
+    Self->NavHelper = nullptr;
+    Self->ObjectDb = nullptr;
+    Self->DeltaTime = 0.0f;
+    Self->Flag29 = 0;
+    Self->Flags28 = static_cast<unsigned char>(Self->Flags28 & 0xfc);
+    Self->ModeSelector0xc = 2;
+    Self->UpdateResult10 = 1;
+#else
     char* const Self = reinterpret_cast<char*>(this);
     *reinterpret_cast<int*>(Self + 0x04) = TypeId;                         // 062d2026
     *reinterpret_cast<unsigned int*>(Self + 0x08) = 0;                     // 062d202b
@@ -349,6 +425,7 @@ void Behavior::ConstructBase(int TypeId)
     *Flags28 = static_cast<unsigned char>(*Flags28 & 0xfc);                // 062d2040
     *reinterpret_cast<int*>(Self + 0x0c) = 2;                              // 062d2049
     *reinterpret_cast<int*>(Self + 0x10) = 1;                              // 062d2050
+#endif
 }
 
 // FUN_062d2090 (Common.dll.txt 210691-210725), all 24 instructions: Owner null or Sys
@@ -358,27 +435,45 @@ bool Behavior::BindContext(void* Owner, void* Manager, void* Sys)
 {
     if (Owner == nullptr || Sys == nullptr)
         return false;
+#ifdef FL_PORT
+    FBehaviorBaseLayout* const Self = reinterpret_cast<FBehaviorBaseLayout*>(this);
+    Self->OwnerContext = Owner;
+    unsigned int const Id = ObjInspectOf(Owner)->get_id();
+    Self->NavHelper = static_cast<SystemManager*>(Sys);
+    Self->CachedHandle08 = Id;
+    Self->BehaviorMgrPtr = static_cast<IBehaviorManager*>(Manager);
+#else
     char* const Self = reinterpret_cast<char*>(this);
     *reinterpret_cast<void**>(Self + 0x14) = Owner;                         // 062d20a4
     unsigned int const Id = ObjInspectOf(Owner)->get_id();                  // 062d20a9
     *reinterpret_cast<void**>(Self + 0x24) = Sys;                           // 062d20b0
     *reinterpret_cast<unsigned int*>(Self + 0x08) = Id;                     // 062d20b3
     *reinterpret_cast<void**>(Self + 0x20) = Manager;                       // 062d20b7
+#endif
     return true;
 }
 
 // Vtable slot 9 (+0x24): `MOV EAX,[ECX+0x10]; RET`.
 int Behavior::Slot9()
 {
+#ifdef FL_PORT
+    return reinterpret_cast<FBehaviorBaseLayout const*>(this)->UpdateResult10;
+#else
     return *reinterpret_cast<int const*>(reinterpret_cast<char const*>(this) + 0x10);
+#endif
 }
 
 // FUN_062d21d0 (Common.dll.txt 210910-210923): tail-jump to FUN_062dd3d0 with
 // this = [[this+0x20]+0xc] and both stack arguments unchanged; no null tests.
 void Behavior::SetCruiseLock(int Value, int Mask)
 {
+#ifdef FL_PORT
+    IBehaviorManager* const Manager =
+        reinterpret_cast<FBehaviorBaseLayout const*>(this)->BehaviorMgrPtr;
+#else
     IBehaviorManager* const Manager =
         *reinterpret_cast<IBehaviorManager* const*>(reinterpret_cast<char const*>(this) + 0x20);
+#endif
     Manager->Pathfind->SetCruiseLock(Value, static_cast<unsigned int>(Mask));
 }
 
@@ -421,7 +516,11 @@ void Behavior::set_afterburner(bool bOn)
     void* const NavHelper = GetNavHelper();
 
     // 062d2114-062d213d: both out-bytes pre-cleared, then slot 0x5c on the -8 adjusted head.
+#ifdef FL_PORT
+    void* const Head = const_cast<Watchable*>(static_cast<SystemManager*>(NavHelper)->Watcher.target());
+#else
     void* const Head = *reinterpret_cast<void* const*>(static_cast<char*>(NavHelper) + 0x8);
+#endif
     bool bCruise = false;
     bool bTradeLane = false;
     (void)ObjInspectOf(ObjRwFromWatchable(Head))->is_cruise_active(bCruise, bTradeLane);
@@ -480,7 +579,11 @@ CObject const* CmnBehavior::FollowerPlayerShipOrNull(CObject const* Object)
 {
     if (Object == nullptr)
         return nullptr;
+#ifdef FL_PORT
+    unsigned int const Class = static_cast<unsigned int>(Object->ObjectClass);
+#else
     unsigned int const Class = *reinterpret_cast<unsigned int const*>(
         reinterpret_cast<char const*>(Object) + 0x4c);
+#endif
     return ((Class & 0x503u) == 0x503u) ? Object : nullptr;
 }

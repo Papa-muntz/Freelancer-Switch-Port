@@ -111,7 +111,7 @@ public:
     int ModeSelector0xc;       // +0x0c. Slot5's result.
     int UpdateResult10;        // +0x10. Perform's result.
     void* OwnerContextPtr14;   // +0x14. The owner (the binder).
-    unsigned char Opaque18[0x20 - 0x18];
+    unsigned char Opaque18[sizeof(void*) * 2];
     // +0x20. The IBehaviorManager (the binder). Receiver proof: .text:062c7572
     // `MOV ECX,[EAX+0x20]` then [ECX+0x17c]/[ECX+0x190]/[ECX+0x19c] (the dispatch table), and
     // .text:062c73dc/062c7472/062c769d/062c76d9 `MOV ECX,[ESI+0x20]; CALL

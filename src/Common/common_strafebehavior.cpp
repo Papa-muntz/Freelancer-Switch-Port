@@ -140,7 +140,8 @@ bool StrafeBehavior::Slot10(void* DirectiveOp)
 {
     if (DirectiveOp != nullptr)
     {
-        unsigned const* const OpTarget = (unsigned const*)(static_cast<char*>(DirectiveOp) + 0xc);
+        unsigned const* const OpTarget =
+            &static_cast<pub::AI::DirectiveStrafeOp const*>(DirectiveOp)->TargetId;
         if (NavHelper->Timers.FindVerifiedObject(OpTarget) != nullptr)
         {
             Flags28 = static_cast<unsigned char>(Flags28 | 0x2);

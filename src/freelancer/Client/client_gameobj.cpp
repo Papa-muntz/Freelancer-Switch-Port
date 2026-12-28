@@ -704,7 +704,7 @@ void FClientGameobj::Slot1b4(unsigned SourceId, void* SoundArch, Vector const* P
         Pose.Translation.x = 0.0f;
         Pose.Translation.y = 0.0f;
         Pose.Translation.z = 0.0f;
-        int const Attach = static_cast<int>(get_index());
+        intptr_t const Attach = static_cast<intptr_t>(get_index());
         Voice->SetPose(Attach, reinterpret_cast<float const*>(&Pose));
 
         FGameobjSound Added;
@@ -820,7 +820,7 @@ void FClientGameobj::SpawnSurfaceHitEffect(unsigned SourceId, FEffectArch* Effec
             // local point, attached to this gameobj (FUN_004f7d20).
             FTransform AttachXform;
             BuildHitEffectTransform(&AttachXform, Object, LocalNormal, LocalPos);
-            ParticleEffectAttach(Effect, this, static_cast<int>(get_index()), &AttachXform);
+            ParticleEffectAttach(Effect, this, static_cast<intptr_t>(get_index()), &AttachXform);
         }
     }
 
@@ -879,7 +879,7 @@ void FClientGameobj::SpawnSplashHitEffect(FEffectArch* EffectArch, Vector const*
     BuildHitEffectTransform(&EffectXform, Object, Direction, LocalPos);
     // 0x0053a46e..0x0053a47b: FUN_00503070 on DAT_00674c60 (EffectArch, this, get_index,
     // &EffectXform, CompanionOut).
-    CliCreateEffectOneShot(EffectArch, this, static_cast<int>(get_index()), &EffectXform,
+    CliCreateEffectOneShot(EffectArch, this, static_cast<intptr_t>(get_index()), &EffectXform,
                            CompanionOut);
 }
 
@@ -2839,18 +2839,29 @@ void FClientShipGameobj::Slot170()
 #endif
     FClientEquippedObj::Slot170();                                             // 0x005447b4
     Field_0x18c = static_cast<unsigned char>(Field_0x18c & 0xfcu);             // 0x005447c6
+#ifdef FL_PORT
+    std::fprintf(stderr, "[ShipSlot170] SetJumpState\n");
+    std::fflush(stderr);
+#endif
     // 0x005447c2..0x005447cc: the jump state back to 0 (FUN_005437d0).
     SetJumpState(0);
 
     // 0x005447d1..0x00544801: the pilot mesh named by the ship companion's pilot_mesh (+0x64),
     // through the CShip's archetype (+0x88) and its companion (+0x04). The CShip is narrowed
     // (0x503) with no null test of the result.
+#ifdef FL_PORT
+    std::fprintf(stderr, "[ShipSlot170] AttachPilotMesh\n");
+    std::fflush(stderr);
+#endif
     CShip* const Ship = static_cast<CShip*>(NarrowObject(this, CObject::ClassShip));
-    AttachPilotMesh(reinterpret_cast<ID_String const*>(
-        reinterpret_cast<unsigned char const*>(Ship->Archetype->Companion) + 0x64));
+    AttachPilotMesh(Archetype::CliShipPilotMesh(Ship->Archetype->Companion));
 
     // 0x00544806..0x00544846: the local player's ship (the CShip's +0xb4 against DAT_00673344)
     // gets its behaviour interface for the "Player" state graph.
+#ifdef FL_PORT
+    std::fprintf(stderr, "[ShipSlot170] Behavior\n");
+    std::fflush(stderr);
+#endif
     if (Ship->OwnerPlayer == GetPlayerConnectionId())
     {
         int const GraphId = pub::StateGraph::get_state_graph("Player", pub::StateGraph::LEADER);
@@ -2858,8 +2869,16 @@ void FClientShipGameobj::Slot170()
     }
 
     // 0x0054484c..0x00544868: collisions back on unless the ship is launching or jumping.
+#ifdef FL_PORT
+    std::fprintf(stderr, "[ShipSlot170] Collisions\n");
+    std::fflush(stderr);
+#endif
     if (!Ship->is_launching() && !Ship->is_jumping())
         Ship->enable_collisions_r(true);
+#ifdef FL_PORT
+    std::fprintf(stderr, "[ShipSlot170] done\n");
+    std::fflush(stderr);
+#endif
 }
 
 void FClientShipGameobj::AttachPilotMesh(ID_String const* PilotMesh)
@@ -3182,7 +3201,7 @@ void FClientShipGameobj::update(float Dt)
         // 0x005454f6..0x00545511: it leaves the effect list (FUN_004fcef0) once the ship stops
         // colliding, leaves the atmosphere or is landing (+0x18c bit 3).
         if (!bCollides || Atmosphere == nullptr || (Field_0x18c & 0x8u) != 0)
-            CliEffectListRemove(reinterpret_cast<unsigned char*>(this) + 0x28, Field_0xf4);
+            CliEffectListRemove(&EffectList, Field_0xf4);
     }
     else if (bCollides && Atmosphere != nullptr && (Field_0x18c & 0x8u) == 0)
     {
@@ -3199,7 +3218,7 @@ void FClientShipGameobj::update(float Dt)
         Local.Translation.X = 0.0f;
         Local.Translation.Y = 0.0f;
         Local.Translation.Z = 0.0f;
-        int const Index = static_cast<int>(get_index());
+        intptr_t const Index = static_cast<intptr_t>(get_index());
         if (!BurnEffect.IsEmpty())
             CliCreateEffectOneShot(FindEffectArch(&BurnEffect.Id), this, Index, &Local,
                                    Field_0xf4);
@@ -3681,6 +3700,10 @@ void FClientShipGameobj::Slot1d0()
 int FClientShipGameobj::set_throttle(float Throttle)
 {
     // LAB_00546640: CShip::set_throttle on the object narrowed by 0x503, no null test.
+#ifdef FL_PORT
+    std::fprintf(stderr, "[Ship] set_throttle(%.2f) this=%p\n", Throttle, static_cast<void*>(this));
+    std::fflush(stderr);
+#endif
     static_cast<CShip*>(NarrowObject(this, 0x503u))->set_throttle(Throttle);
     return 0;
 }
@@ -5123,7 +5146,7 @@ int FClientGuidedGameobj::set_target(IObjRW* Target, unsigned short SubTarget, i
     Watchable const* const Watched = Guided->TargetWatch.target();
     IObjRW const* const Current =
         (Watched != nullptr)
-            ? reinterpret_cast<IObjRW const*>(reinterpret_cast<unsigned char const*>(Watched) - 8)
+            ? reinterpret_cast<IObjRW const*>(reinterpret_cast<unsigned char const*>(Watched) - sizeof(void*) * 2)
             : nullptr;
     if (Current == Target && Guided->SubTarget == SubTarget)
         return 0;
@@ -5143,7 +5166,7 @@ int FClientGuidedGameobj::set_target(IObjRW* Target, unsigned short SubTarget, i
     {
         Watchable const* const NewWatched =
             (Target != nullptr) ? reinterpret_cast<Watchable const*>(
-                                      reinterpret_cast<unsigned char const*>(Target) + 8)
+                                      reinterpret_cast<unsigned char const*>(Target) + sizeof(void*) * 2)
                                 : nullptr;
         Guided->TargetWatch.set(NewWatched);
     }
@@ -5347,7 +5370,7 @@ void GameobjWatchListAdd(IObjRW* Obj)
     if (Obj != nullptr)
     {
         Watchable const* const Target =
-            reinterpret_cast<Watchable const*>(reinterpret_cast<unsigned char const*>(Obj) + 8);
+            reinterpret_cast<Watchable const*>(reinterpret_cast<unsigned char const*>(Obj) + sizeof(void*) * 2);
         G_GameobjWatchList.back().set(Target);
     }
 }

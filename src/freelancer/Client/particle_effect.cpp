@@ -785,7 +785,7 @@ int ParticleEffectRelease(FParticleEffect* This)
 }
 
 
-void ParticleEffectAttach(FParticleEffect* This, void* WatchableOwner, int EngineIndex,
+void ParticleEffectAttach(FParticleEffect* This, void* WatchableOwner, intptr_t EngineIndex,
                           FTransform const* LocalXform)
 {
     // FUN_004f7d20, the shared Effect attach.
@@ -1008,26 +1008,21 @@ unsigned char CreateEffectCompanionAlive(void* CompanionLocal)
 {
     // FUN_00503330 — this = &{arch, sound, particle, light}. No test of `this` (0x00503333
     // reads +8 at once); every caller passes an embedded companion's address.
-    unsigned char* Base = static_cast<unsigned char*>(CompanionLocal);
-    FEffectBase* Particle = *reinterpret_cast<FEffectBase**>(Base + 8);
+    void** const Slots = static_cast<void**>(CompanionLocal);
+    FEffectBase* Particle = static_cast<FEffectBase*>(Slots[2]);
     if (Particle != nullptr && (Particle->Flags08 & 2u) == 0)
         return 1;
-    ISoundSource* Sound = *reinterpret_cast<ISoundSource**>(Base + 4);
+    ISoundSource* Sound = static_cast<ISoundSource*>(Slots[1]);
     if (Sound != nullptr && Sound->IsActive() != 0)
         return 1;
-    void* Light = *reinterpret_cast<void**>(Base + 0xc);
-    if (Light != nullptr)
-    {
-        // Light+0xd4 == 0 → alive. Gamelit layout not owned here.
-        int const FieldD4 = *reinterpret_cast<int*>(static_cast<unsigned char*>(Light) + 0xd4);
-        if (FieldD4 == 0)
-            return 1;
-    }
+    FGameLight* Light = static_cast<FGameLight*>(Slots[3]);
+    if (Light != nullptr && Light->Anim.Keys == nullptr)
+        return 1;
     return 0;
 }
 
 unsigned char CliCreateEffectOneShot(FEffectArch* EffectArch, void* ListOwner,
-                                     int EngineIndex, FTransform const* LocalXform,
+                                     intptr_t EngineIndex, FTransform const* LocalXform,
                                      void* CompanionOut)
 {
     return CliCreateEffectOneShotOn(&G_CliEffectFactoryC60, EffectArch, ListOwner, EngineIndex,
@@ -1035,7 +1030,7 @@ unsigned char CliCreateEffectOneShot(FEffectArch* EffectArch, void* ListOwner,
 }
 
 unsigned char CliCreateEffectOneShotOn(FCliEffectFactory const* Factory, FEffectArch* EffectArch,
-                                       void* ListOwner, int EngineIndex,
+                                       void* ListOwner, intptr_t EngineIndex,
                                        FTransform const* LocalXform, void* CompanionOut)
 {
     // FUN_00503070 — listing 00503070..0050332b (thiscall on the factory).
@@ -1107,12 +1102,7 @@ unsigned char CliCreateEffectOneShotOn(FCliEffectFactory const* Factory, FEffect
         }
     }
 
-    unsigned char LocalCompanion[0x10];
-    std::memset(LocalCompanion, 0, sizeof(LocalCompanion));
-    *reinterpret_cast<FEffectArch**>(LocalCompanion + 0) = EffectArch;
-    *reinterpret_cast<ISoundSource**>(LocalCompanion + 4) = Sound;
-    *reinterpret_cast<FEffectBase**>(LocalCompanion + 8) = Particle;
-    *reinterpret_cast<FGameLight**>(LocalCompanion + 0xc) = Light;
+    void* LocalCompanion[4] = {EffectArch, Sound, Particle, Light};
 
     if (CreateEffectCompanionAlive(LocalCompanion) == 0)
     {
@@ -1128,12 +1118,11 @@ unsigned char CliCreateEffectOneShotOn(FCliEffectFactory const* Factory, FEffect
     if (CompanionOut != nullptr)
     {
         // FUN_00502d90 clear + store arch/particle/sound/light with AddRef.
-        unsigned char* Out = static_cast<unsigned char*>(CompanionOut);
-        std::memset(Out, 0, 0x10);
-        *reinterpret_cast<FEffectArch**>(Out + 0) = EffectArch;
-        *reinterpret_cast<ISoundSource**>(Out + 4) = Sound;
-        *reinterpret_cast<FEffectBase**>(Out + 8) = Particle;
-        *reinterpret_cast<FGameLight**>(Out + 0xc) = Light;
+        void** Out = static_cast<void**>(CompanionOut);
+        Out[0] = EffectArch;
+        Out[1] = Sound;
+        Out[2] = Particle;
+        Out[3] = Light;
         if (Particle != nullptr)
             EffectAddRef(Particle);
         if (Sound != nullptr)
@@ -1144,7 +1133,7 @@ unsigned char CliCreateEffectOneShotOn(FCliEffectFactory const* Factory, FEffect
 
     // Listing 005032c7..005032d7: if ListOwner != 0 → FUN_004fcea0(ListOwner+0x28, &local).
     if (ListOwner != nullptr)
-        CliEffectListInsert(static_cast<unsigned char*>(ListOwner) + 0x28, LocalCompanion);
+        CliEffectListInsert(&static_cast<FClientGameobj*>(ListOwner)->EffectList, LocalCompanion);
 
     if (Particle != nullptr)
         EffectRelease(Particle);
@@ -1265,12 +1254,7 @@ unsigned char CliCreateEffectWorldOneShotOn(FCliEffectFactory const* Factory,
         }
     }
 
-    unsigned char LocalCompanion[0x10];
-    std::memset(LocalCompanion, 0, sizeof(LocalCompanion));
-    *reinterpret_cast<FEffectArch**>(LocalCompanion + 0) = EffectArch;
-    *reinterpret_cast<ISoundSource**>(LocalCompanion + 4) = Sound;
-    *reinterpret_cast<FEffectBase**>(LocalCompanion + 8) = Particle;
-    *reinterpret_cast<FGameLight**>(LocalCompanion + 0xc) = Light;
+    void* LocalCompanion[4] = {EffectArch, Sound, Particle, Light};
 
     if (CreateEffectCompanionAlive(LocalCompanion) == 0)
     {
@@ -1285,12 +1269,11 @@ unsigned char CliCreateEffectWorldOneShotOn(FCliEffectFactory const* Factory,
 
     if (CompanionOut != nullptr)
     {
-        unsigned char* Out = static_cast<unsigned char*>(CompanionOut);
-        std::memset(Out, 0, 0x10);
-        *reinterpret_cast<FEffectArch**>(Out + 0) = EffectArch;
-        *reinterpret_cast<ISoundSource**>(Out + 4) = Sound;
-        *reinterpret_cast<FEffectBase**>(Out + 8) = Particle;
-        *reinterpret_cast<FGameLight**>(Out + 0xc) = Light;
+        void** Out = static_cast<void**>(CompanionOut);
+        Out[0] = EffectArch;
+        Out[1] = Sound;
+        Out[2] = Particle;
+        Out[3] = Light;
         if (Particle != nullptr)
             EffectAddRef(Particle);
         if (Sound != nullptr)

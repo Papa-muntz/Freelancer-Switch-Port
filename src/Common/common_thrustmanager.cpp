@@ -22,6 +22,7 @@
 #include "dacom.h"             // DACOM_API
 
 #include <cmath>
+#include <cstdio>
 #include <cstring>
 #include <cstdlib>
 #include <cstdint>
@@ -169,6 +170,11 @@ void ThrustManager::SetEngineActive(bool bActive)
 
     // 062e9214-062e922d: SelfTarget.Iface (Owner+0x1580) is_player (+0xbc); a non-player whose
     // cached byte already equals bActive returns.
+#ifdef FL_PORT
+    std::fprintf(stderr, "[Thrust] SetEngineActive(%d) Iface=%p\n", bActive ? 1 : 0,
+                 static_cast<void*>(Owner->SelfTarget.Iface));
+    std::fflush(stderr);
+#endif
     bool const bPlayer = Owner->SelfTarget.Iface->is_player();
     if (!bPlayer && bEngineActive == (unsigned char)bActive)
         return;
@@ -192,6 +198,10 @@ void ThrustManager::SetEngineActive(bool bActive)
             ((StatusByte & EquipStatusFlagActive) != 0) != bActive)
         {
             // 062e9299-062e92b9: IObjAffect (+4) slot_4c(&Id, bActive, -1), unguarded.
+#ifdef FL_PORT
+            std::fprintf(stderr, "[Thrust] slot_4c id=%u\n", static_cast<unsigned>(Id));
+            std::fflush(stderr);
+#endif
             ObjAffectOf(OwnerShip())->slot_4c(&Id, bActive, -1);
         }
     }
@@ -339,6 +349,17 @@ bool ThrustManager::SetThrottle(float Throttle, int Mode)
 
     SetEngineActive(true);
 
+#ifdef FL_PORT
+    IObjRW* const ShipRw = OwnerShip();
+    void** const VtblRw = *reinterpret_cast<void***>(ShipRw);
+    void** const VtblAff = *reinterpret_cast<void***>(ObjAffectOf(ShipRw));
+    std::fprintf(stderr, "[Thrust] set_throttle(%.2f) rw=%p(vt=%p) aff=%p(vt=%p slot0=%p)\n",
+                 Clamped,
+                 static_cast<void*>(ShipRw), static_cast<void*>(VtblRw),
+                 static_cast<void*>(ObjAffectOf(ShipRw)), static_cast<void*>(VtblAff),
+                 (VtblAff != nullptr) ? VtblAff[0] : nullptr);
+    std::fflush(stderr);
+#endif
     ObjAffectOf(OwnerShip())->set_throttle(Clamped);                        // 062e8c13
     return true;
 }

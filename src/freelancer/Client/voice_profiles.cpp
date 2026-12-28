@@ -68,6 +68,16 @@ unsigned char FVoiceMsg::Acquire()
         // slots 10/13; the file system is released afterwards when there was one.
         void* ScriptFs = Owner->OpenScriptFileSystem();
         SmArchId = CreateSoundArchWav(this, ScriptFs);
+#ifdef FL_PORT
+        static int s_voiceLog = 0;
+        if (s_voiceLog < 10)
+        {
+            ++s_voiceLog;
+            std::fprintf(stderr, "[Voice] Acquire name='%s' utf='%s' fs=%p file='%s' smId=%d\n",
+                         Owner->Name ? Owner->Name : "", Owner->UtfPath.c_str(), ScriptFs,
+                         GetFileName(), SmArchId);
+        }
+#endif
         if (ScriptFs != nullptr)
             ReleaseFileSystem(ScriptFs);
     }
@@ -136,7 +146,19 @@ void* FVoiceProfile::OpenScriptFileSystem()
     Desc.Size = 0x34;
     Desc.ComponentName = "FileSystem";
     Desc.BackendName = "UTF";
-    Desc.DataPath = UtfPath.c_str();
+    char const* PathForFs = UtfPath.c_str();
+#ifdef FL_PORT
+    if (UtfPath.size() > 5 &&
+        (std::tolower(static_cast<unsigned char>(PathForFs[0])) == 'd' &&
+         std::tolower(static_cast<unsigned char>(PathForFs[1])) == 'a' &&
+         std::tolower(static_cast<unsigned char>(PathForFs[2])) == 't' &&
+         std::tolower(static_cast<unsigned char>(PathForFs[3])) == 'a' &&
+         (PathForFs[4] == '/' || PathForFs[4] == '\\')))
+    {
+        PathForFs += 5;
+    }
+#endif
+    Desc.DataPath = PathForFs;
     Desc.Field10 = 0x80000000u;
     Desc.Field14 = 1;
     Desc.Field1C = 3;

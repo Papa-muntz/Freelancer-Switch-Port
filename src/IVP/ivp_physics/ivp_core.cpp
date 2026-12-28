@@ -66,7 +66,7 @@ namespace
 
     IVP_Contact_Point* IVP_Contact_Node_Record(char* Node)
     {
-        return reinterpret_cast<IVP_Contact_Point*>(Node + *reinterpret_cast<int16_t*>(Node + 0xc)); // `MOVSX ESI,word [EAX+0xc]; ADD ESI,EAX`
+        return reinterpret_cast<IVP_Contact_Point*>(Node + *reinterpret_cast<int16_t*>(Node + IVP_Contact_Node_DeltaOffset)); // `MOVSX ESI,word [EAX+0xc]; ADD ESI,EAX`
     }
 
     // FUN_06346770 (thiscall): the long-term impact info's constructor body
@@ -1055,20 +1055,21 @@ void IVP_Core::detach_controller(IVP_Controller* Controller)
 // not determined this pass -- no call site was found that dereferences one
 // beyond its +0x8 key field -- so it stays void*/unsigned rather than
 // guessing a struct layout.
-void* IVP_Core::find_object_hash_entry(unsigned Key) const
+void* IVP_Core::find_object_hash_entry(uintptr_t Key) const
 {
     if ((this->Flags & 0xC) == 4)
     {
         if (this->ObjectHashMap == nullptr)
             return nullptr;
-        return ((IVP_VHash_Store*)this->ObjectHashMap)->FindElem((void*)Key); // FUN_06352930
+        return ((IVP_VHash_Store*)this->ObjectHashMap)->FindElem(reinterpret_cast<void*>(Key)); // FUN_06352930
     }
 
     void* Candidate = this->ObjectHashMap;
     if (Candidate == nullptr)
         return nullptr;
 
-    unsigned CandidateKey = *reinterpret_cast<unsigned*>(reinterpret_cast<uintptr_t>(Candidate) + 0x8);
+    uintptr_t CandidateKey = reinterpret_cast<uintptr_t>(
+        static_cast<IVP_Friction_Info_For_Core*>(Candidate)->FrictionSystem);
     return (CandidateKey == Key) ? Candidate : nullptr;
 }
 
@@ -1104,8 +1105,9 @@ void IVP_Core::register_object_hash_entry(void* Candidate)
             this->ObjectHashMap = (Map != nullptr) ? new (Map) IVP_VHash_Store(2) : nullptr; // FUN_063525f0
         }
 
-        unsigned CandidateKey = *reinterpret_cast<unsigned*>(reinterpret_cast<uintptr_t>(Candidate) + 0x8);
-        ((IVP_VHash_Store*)this->ObjectHashMap)->AddElem((void*)CandidateKey, Candidate); // FUN_063526d0
+        uintptr_t CandidateKey = reinterpret_cast<uintptr_t>(
+            static_cast<IVP_Friction_Info_For_Core*>(Candidate)->FrictionSystem);
+        ((IVP_VHash_Store*)this->ObjectHashMap)->AddElem(reinterpret_cast<void*>(CandidateKey), Candidate); // FUN_063526d0
     }
     else
     {
@@ -1124,8 +1126,9 @@ void IVP_Core::unregister_object_hash_entry(void* Candidate)
 {
     if ((this->Flags & 0xC) == 4)
     {
-        unsigned CandidateKey = *reinterpret_cast<unsigned*>(reinterpret_cast<uintptr_t>(Candidate) + 0x8);
-        ((IVP_VHash_Store*)this->ObjectHashMap)->RemoveElem((void*)CandidateKey); // FUN_063527e0
+        uintptr_t CandidateKey = reinterpret_cast<uintptr_t>(
+            static_cast<IVP_Friction_Info_For_Core*>(Candidate)->FrictionSystem);
+        ((IVP_VHash_Store*)this->ObjectHashMap)->RemoveElem(reinterpret_cast<void*>(CandidateKey)); // FUN_063527e0
     }
     else
     {

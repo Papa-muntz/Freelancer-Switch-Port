@@ -210,16 +210,15 @@ int BaseFollowerBehavior::Slot7()
         // by offset because FollowerPlayerShipOrNull hands back a CObject.
         if (!SinglePlayer())
         {
-            CObject const* const OwnerShip = FollowerPlayerShipOrNull(Owner->cobject());
-            CObject const* const LeaderShip = FollowerPlayerShipOrNull(Node->cobject());
+            CShip const* const OwnerShip =
+                static_cast<CShip const*>(FollowerPlayerShipOrNull(Owner->cobject()));
+            CShip const* const LeaderShip =
+                static_cast<CShip const*>(FollowerPlayerShipOrNull(Node->cobject()));
             if (OwnerShip != nullptr && LeaderShip != nullptr &&
-                *(reinterpret_cast<unsigned char const*>(OwnerShip) + 0x2bd) != 0 &&
-                *(reinterpret_cast<unsigned char const*>(LeaderShip) + 0x2bd) != 0)
+                OwnerShip->bIsPlayer != 0 && LeaderShip->bIsPlayer != 0)
             {
-                unsigned int const OwnerGroup =
-                    *reinterpret_cast<unsigned int const*>(reinterpret_cast<char const*>(OwnerShip) + 0x1b4);
-                unsigned int const LeaderGroup =
-                    *reinterpret_cast<unsigned int const*>(reinterpret_cast<char const*>(LeaderShip) + 0x1b4);
+                unsigned int const OwnerGroup = OwnerShip->GroupId;
+                unsigned int const LeaderGroup = LeaderShip->GroupId;
                 if (OwnerGroup == 0 || LeaderGroup == 0 || OwnerGroup != LeaderGroup)
                 {
                     UpdateResult = 3;
@@ -500,8 +499,7 @@ int BaseFollowerBehavior::Slot7()
     bool ReachedPayload = false;
     if (!Rec->FollowerDirectiveGateA() || Rec->FollowerDirectiveGateB())
     {
-        if (Rec->FollowerDirectiveGateB() &&
-            *(reinterpret_cast<unsigned char*>(Sys) + 0x1958) != 0)
+        if (Rec->FollowerDirectiveGateB() && Sys->PersonalityData.JobParams.bForceAttackFormation != 0)
         {
             ReachedPayload = true;
         }

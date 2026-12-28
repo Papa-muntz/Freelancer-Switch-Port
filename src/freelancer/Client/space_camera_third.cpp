@@ -45,7 +45,7 @@ namespace
     const char kCockpitCpp[] = "E:\\FL\\Scratch\\Source\\Client\\space\\Cockpit.cpp";
 
     // A BaseWatcher holds the Watchable eight bytes into the client object.
-    const int kWatchableOffset = 8;
+    static constexpr size_t kWatchableOffset = sizeof(void*) * 2;
 
     // FUN_00518f20's constants, every one read out of the exe.
     const float  kMinDeltaTime = 9.999999747378752e-06f;   // .rdata 0x005d7e84
@@ -204,10 +204,16 @@ namespace
             reinterpret_cast<const unsigned char*>(Cam->Watched.target());
         if (Held == nullptr || Held - kWatchableOffset == nullptr)
             return nullptr;
+#ifdef FL_PORT
+        FClientGameobj* const Obj = dynamic_cast<FClientGameobj*>(
+            reinterpret_cast<IObjInspect*>(const_cast<unsigned char*>(Held - kWatchableOffset)));
+        CEqObj* const EqObj = (Obj != nullptr) ? static_cast<CEqObj*>(Obj->GetObject()) : nullptr;
+#else
         const unsigned char* const Plus0c = Held - kWatchableOffset + 0xc;
         if (Plus0c == nullptr)
             return nullptr;
         CEqObj* const EqObj = *reinterpret_cast<CEqObj* const*>(Plus0c + 4);
+#endif
         if (EqObj == nullptr ||
             (static_cast<unsigned>(EqObj->ObjectClass) & 0x503u) != 0x503u)
             return nullptr;
@@ -355,7 +361,15 @@ bool ThirdPersonCameraActivate(FThirdPersonCamera* Cam, const int* ViewRect4)
 void ThirdPersonCameraAttach(FThirdPersonCamera* Cam, void* Object)
 {
     // LAB_00518af0 (slot 0x58, thiscall RET 4). 0x00518afe: HUDCamera's attach (FUN_0051cbb0).
+#ifdef FL_PORT
+    std::fprintf(stderr, "[3PCam] HudCameraAttach\n");
+    std::fflush(stderr);
+#endif
     HudCameraAttach((FHudCamera*)Cam, Object);
+#ifdef FL_PORT
+    std::fprintf(stderr, "[3PCam] Params\n");
+    std::fflush(stderr);
+#endif
 
     // 0x00518b03..0x00518b11: the second offset vector, on every attach.
     Cam->Field14C = 0.0f;
@@ -372,12 +386,18 @@ void ThirdPersonCameraAttach(FThirdPersonCamera* Cam, void* Object)
         CEqObj* const Ship = WatchedShip(Cam);
         if (Ship != nullptr)
         {
-            const unsigned char* const Companion = reinterpret_cast<const unsigned char*>(
-                Ship->get_archetype()->Companion);
+            Archetype::ICliObj* const Companion = Ship->get_archetype()->Companion;
             if (Companion != nullptr)
             {
+#ifdef FL_PORT
                 const FShipCameraParams* const Params =
-                    reinterpret_cast<const FShipCameraParams*>(Companion + 0x68);
+                    reinterpret_cast<const FShipCameraParams*>(
+                        Archetype::CliShipCameraParams(Companion));
+#else
+                const FShipCameraParams* const Params =
+                    reinterpret_cast<const FShipCameraParams*>(
+                        reinterpret_cast<const unsigned char*>(Companion) + 0x68);
+#endif
                 Cam->AngularSlerpMultiplier = Params->AngularSlerpMultiplier;      // +0x74
                 Cam->AngularAcceleration = Params->AngularAcceleration;            // +0x70
                 Cam->HorizontalTurnAngle = Params->HorizontalTurnAngle;            // +0x78
@@ -392,6 +412,10 @@ void ThirdPersonCameraAttach(FThirdPersonCamera* Cam, void* Object)
 
         // 0x00518bc9..0x00518c41: two copies of the object's orientation (slot 0xc), and the
         // up axis out of the first one's column 1.
+#ifdef FL_PORT
+        std::fprintf(stderr, "[3PCam] Orient\n");
+        std::fflush(stderr);
+#endif
         IObjRW* const Target = WatchedObject(Cam);
         memcpy(Cam->TargetOrientA, &Target->get_transform().Rotation.E[0][0], 9 * sizeof(float));
         memcpy(Cam->TargetOrientB, &WatchedObject(Cam)->get_transform().Rotation.E[0][0],
@@ -413,6 +437,10 @@ void ThirdPersonCameraAttach(FThirdPersonCamera* Cam, void* Object)
 
         // 0x00518c6c..0x00518d33: the "HpCockpit" hardpoint of the object's instance (slot 0x1c)
         // in parent space; the fallback is (0, 0, -4) and identity.
+#ifdef FL_PORT
+        std::fprintf(stderr, "[3PCam] FindHardpoint\n");
+        std::fflush(stderr);
+#endif
         long HardpointHandle = 0;
         HardpointInfo Info;
         if (FindHardpoint_PS(WatchedObject(Cam)->get_index(), "HpCockpit", HardpointHandle, Info))
@@ -452,6 +480,10 @@ void ThirdPersonCameraAttach(FThirdPersonCamera* Cam, void* Object)
     }
 
     // 0x00518d54..0x00518dfd: a reset solve (dt 0) from an identity view, whatever it answers;
+#ifdef FL_PORT
+    std::fprintf(stderr, "[3PCam] reset solve\n");
+    std::fflush(stderr);
+#endif
     // the view to the world transform, its translation to +0x130, view dirty, initialised.
     float View[12];
     MakeIdentityView(View);

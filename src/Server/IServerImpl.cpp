@@ -5,6 +5,18 @@
 // Author: Giperion.
 
 #include "../include/common_server.h"
+#ifdef FL_PORT
+#include <cstdio>
+#ifdef __SWITCH__
+#include <switch.h>
+#define FL_SE_FLUSH() do { std::fflush(stderr); svcSleepThread(5000000ULL); } while (0)
+#else
+#define FL_SE_FLUSH() do { std::fflush(stderr); } while (0)
+#endif
+bool G_LogElapseSpaceOnce = false;
+static bool G_LogElapseSpaceDone = false;
+extern bool G_LogServerTickOnce;
+#endif
 #include "../include/server_iserverimpl.h"   // IServerImpl, Server
 #include "../include/server_cobject.h"
 #include "../include/server_gameobject.h"
@@ -283,10 +295,34 @@ void IServerImpl::ElapseTime(float dt) {
         double real_dt = g_TimingDelta.read_dt();
         if (real_dt < 0.0) real_dt = 0.0;
         g_ElapsedTimeAccum += real_dt;
+#ifdef FL_PORT
+        bool bLog = false;
+        if (!G_LogElapseSpaceDone && G_LogServerTickOnce) {
+            PlayerData* P = Players.traverse_active(nullptr);
+            if (P != nullptr && P->system_id != 0) {
+                bLog = true;
+                G_LogElapseSpaceOnce = true;
+                std::fprintf(stderr, "[SrvElapse] PhysicsUpdate...\n");
+                FL_SE_FLUSH();
+            }
+        }
+#endif
         Server_PhysicsUpdate(dt);
+#ifdef FL_PORT
+        if (bLog) { std::fprintf(stderr, "[SrvElapse] SubsystemUpdate...\n"); FL_SE_FLUSH(); }
+#endif
         Server_SubsystemUpdate(dt);                // FUN_06d18860, .text:06d4519b PUSH ESI (the dt argument)
+#ifdef FL_PORT
+        if (bLog) { std::fprintf(stderr, "[SrvElapse] TimerTick...\n"); FL_SE_FLUSH(); }
+#endif
         Server_TimerTick(dt);
+#ifdef FL_PORT
+        if (bLog) { std::fprintf(stderr, "[SrvElapse] TimerFiring...\n"); FL_SE_FLUSH(); }
+#endif
         Server_TimerFiring(dt);
+#ifdef FL_PORT
+        if (bLog) { std::fprintf(stderr, "[SrvElapse] done\n"); FL_SE_FLUSH(); G_LogElapseSpaceOnce = false; G_LogElapseSpaceDone = true; }
+#endif
     }
 
     // ---------------------------------------------------------------------------
@@ -599,6 +635,10 @@ void IServerImpl::CharacterSelect(const CHARACTER_ID& char_id, unsigned int sess
         // .text:06d45449 .. .text:06d45468 -- the worker FUN_06d4a5d0 on the slot
         // (server_classes.cpp); a miss or a failed load ends here.
 #ifdef FL_PORT
+        extern bool __cdecl FL_RefreshRestartIfNeeded(PlayerData& Slot);
+        if (SinglePlayer()) {
+            FL_RefreshRestartIfNeeded(Slot);
+        }
         std::fprintf(stderr, "[Server] CharacterSelect sid=%u char='%s'\n", session_id, char_id.Buffer);
 #endif
         if (!PlayerData_SelectCharacter(Slot, char_id, session_id)) {
@@ -1392,11 +1432,19 @@ void IServerImpl::PlayerLaunch(unsigned int ship_id, unsigned int session_id) {
         // pub::AI::ContentCallback::combat_drift_event). Nothing to run.
 
         // .text:06cefbd8 .. 06cefbdb -- FUN_06d07e20: the session joins the system.
+#ifdef FL_PORT
+        std::fprintf(stderr, "[PlayerLaunch] add_player\n");
+        std::fflush(stderr);
+#endif
         Sys->add_player(session_id);
 
         // .text:06cefbe0 .. 06cefbf9 -- controller event 6 {sid, [slot-0x8]}:
         // +0x410, exited_base_id (the base the session just left).
         unsigned int msg6[2] = { session_id, p->exited_base_id };
+#ifdef FL_PORT
+        std::fprintf(stderr, "[PlayerLaunch] ControllerDispatch(6)\n");
+        std::fflush(stderr);
+#endif
         Server_ControllerDispatch(0, pub::Controller::EMessage::PlayerLaunch, msg6);
 
         // .text:06cefc01 .. 06cefc3e -- the request at [ESP+0x88]: FUN_06cf0330 (the
@@ -1461,6 +1509,10 @@ void IServerImpl::PlayerLaunch(unsigned int ship_id, unsigned int session_id) {
         Launch.Field_0x08 = static_cast<unsigned int>(LaunchKind);
         Launch.Orientation = Req.Orientation;
         Launch.Position = Req.Position;
+#ifdef FL_PORT
+        std::fprintf(stderr, "[PlayerLaunch] SendServerLaunch\n");
+        std::fflush(stderr);
+#endif
         g_pClientInterface->SendServerLaunch(session_id, Launch);
 
         // .text:06cefddd .. 06cefe43 -- outside single player: IClient +0x1c4
@@ -1522,7 +1574,15 @@ void IServerImpl::PlayerLaunch(unsigned int ship_id, unsigned int session_id) {
         Req.MarkPlayerId = 0;                                              // +0xe8 (.text:06cf00b3)
 
         // .text:06cf00a7 .. 06cf00c1 -- FUN_06d0a880.
+#ifdef FL_PORT
+        std::fprintf(stderr, "[PlayerLaunch] create_ship\n");
+        std::fflush(stderr);
+#endif
         ::Ship* const NewShip = Sys->create_ship(Req);
+#ifdef FL_PORT
+        std::fprintf(stderr, "[PlayerLaunch] post-create_ship %p\n", static_cast<void*>(NewShip));
+        std::fflush(stderr);
+#endif
         // .text:06cf00bf .. 06cf00c5 -- Archetype::Root::Release.
         ShipArch->Release();
 
@@ -1554,12 +1614,42 @@ void IServerImpl::PlayerLaunch(unsigned int ship_id, unsigned int session_id) {
 
         // .text:06cf0150 .. 06cf017e -- controller event 0x36 {system (FUN_06d06cd0),
         // sid, launch object, launch_pos index}.
+#ifdef FL_PORT
+        std::fprintf(stderr, "[PlayerLaunch] ControllerDispatch(0x36)\n");
+        std::fflush(stderr);
+#endif
         unsigned int msg36[4];
         msg36[0] = Sys->SystemInfo->NicknameId;
         msg36[1] = session_id;
         msg36[2] = LaunchObjId;
         msg36[3] = static_cast<unsigned int>(LaunchKind);
         Server_ControllerDispatch(0, pub::Controller::EMessage::SpaceEnter, msg36);
+#ifdef FL_PORT
+        if (Sys->SystemInfo->NicknameId == CreateID("SW_TEST")) {
+            static bool s_swTestAllySpawned = false;
+            if (!s_swTestAllySpawned) {
+                s_swTestAllySpawned = true;
+                unsigned int AllyId = 0;
+                pub::SpaceObj::ShipInfo AllyInfo{};
+                AllyInfo.SystemID = Sys->SystemInfo->NicknameId;
+                AllyInfo.ShipArchID = CreateID("li_fighter");
+                AllyInfo.Position = {350.0f, 30.0f, 700.0f};
+                AllyInfo.Orientation = Matrix(1.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f);
+                AllyInfo.LoadoutID = CreateID("MSN01a_King");
+                AllyInfo.CostumeHead = CreateID("li_captain_head");
+                AllyInfo.CostumeBody = CreateID("li_male_elite_body");
+                int AllyVibe = 0;
+                ::Reputation::Vibe::Alloc(AllyVibe);
+                AllyInfo.VibeGroupId = AllyVibe;
+                AllyInfo.VoiceId = CreateID("atc_leg_m01");
+                AllyInfo.ReputationRank = 1;
+                int const AllyRes = pub::SpaceObj::Create(AllyId, AllyInfo);
+                std::fprintf(stderr, "[SW_TEST] Spawned ally li_fighter id=%u res=%d\n", AllyId, AllyRes);
+            }
+        }
+        std::fprintf(stderr, "[PlayerLaunch] done\n");
+        std::fflush(stderr);
+#endif
 
         // .text:06cf0186 .. 06cf0236 -- the request's destructor, inlined (base
         // vftable restamp, the +0x8c and +0x80 lists, the +0x70 vector): Req's
@@ -3902,6 +3992,10 @@ static void StarSystem_ProcessCollisions(StarSystem* Sys)
 // ---------------------------------------------------------------------------
 static unsigned int StarSystem_Update(StarSystem* Sys, float Dt)
 {
+#ifdef FL_PORT
+    const bool bLog = G_LogElapseSpaceOnce;
+    if (bLog) { std::fprintf(stderr, "[SysUpd] enter\n"); FL_SE_FLUSH(); }
+#endif
     // .text:06d0be94 .. 06d0beb2
     float Step = Dt;
     if (!SinglePlayer() && static_cast<double>(Step) > 0.2)
@@ -3927,20 +4021,44 @@ static unsigned int StarSystem_Update(StarSystem* Sys, float Dt)
             // list (ESI, .text:06d0bee4 / .text:06d0c0fd) and the step (EDI).
             // SP never calls PhySys::Update here (.text:06d0c415 gate).
             ObjectList* const Deferred = &Sys->Deferred;
+#ifdef FL_PORT
+            if (bLog) { std::fprintf(stderr, "[SysUpd] Ships\n"); FL_SE_FLUSH(); }
+#endif
             StarSystem_TickObjectList(&Sys->Ships, CurStep, Deferred);    // .text:06d0bef3
+#ifdef FL_PORT
+            if (bLog) { std::fprintf(stderr, "[SysUpd] List70\n"); FL_SE_FLUSH(); }
+#endif
             StarSystem_TickObjectList(&Sys->List70, CurStep, Deferred);   // .text:06d0befd
 
             // .text:06d0bf02 .. .text:06d0c0f4 -- the ship-proximity pass.
+#ifdef FL_PORT
+            if (bLog) { std::fprintf(stderr, "[SysUpd] NearShips\n"); FL_SE_FLUSH(); }
+#endif
             StarSystem_UpdateNearShips(Sys, CurStep);
 
+#ifdef FL_PORT
+            if (bLog) { std::fprintf(stderr, "[SysUpd] Loot\n"); FL_SE_FLUSH(); }
+#endif
             StarSystem_TickObjectList(&Sys->Loot, CurStep, Deferred);     // .text:06d0c108
+#ifdef FL_PORT
+            if (bLog) { std::fprintf(stderr, "[SysUpd] Beams\n"); FL_SE_FLUSH(); }
+#endif
             StarSystem_TickObjectList(&Sys->Beams, CurStep, Deferred);    // .text:06d0c115
+#ifdef FL_PORT
+            if (bLog) { std::fprintf(stderr, "[SysUpd] List98\n"); FL_SE_FLUSH(); }
+#endif
             StarSystem_TickObjectList(&Sys->List98, CurStep, Deferred);   // .text:06d0c122
+#ifdef FL_PORT
+            if (bLog) { std::fprintf(stderr, "[SysUpd] ListAC\n"); FL_SE_FLUSH(); }
+#endif
             StarSystem_TickObjectList(&Sys->ListAC, CurStep, Deferred);   // .text:06d0c12f
 
             // .text:06d0c134 .. .text:06d0c136 -- COMMON.DLL::CmnAsteroid::Update
             // (import .rdata:06d646d8), cdecl (this, step): StarSystem is the
             // IObjDB it walks.
+#ifdef FL_PORT
+            if (bLog) { std::fprintf(stderr, "[SysUpd] Asteroid\n"); FL_SE_FLUSH(); }
+#endif
             CmnAsteroid::Update(Sys, CurStep);
 
             // .text:06d0c13c .. .text:06d0c13d FUN_06d03480(this) -- looks this
@@ -4128,6 +4246,9 @@ static unsigned int StarSystem_Update(StarSystem* Sys, float Dt)
                 }
 
                 // .text:06d0c477 .. .text:06d0c480
+#ifdef FL_PORT
+                if (bLog) { std::fprintf(stderr, "[SysUpd] PhySys\n"); FL_SE_FLUSH(); }
+#endif
                 PhySys::Update(Sys->SystemInfo->NicknameId, CurStep);
 
                 // .text:06d0c489 .. 06d0c48b -- FUN_06ce34d0(this), the
@@ -4146,6 +4267,9 @@ static unsigned int StarSystem_Update(StarSystem* Sys, float Dt)
     // [ESP+0x48]:[ESP+0x44]); the end test re-reads the head [this+0xc].
     if (Sys->PlayerListSize != 0)
     {
+#ifdef FL_PORT
+        if (bLog) { std::fprintf(stderr, "[SysUpd] PlayerView\n"); FL_SE_FLUSH(); }
+#endif
         for (SystemPlayerNode* Node = static_cast<SystemPlayerNode*>(Sys->PlayerListHead)->Next;
              Node != static_cast<SystemPlayerNode*>(Sys->PlayerListHead); Node = Node->Next)
         {
@@ -4154,6 +4278,9 @@ static unsigned int StarSystem_Update(StarSystem* Sys, float Dt)
     }
 
     StarSystem_SendChangedAffiliations(Sys);                       // .text:06d0c4f1
+#ifdef FL_PORT
+    if (bLog) { std::fprintf(stderr, "[SysUpd] done\n"); FL_SE_FLUSH(); }
+#endif
 
     return Iterations;
 }

@@ -166,7 +166,7 @@ struct IEngineComponent : IDAComponent
 inline void* AsOpaqueDword(float Value)
 {
     unsigned long Bits = 0;
-    std::memcpy(&Bits, &Value, sizeof(Bits));
+    std::memcpy(&Bits, &Value, sizeof(Value));
     return (void*)Bits;
 }
 

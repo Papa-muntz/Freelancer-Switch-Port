@@ -6,22 +6,30 @@ Native C++17 port of [FreelancerDecomp](https://github.com/FreelancerDecomp/Free
 
 > **Note:** You must supply your own copy of *Freelancer*. Retail game data (`DATA/`) and localized resource DLLs are **not** included in this repository.
 
-## Current Status (WIP — Single-Player)
+## Screenshots (Nintendo Switch, `v0.5.83`)
+
+![Freelancer on Nintendo Switch — Star, station, and Trade Lane rings](docs/screenshots/switch_space_station_tradelane.png)
+![Freelancer on Nintendo Switch — Planet, star, and nebula](docs/screenshots/switch_space_planet_nebula.png)
+![Freelancer on Nintendo Switch — Close planet flyby](docs/screenshots/switch_space_planet_flyby.png)
+
+## Current Status (WIP — Launched into Live 3D Space! `v0.5.83`)
 
 - **Working:**
-  - Boots natively on Nintendo Switch (`freelancer.nro`)
-  - 3D main menu rendered via OpenGL ES 2.0 (`RPSDL`)
-  - Localized UI text via the built-in PE `.rsrc` reader
-  - Joy-Con / Pro Controller / 1:1 touchscreen input (`SwitchInput` + Win32 message queue)
-  - Audio playback and MP3 streaming (`dsound_sdl` + `dr_mp3`)
-  - Static integration of `Server`, `Content`, `flmaterials`, `alchemy`, and `Deformable2`
-- **In progress:**
-  - New Game server handshake
-  - Load Game menu labels
-  - OpenGL ES 2.0 fixed-function features, DXT texture compression, and performance optimizations
-  - VFS and threading hardening
+  - Native launch on Nintendo Switch (`freelancer.nro`) into **live 3D space** — both New Game and the dedicated **«Полигон»** (`SW_TEST`) free-flight sandbox in the main menu
+  - 3D rendering via OpenGL ES 2.0 (`RPSDL`): stars with coronas/rays, planets, stations, Trade Lane rings, nebulae, and HUD
+  - Localized UI text (including Cyrillic via the built-in PE `.rsrc` reader + RDLX XML parser) and widescreen 16:9 Hor+
+  - Audio playback, MP3 streaming, and `.utf` character/ship voices (`FP7_setscene.utf`, `NNVoice.utf`) via `dsound_sdl` + `dr_mp3`
+  - Physics (`IVP`) and collisions with stations and Trade Lane rings
+  - Touchscreen 1:1 flight/menu steering and throttle controls
+  - Direct in-process `Server` ↔ `Client` single-player integration (`Server`, `Content`, `flmaterials`, `alchemy`, `Deformable2`)
+- **Known issues / In progress:**
+  - Gamepad flight tuning (`L3` cursor jump, `+`/`-`/`R3` bindings)
+  - Docking crash (`DockBehavior::RecomputeApproach`)
+  - Weapon beam/projectile artifacts, NavMap rendering artifact, turret hardpoint offset, and edge-of-view planet FOV distortion
+  - Starflier starting power/model tweaks and ally ship controller in `SW_TEST`
+  - Remaining campaign collision/watcher polish and temporary log cleanup
 
-See [docs/ROADMAP.md](docs/ROADMAP.md) and [docs/DECISIONS.md](docs/DECISIONS.md) for the full task list and architectural notes.
+See [docs/POLYGON_PLAN.md](docs/POLYGON_PLAN.md), [docs/ROADMAP.md](docs/ROADMAP.md), and [docs/DECISIONS.md](docs/DECISIONS.md) for the prioritized plan, full task list, and architectural notes.
 
 ## Architecture
 

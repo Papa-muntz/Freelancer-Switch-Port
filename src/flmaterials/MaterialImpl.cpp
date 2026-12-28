@@ -1346,15 +1346,13 @@ namespace
         if (Context == nullptr)
             return Default;
 
-        const int InstanceId =
-            (int)((intptr_t)(*(void**)(Context)));
-        int RootId = InstanceId;
+        void* Inst = *static_cast<void**>(Context);
+        void* Root = Inst;
         if (G_FlmEngineOuter != nullptr)
         {
-            void* Root = ((IEngine*)(G_FlmEngineOuter))->GetInstanceRoot(
-                (void*)((intptr_t)(InstanceId)));
-            RootId = (int)((intptr_t)(Root));
+            Root = ((IEngine*)(G_FlmEngineOuter))->GetInstanceRoot(Inst);
         }
+        const int RootId = static_cast<int>(reinterpret_cast<intptr_t>(Root));
 
         void* Found = nullptr;
         if (!FlmLookupIdValue(RootId, &Found))
@@ -3651,7 +3649,7 @@ void FMaterialImpl::BindCloak(void* Context)
 
     IDAComponent* Candidate = nullptr;
     if (Context != nullptr)
-        Candidate = *(IDAComponent**)((unsigned char*)(Context) + 0x1C);
+        Candidate = static_cast<IDAComponent*>(static_cast<FNomadContext*>(Context)->Candidate);
 
     if (Candidate != nullptr)
     {

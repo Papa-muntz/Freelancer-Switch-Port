@@ -6,6 +6,7 @@
 
 #include "flash_light.h"
 
+#include "client_cliobj.h"
 #include "engine_light.h"   // ScaleVec3 (FUN_00411d60)
 #include "game_options.h"
 #include "misc_util.h"      // MiscUtilLoadTextureLibrary (FUN_0041c7e0)
@@ -50,14 +51,16 @@ namespace
 
     float CompanionFloat(Archetype::ICliObj* Companion, unsigned Offset)
     {
-        return *reinterpret_cast<float const*>(reinterpret_cast<unsigned char const*>(Companion) +
-                                               Offset);
+        return *reinterpret_cast<float const*>(
+            reinterpret_cast<unsigned char const*>(Companion) +
+            (Archetype::CliObjBaseTailOffset() - 0x54u) + Offset);
     }
 
     Vector CompanionVector(Archetype::ICliObj* Companion, unsigned Offset)
     {
-        return *reinterpret_cast<Vector const*>(reinterpret_cast<unsigned char const*>(Companion) +
-                                                Offset);
+        return *reinterpret_cast<Vector const*>(
+            reinterpret_cast<unsigned char const*>(Companion) +
+            (Archetype::CliObjBaseTailOffset() - 0x54u) + Offset);
     }
 
     char const* const kLightsCameraCpp = "E:\\FL\\Scratch\\Source\\Client\\supt\\LightsCamera.cpp";

@@ -211,6 +211,12 @@ BOOL PeekMessageA(LPMSG lpMsg, HWND, UINT wMsgFilterMin, UINT wMsgFilterMax, UIN
         }
         if (lpMsg) *lpMsg = *it;
         if (wRemoveMsg & PM_REMOVE) {
+            MSG m = *it;
+            if (m.message == WM_KEYDOWN || m.message == WM_SYSKEYDOWN) {
+                q.keyStates[m.wParam & 0xFF] = 1u;
+            } else if (m.message == WM_KEYUP || m.message == WM_SYSKEYUP) {
+                q.keyStates[m.wParam & 0xFF] = 0u;
+            }
             q.queue.erase(it);
         }
         return TRUE;
@@ -227,6 +233,11 @@ BOOL GetMessageA(LPMSG lpMsg, HWND, UINT wMsgFilterMin, UINT wMsgFilterMax) {
             continue;
         }
         MSG m = *it;
+        if (m.message == WM_KEYDOWN || m.message == WM_SYSKEYDOWN) {
+            q.keyStates[m.wParam & 0xFF] = 1u;
+        } else if (m.message == WM_KEYUP || m.message == WM_SYSKEYUP) {
+            q.keyStates[m.wParam & 0xFF] = 0u;
+        }
         q.queue.erase(it);
         if (lpMsg) *lpMsg = m;
         return (m.message == WM_QUIT) ? FALSE : TRUE;
@@ -269,6 +280,16 @@ void FL_ResetAllVirtualKeys(void) {
     for (int vk : toRelease) {
         PostMessageA(reinterpret_cast<HWND>(1), WM_KEYUP, static_cast<WPARAM>(vk), static_cast<LPARAM>(0xC0000001u));
     }
+}
+
+static int g_testFlightMode = 0;
+
+void FL_SetTestFlightMode(int enabled) {
+    g_testFlightMode = enabled ? 1 : 0;
+}
+
+int FL_IsTestFlightMode(void) {
+    return g_testFlightMode;
 }
 
 } // extern "C"
@@ -1077,5 +1098,14 @@ BOOL GetStringTypeW(DWORD dwInfoType, LPCWSTR lpSrcStr, int cchSrc, LPWORD lpCha
     }
     return TRUE;
 }
+
+#ifdef __SWITCH__
+int __real_rand(void);
+int __wrap_rand(void) {
+    // Retail Win32/MSVCRT RAND_MAX is 0x7fff (32767); newlib RAND_MAX is 0x7fffffff.
+    // Over 50 decompiled call sites compute (rand() * N) / 32768 or rand() / 32768.0f.
+    return (__real_rand() >> 16) & 0x7fff;
+}
+#endif
 
 }

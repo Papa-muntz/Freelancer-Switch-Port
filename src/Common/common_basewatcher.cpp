@@ -16,6 +16,10 @@
 
 #include "common_goods.h"
 #include "common_iface.h" // IObjRW, ObjRwFromWatchable (BaseWatcher::get_watched_id)
+#ifdef FL_PORT
+#include <cstdint>
+#include <cstdio>
+#endif
 
 // ---------------------------------------------------------------------------
 // BaseWatcher
@@ -54,7 +58,11 @@ BaseWatcher::BaseWatcher(Watchable* const* Src)
     // unlike the IObjRW* overload above) and additionally treats the literal
     // pointer value 0x8 as a sentinel alongside null.
     Watchable* V = *Src;
+#ifdef FL_PORT
+    if (V != nullptr && V != reinterpret_cast<Watchable*>(sizeof(void*) * 2))
+#else
     if (V != nullptr && V != (Watchable*)8)
+#endif
         set_pointer(V);
 }
 
@@ -90,9 +98,30 @@ void BaseWatcher::set_pointer(Watchable const* Target)
     if (Watched != nullptr)
     {
         BaseWatcher** Slot = &const_cast<Watchable*>(Watched)->Head;
+#ifdef FL_PORT
+        while (*Slot != this)
+        {
+            if (*Slot == nullptr || reinterpret_cast<uintptr_t>(*Slot) < 0x100000000ULL)
+            {
+                static int s_corruptLog = 0;
+                if (s_corruptLog < 10)
+                {
+                    ++s_corruptLog;
+                    std::fprintf(stderr, "[BaseWatcher] corrupted link this=%p watched=%p slot=%p val=%p\n",
+                                 static_cast<void*>(this), static_cast<void const*>(Watched),
+                                 static_cast<void*>(Slot), static_cast<void*>(*Slot));
+                }
+                break;
+            }
+            Slot = &(*Slot)->Next;
+        }
+        if (*Slot == this)
+            *Slot = Next;
+#else
         while (*Slot != this)
             Slot = &(*Slot)->Next;
         *Slot = Next;
+#endif
         Next = nullptr;
     }
 

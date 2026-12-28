@@ -17,6 +17,7 @@
 #include "x86math.h"               // I3DMathEngine::TransformMatrix (+0x2c)
 
 #include <cmath>
+#include <cstdio>
 #include <cstring>
 
 #include "x87_trig.h" // X87CosF (ctor 062ca3c7, Slot3 062ca73b FCOS; FSTP float)
@@ -150,21 +151,49 @@ TrailBehavior::~TrailBehavior()
 // ----------------------------------------------------------------------------
 bool TrailBehavior::SetContext(void* Owner, void* Manager, void* Sys)
 {
+#ifdef FL_PORT
+    std::fprintf(stderr, "[TrailCtx] BindContext\n");
+    std::fflush(stderr);
+#endif
     bool const bOk = BindContext(Owner, Manager, Sys);              // 062ca585 FUN_062d2090
     if (!bOk)
         return bOk;
 
     // Every idea gets (Object = +0x14, Handle = +0x24, Context = Manager). Results unread.
     bHasDirectiveTarget1e0 = 0;                                     // 062ca5ac
+#ifdef FL_PORT
+    std::fprintf(stderr, "[TrailCtx] Face\n");
+    std::fflush(stderr);
+#endif
     Face.SetContext(OwnerContext, NavHelper, Manager);              // 062ca5b3
+#ifdef FL_PORT
+    std::fprintf(stderr, "[TrailCtx] MatchThrottle\n");
+    std::fflush(stderr);
+#endif
     MatchThrottle.SetContext(OwnerContext, NavHelper, Manager);     // 062ca5c6
     MatchThrottle.SetMaxBearing(3.14159274f);                       // 062ca5cf .text:063275d0, 0x40490fdb
     MatchThrottle.SetCatchUpRange(CatchUpRange244);                 // 062ca5dd FUN_062d6740
     if (!ObjInspectOf(OwnerContext)->is_player())                   // 062ca5e7 [+0xbc] on the owner
         MatchThrottle.SetFlag3b(true);                              // 062ca5f5 FUN_062d6730
+#ifdef FL_PORT
+    std::fprintf(stderr, "[TrailCtx] Move\n");
+    std::fflush(stderr);
+#endif
     Move.SetContext(OwnerContext, NavHelper, Manager);              // 062ca611
+#ifdef FL_PORT
+    std::fprintf(stderr, "[TrailCtx] Move.SetMode(1)\n");
+    std::fflush(stderr);
+#endif
     Move.SetMode(1);                                                // 062ca617 FUN_062d5980
+#ifdef FL_PORT
+    std::fprintf(stderr, "[TrailCtx] Afterburner\n");
+    std::fflush(stderr);
+#endif
     Afterburner.SetContext(OwnerContext, NavHelper, Manager);       // 062ca631
+#ifdef FL_PORT
+    std::fprintf(stderr, "[TrailCtx] done\n");
+    std::fflush(stderr);
+#endif
     return bOk;
 }
 
@@ -572,12 +601,13 @@ bool TrailBehavior::Slot10(void* DirectiveOp)
 {
     if (DirectiveOp != nullptr)
     {
-        unsigned char* const Op = static_cast<unsigned char*>(DirectiveOp);
-        TrailDistance1e8 = *reinterpret_cast<float const*>(Op + 0x10);   // 062cb11e DirectiveTrailOp+0x10
-        void* const Target = NavHelper->Timers.FindVerifiedObject((unsigned const*)(Op + 0xc));   // 062cb12e
+        pub::AI::DirectiveTrailOp const* const Op =
+            static_cast<pub::AI::DirectiveTrailOp const*>(DirectiveOp);
+        TrailDistance1e8 = Op->TrailDistance;                          // 062cb11e DirectiveTrailOp+0x10
+        void* const Target = NavHelper->Timers.FindVerifiedObject(&Op->TargetId);   // 062cb12e
         if (Target != nullptr)
         {
-            DirectiveTarget.set(reinterpret_cast<Watchable const*>(static_cast<char*>(Target) + 8));   // 062cb137-062cb14b
+            DirectiveTarget.set(reinterpret_cast<Watchable const*>(static_cast<char*>(Target) + sizeof(void*) * 2));   // 062cb137-062cb14b
             bHasDirectiveTarget1e0 = 1;                             // 062cb158
             Flags28 = static_cast<unsigned char>(Flags28 | 0x2);    // 062cb15e
             return true;

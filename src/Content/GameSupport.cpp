@@ -756,6 +756,10 @@ namespace
             // 06efeec1: player launch. 06efeed6-06efeee4: MOV EDX,[parms]; LEA ESI,[EDX+4] --
             // the player id is the SECOND dword (GetShip, GetShipID and FUN_06f49b00 all get
             // ESI), like messages 1 and 0x37.
+#ifdef FL_PORT
+            std::fprintf(stderr, "[SpaceEnter] GameSupport\n");
+            std::fflush(stderr);
+#endif
             OnPlayerLaunch(static_cast<unsigned int const*>(Parms) + 1);
             break;
         case EMessage::RequestBestPath:

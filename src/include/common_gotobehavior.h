@@ -132,7 +132,7 @@ public:
     int ModeSelector0xc;        // +0x0c.
     int UpdateResult10;         // +0x10.
     void* OwnerContextPtr14;    // +0x14.
-    unsigned char Opaque18[0x1c - 0x18];
+    unsigned char Opaque18[sizeof(void*)];
     // +0x1c: the per-tick delta IBehaviorManager::UpdateBehaviorTick stores before it calls
     // slot 7 (.text:062d335d-062d3364, `FSTP float [EDI+0x1c]`). Update() hands it to each
     // Idea's Update (`PUSH [ESI+0x1c]` at .text:062fe19c / 062fe4b0 / 062fe527).

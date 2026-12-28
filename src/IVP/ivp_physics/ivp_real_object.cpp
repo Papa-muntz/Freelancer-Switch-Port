@@ -204,7 +204,11 @@ uint16_t IVP_Priority_Pool::Insert(void* Payload, float Key)
         // capacity of only Capacity*2+1, so the buffer always has one spare
         // entry past the declared capacity.
         const uint16_t OldCapacity = PoolCapacity;
+#ifdef FL_PORT
+        Entry* NewEntries = static_cast<Entry*>(std::malloc((static_cast<size_t>(OldCapacity) + 1u) * 2u * sizeof(Entry))); // LP64: sizeof(Entry) is 24, not 16
+#else
         Entry* NewEntries = static_cast<Entry*>(std::malloc((static_cast<size_t>(OldCapacity) + 1u) * 32u)); // :06362fcd-:06362fd5
+#endif
 
         for (uint16_t I = 0; I < OldCapacity; ++I)
             NewEntries[I] = PoolEntries[I]; // :06362fe8-:06363013 (retail copies the four raw dwords per entry).
@@ -907,7 +911,7 @@ void IVP_Real_Object::unlink_contact_points(bool bSilently)
             break;
         }
         IVP_Contact_Point* const Record =
-            reinterpret_cast<IVP_Contact_Point*>(Node + *reinterpret_cast<int16_t*>(Node + 0xc)); // :06345568 / :0634557a
+            reinterpret_cast<IVP_Contact_Point*>(Node + *reinterpret_cast<int16_t*>(Node + IVP_Contact_Node_DeltaOffset)); // :06345568 / :0634557a
         IVP_ListManager* const FrictionSystem = Record->ListManagerOwner; // :06345570 (+0x70)
         IVP_Core* const Core2 = Record->Object2->original_core;          // :0634556c-:06345574 (+0x24 -> +0x9c)
 

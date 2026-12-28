@@ -230,7 +230,7 @@ public:
     // cobject) independently require. A trade-lane state machine asking its target for
     // get_lane_start is also exactly the semantic this class's RTTI name predicts.
     IObjRW* TargetPtr14;
-    unsigned char Opaque18[0x20 - 0x18]; // +0x18, never touched by anything read this pass
+    unsigned char Opaque18[sizeof(void*) * 2]; // +0x18, never touched by anything read this pass
 
     // +0x20. RENAMED 2026-09-17 from `HelperPtr20`. This is the Behavior family's ordinary
     // IBehaviorManager back-pointer: the shared context initializer FUN_062d2090 (item 1532,

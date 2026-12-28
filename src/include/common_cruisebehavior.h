@@ -229,7 +229,7 @@ public:
     int UpdateResult10;        // +0x10. Update()'s own tri-state result (1=active/3=idle)
                                // and Engage()'s own write (=1, via FUN_062d20d0).
     void* OwnerContextPtr14;   // +0x14. Set by SetContext() (Param1); null-checked by Update().
-    unsigned char Opaque18[0x20 - 0x18];
+    unsigned char Opaque18[sizeof(void*) * 2];
     // +0x20. Set by SetContext() (Param2); read by Disengage()'s shared FUN_062d20f0 tail-call.
     //
     // LEFT `void*` DELIBERATELY. SEARCHED AND NOT FOUND, 2026-09-17

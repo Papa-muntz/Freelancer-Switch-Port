@@ -1544,6 +1544,10 @@ static_assert(offsetof(IVP_Contact_Point, SolverMode) == 0x34, "IVP_Contact_Poin
 #ifndef FL_PORT
 static_assert(offsetof(IVP_Contact_Point, SpanFrictionS) == 0x38, "IVP_Contact_Point+0x38");
 #endif
+inline constexpr size_t IVP_Contact_Node_PrevOffset = offsetof(IVP_Contact_Point, Prev1) - offsetof(IVP_Contact_Point, Next1);
+inline constexpr size_t IVP_Contact_Node_DeltaOffset = offsetof(IVP_Contact_Point, Delta1) - offsetof(IVP_Contact_Point, Next1);
+static_assert(IVP_Contact_Node_PrevOffset == offsetof(IVP_Contact_Point, Prev2) - offsetof(IVP_Contact_Point, Next2), "IVP_Contact_Point node Prev offset mismatch");
+static_assert(IVP_Contact_Node_DeltaOffset == offsetof(IVP_Contact_Point, Delta2) - offsetof(IVP_Contact_Point, Next2), "IVP_Contact_Point node Delta offset mismatch");
 #ifndef FL_PORT
 static_assert(offsetof(IVP_Contact_Point, FrictionCoefficient) == 0x44, "IVP_Contact_Point+0x44");
 #endif

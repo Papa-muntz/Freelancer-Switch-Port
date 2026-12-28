@@ -67,7 +67,7 @@ namespace
 {
     // Retail keeps the object as its Watchable subobject, which sits 8 bytes into IObjRW.
     // Both directions are spelled out inline at every use site rather than in a helper.
-    const int kWatchableOffset = 8;
+    static constexpr size_t kWatchableOffset = sizeof(void*) * 2;
 
     // .rdata 0x005dbfe8, the source path FUN_0051b4b0 / FUN_0051b500 hand FUN_00422610.
     const char kGamecamCpp[] = "E:\\FL\\Scratch\\Source\\Client\\space\\Gamecam.cpp";
@@ -699,6 +699,14 @@ namespace
         // .data default.
         CEqObj* PlayerShip = nullptr;
         {
+#ifdef FL_PORT
+            CEqObj* const EqObj = (Player != nullptr)
+                ? static_cast<CEqObj*>(const_cast<CObject*>(Player->cobject()))
+                : nullptr;
+            if (EqObj != nullptr &&
+                (static_cast<unsigned>(EqObj->ObjectClass) & 0x503u) == 0x503u)
+                PlayerShip = EqObj;
+#else
             unsigned char* const Plus0c = reinterpret_cast<unsigned char*>(Player) + 0xc;
             if (Plus0c != nullptr)
             {
@@ -707,6 +715,7 @@ namespace
                     (static_cast<unsigned>(EqObj->ObjectClass) & 0x503u) == 0x503u)
                     PlayerShip = EqObj;
             }
+#endif
         }
         float RadarRange = kDefaultRadarRange;
         CEquip* const Scanner = PlayerShip->EquipManager.FindFirst(0x80000);
@@ -727,6 +736,13 @@ namespace
             // while CEqObj +0x140 is below 1.0f (TEST AH,1 / JZ: a NaN passes).
             CEqObj* Ship = nullptr;
             {
+#ifdef FL_PORT
+                CEqObj* const EqObj =
+                    (Go != nullptr) ? static_cast<CEqObj*>(Go->GetObject()) : nullptr;
+                if (EqObj != nullptr &&
+                    (static_cast<unsigned>(EqObj->ObjectClass) & 0x503u) == 0x503u)
+                    Ship = EqObj;
+#else
                 unsigned char* const Plus0c = reinterpret_cast<unsigned char*>(Go) + 0xc;
                 if (Plus0c != nullptr)
                 {
@@ -735,6 +751,7 @@ namespace
                         (static_cast<unsigned>(EqObj->ObjectClass) & 0x503u) == 0x503u)
                         Ship = EqObj;
                 }
+#endif
             }
             if (Ship->CloakPercent >= 1.0f)
                 continue;
@@ -786,6 +803,15 @@ void HudCameraUpdate(FHudCamera* Cam, float DeltaSeconds)
             unsigned char* const Object = Held - kWatchableOffset;
             if (Object != nullptr)
             {
+#ifdef FL_PORT
+                FClientGameobj* const Obj = dynamic_cast<FClientGameobj*>(
+                    reinterpret_cast<IObjInspect*>(Object));
+                CEqObj* const EqObj =
+                    (Obj != nullptr) ? static_cast<CEqObj*>(Obj->GetObject()) : nullptr;
+                if (EqObj != nullptr &&
+                    (static_cast<unsigned>(EqObj->ObjectClass) & 0x503u) == 0x503u)
+                    Ship = EqObj;
+#else
                 unsigned char* const Plus0c = Object + 0xc;
                 if (Plus0c != nullptr)
                 {
@@ -794,6 +820,7 @@ void HudCameraUpdate(FHudCamera* Cam, float DeltaSeconds)
                         (static_cast<unsigned>(EqObj->ObjectClass) & 0x503u) == 0x503u)
                         Ship = EqObj;
                 }
+#endif
             }
         }
     }
@@ -865,7 +892,8 @@ void HudCameraUpdate(FHudCamera* Cam, float DeltaSeconds)
             // 0x0051d201..0x0051d22b: the first frame after the key changed fires with no
             // hardpoint list at all.
             G_HudFireChanged = 0;
-            CliShipFireWeapons(Object + 4, nullptr, 0u, &Aim,
+            CliShipFireWeapons(static_cast<IObjAffect*>(reinterpret_cast<FClientGameobj*>(Object)),
+                               nullptr, 0u, &Aim,
                                static_cast<int>(GetPlayerConnectionId()));   // DAT_00673344
         }
         else if (Ship != nullptr)
@@ -887,8 +915,10 @@ void HudCameraUpdate(FHudCamera* Cam, float DeltaSeconds)
                 Gun = CEGun::cast(Ship->EquipManager.Traverse(Walk));
             }
             if (Count != 0)
-                CliShipFireWeapons(Object + 4, HardpointIds, Count, &Aim,
-                                   static_cast<int>(GetPlayerConnectionId()));
+                CliShipFireWeapons(
+                    static_cast<IObjAffect*>(reinterpret_cast<FClientGameobj*>(Object)),
+                    HardpointIds, Count, &Aim,
+                    static_cast<int>(GetPlayerConnectionId()));
         }
     }
 
@@ -1067,14 +1097,14 @@ void HudCameraUpdateShake(FHudCamera* Cam)
         reinterpret_cast<const unsigned char*>(Cam->Watched.target());
     if (Held == nullptr)
         return;
-    if (Held - 8 == nullptr)
+    if (Held - kWatchableOffset == nullptr)
         return;
     // Retail reads the Ship Gameobj fields straight off that object. The port's watched object
     // is its IObjInspect face; dynamic_cast is the port's own interface-to-object step (the same
     // one GameobjJumpArmState makes), the downcast to the Ship class is unchecked, as retail's
     // fixed offsets are.
     FClientShipGameobj* const Ship = static_cast<FClientShipGameobj*>(dynamic_cast<FClientGameobj*>(
-        reinterpret_cast<IObjInspect*>(const_cast<unsigned char*>(Held - 8))));
+        reinterpret_cast<IObjInspect*>(const_cast<unsigned char*>(Held - kWatchableOffset))));
 
     // 0x0051db4d..0x0051db60: +0x18c bit 0 (a hull hit, set by slot 105 FUN_00545ed0 at
     // 0x00545f07) -> amplitude 0.02f (0x3ca3d70a), bit cleared.

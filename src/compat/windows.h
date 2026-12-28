@@ -1138,6 +1138,8 @@ BOOL PostMessageA(HWND hWnd, UINT Msg, WPARAM wParam, LPARAM lParam);
 void FL_SetVirtualKeyState(int vk, bool down);
 void FL_InjectKeyEvent(int vk, bool down);
 void FL_ResetAllVirtualKeys(void);
+void FL_SetTestFlightMode(int enabled);
+int FL_IsTestFlightMode(void);
 }
 inline BOOL DestroyWindow(HWND) { PostQuitMessage(0); return TRUE; }
 inline int _wcsicmp(const wchar_t* s1, const wchar_t* s2) {

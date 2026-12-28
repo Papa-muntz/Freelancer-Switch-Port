@@ -14,10 +14,10 @@ namespace flinput {
 namespace {
 
 void InjectKeyCombo(int modifierVk, int keyVk) {
-    FL_SetVirtualKeyState(modifierVk, true);
+    FL_InjectKeyEvent(modifierVk, true);
     FL_InjectKeyEvent(keyVk, true);
     FL_InjectKeyEvent(keyVk, false);
-    FL_SetVirtualKeyState(modifierVk, false);
+    FL_InjectKeyEvent(modifierVk, false);
 }
 
 void InjectKeyTap(int keyVk) {
@@ -246,10 +246,7 @@ bool SwitchInput::ProcessSdlEvent(const SDL_Event& ev) {
         activeFingerId_ = ev.tfinger.fingerId;
         int32_t nx = static_cast<int32_t>(std::lround(ev.tfinger.x * static_cast<float>(winW_)));
         int32_t ny = static_cast<int32_t>(std::lround(ev.tfinger.y * static_cast<float>(winH_)));
-        int32_t dx = nx - cursorX_;
-        int32_t dy = ny - cursorY_;
         SetCursorPos(nx, ny);
-        PushPointerEvent({PointerEvent::Type::Move, cursorX_, cursorY_, dx, dy, 0, 0, InputSource::Touch});
         if (!buttons_[0]) {
             buttons_[0] = true;
             PushPointerEvent({PointerEvent::Type::ButtonDown, cursorX_, cursorY_, 0, 0, 0, 0, InputSource::Touch});
@@ -265,12 +262,7 @@ bool SwitchInput::ProcessSdlEvent(const SDL_Event& ev) {
             cursorVisible_ = false;
             int32_t nx = static_cast<int32_t>(std::lround(ev.tfinger.x * static_cast<float>(winW_)));
             int32_t ny = static_cast<int32_t>(std::lround(ev.tfinger.y * static_cast<float>(winH_)));
-            int32_t dx = nx - cursorX_;
-            int32_t dy = ny - cursorY_;
-            if (dx != 0 || dy != 0) {
-                SetCursorPos(nx, ny);
-                PushPointerEvent({PointerEvent::Type::Move, cursorX_, cursorY_, dx, dy, 0, 0, InputSource::Touch});
-            }
+            SetCursorPos(nx, ny);
         }
         break;
     }

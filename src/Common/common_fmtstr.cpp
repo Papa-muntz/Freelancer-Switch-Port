@@ -66,7 +66,17 @@ FmtStr::Val::Val(unsigned short InType, void* InData, unsigned char InFlags)
     // RVA 0xAD570. The exported signature takes the payload as void*; retail stores the dword
     // as-is into +0x04, whatever the tag.
     Next = nullptr;
+#ifdef FL_PORT
+    Subtree = nullptr;
+    if (InType == 0x21)
+        Subtree = static_cast<FmtStr*>(InData);
+    else if (InType == 0x4E)
+        Marker = static_cast<NavMarker*>(InData);
+    else
+        Value = static_cast<unsigned int>(reinterpret_cast<std::uintptr_t>(InData));
+#else
     Value = (unsigned int)(std::uintptr_t)InData;
+#endif
     TypeTag = InType;
     Flags = InFlags;
 }

@@ -2858,6 +2858,35 @@ void __cdecl PlayerData_BuildCharacterSet(PlayerData& Slot, CCharacterSet& Out) 
 // .text:06d4a6ab -> EDI). S+0x18 is this session's group id, S+0x10 the
 // record's wide name, S+0x1c the MaxPlayers snapshot, S+0x14 i*0x418.
 // ===========================================================================
+static int g_lastRestartTemplateMode = -1;
+
+bool __cdecl FL_RefreshRestartIfNeeded(PlayerData& Slot) {
+#ifdef FL_PORT
+    if (!SinglePlayer())
+        return false;
+    int const WantMode = FL_IsTestFlightMode();
+    if (g_lastRestartTemplateMode == WantMode)
+        return false;
+    char DirName[260];
+    char AccountDir[260];
+    wcstombs(DirName, Slot.AccountName, 0x104);
+    _makepath(AccountDir, nullptr, Server_GetAccountsRoot(), DirName, nullptr);
+    if (_access(AccountDir, 6) != 0)
+        BuildDirectory(AccountDir);
+    if (Players.create_restart_file(AccountDir)) {
+        CHARACTER_ID RestartKey;
+        std::memset(&RestartKey, 0, sizeof(RestartKey));
+        std::strncpy(RestartKey.Buffer, "Restart.fl", sizeof(RestartKey.Buffer) - 1);
+        Slot.saved_characters.erase(RestartKey);
+        PlayerData_LoadSavedCharacter(Slot, AccountDir, "Restart.fl");
+        return true;
+    }
+#else
+    (void)Slot;
+#endif
+    return false;
+}
+
 bool __cdecl PlayerData_SelectCharacter(PlayerData& Slot, CHARACTER_ID const& Id,
                                         unsigned int SessionId) {
     // .text:06d4a61a .. .text:06d4a633 -- FUN_06d57d10 = find(Id) in the record
@@ -3519,7 +3548,14 @@ bool PlayerDB::create_restart_file(const char* AccountDir) {
     char Drive[4];
     char Dir[0x100];
     _splitpath(TemplatePath, Drive, Dir, nullptr, nullptr);                 // .text:06d537ce
+#ifdef FL_PORT
+    int const TestMode = FL_IsTestFlightMode();
+    g_lastRestartTemplateMode = TestMode;
+    char const* const TemplateName = TestMode ? "TestFlight.fl" : "NewPlayer.fl";
+    _makepath(TemplatePath, Drive, Dir, TemplateName, nullptr);
+#else
     _makepath(TemplatePath, Drive, Dir, "NewPlayer.fl", nullptr);           // .text:06d537ed
+#endif
 
     FSaveFileBuffer Template;                                               // .text:06d537f6
 #ifdef FL_PORT
@@ -7055,10 +7091,18 @@ GameObject* StarSystem::load_object(INI_Reader& Reader)
     ::Solar* const Wrapper = new ::Solar();
 
     // .text:06d0a255 .. 06d0a289
+#ifdef FL_PORT
+    std::fprintf(stderr, "[SrvSolar] arch=0x%x load\n", Req.ArchetypeNickname);
+    std::fflush(stderr);
+#endif
     Archetype::Solar* const Arch = Archetype::GetSolar(Req.ArchetypeNickname);
     Arch->load();                                                  // vt +0xc
     Wrapper->create(Arch);                                         // vt +0x164
     Arch->Release();                                               // Archetype::Root::Release
+#ifdef FL_PORT
+    std::fprintf(stderr, "[SrvSolar] arch=0x%x init\n", Req.ArchetypeNickname);
+    std::fflush(stderr);
+#endif
 
     // .text:06d0a289 .. 06d0a2b0 -- the CBase object under the 0x303 guard.
     CObject* const Raw = Wrapper->Object;
@@ -7155,14 +7199,30 @@ GameObject* StarSystem::load_object(INI_Reader& Reader)
     Parms.NicknameSrc = Req.Field_0xb8;                            // +0xb8
     Parms.bDestructible = 1u;                                      // +0xc4
     Parms.bDynamic = Req.Field_0xac;                               // +0xc5
+#ifdef FL_PORT
+    std::fprintf(stderr, "[SrvSolar] arch=0x%x Cs->init\n", Req.ArchetypeNickname);
+    std::fflush(stderr);
+#endif
     Cs->init(Parms);
 
     // .text:06d0a53d .. 06d0a54f
     if ((Req.Field_0xbc & 0x3fffffffu) != 0u)
         Wrapper->mark_for_player(Req.Field_0xbc, 1);
 
+#ifdef FL_PORT
+    std::fprintf(stderr, "[SrvSolar] arch=0x%x enter_system\n", Req.ArchetypeNickname);
+    std::fflush(stderr);
+#endif
     Wrapper->enter_system(this, nullptr);                          // .text:06d0a55f vt +0x170
+#ifdef FL_PORT
+    std::fprintf(stderr, "[SrvSolar] arch=0x%x check_fuses\n", Req.ArchetypeNickname);
+    std::fflush(stderr);
+#endif
     Wrapper->check_fuses();                                        // .text:06d0a569 vt +0x1bc
+#ifdef FL_PORT
+    std::fprintf(stderr, "[SrvSolar] arch=0x%x post-check_fuses\n", Req.ArchetypeNickname);
+    std::fflush(stderr);
+#endif
 
     // .text:06d0a56f .. 06d0a596 -- MetaList append on +0x5c, inlined.
     Solars.append(Wrapper);

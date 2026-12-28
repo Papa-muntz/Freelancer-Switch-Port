@@ -260,17 +260,19 @@ bool LaunchBehavior::ApplyDirective(void const* Param)
     // .text:062cdf38-062cdf59: `FUN_062e74a0(NavHelperPtr24+0x34, Param+0xc)`, then
     // EAX = found ? found+8 : 0; `CMP EAX,[EDI]; JZ; set_pointer(EAX)` == BaseWatcher::set.
     void* Found = FindLaunchHardpoint(NavHelperPtr24, Param);
-    void* Adjusted = Found ? (static_cast<unsigned char*>(Found) + 8) : nullptr;
+    void* Adjusted = Found ? (static_cast<unsigned char*>(Found) + sizeof(void*) * 2) : nullptr;
     Watchable const* AdjustedWatchable = static_cast<Watchable const*>(Adjusted);
 
     if (AdjustedWatchable != Watcher168.target())
         Watcher168.set(AdjustedWatchable);
 
     // retail: `ECX = Param->+0x10; this->DirectiveField178 = ECX;`
-    DirectiveField178 = *reinterpret_cast<int const*>(static_cast<unsigned char const*>(Param) + 0x10);
+    DirectiveField178 = static_cast<pub::AI::DirectiveLaunchOp const*>(Param)->Field_10;
 
     Watchable const* Watched168 = Watcher168.target();
-    void const* RawBlock = Watched168 ? (reinterpret_cast<unsigned char const*>(Watched168) - 8) : nullptr;
+    void const* RawBlock = Watched168
+        ? (reinterpret_cast<unsigned char const*>(Watched168) - sizeof(void*) * 2)
+        : nullptr;
 
     if (RawBlock != nullptr)
     {
@@ -595,7 +597,7 @@ unsigned LaunchBehavior::FetchSystemId() const
 void* LaunchBehavior::FindLaunchHardpoint(void* NavHelper, void const* Param)
 {
     return static_cast<SystemManager*>(NavHelper)->Timers.FindVerifiedObject(
-        (unsigned const*)(static_cast<unsigned char const*>(Param) + 0xc));
+        &static_cast<pub::AI::DirectiveLaunchOp const*>(Param)->LaunchObjectId);
 }
 
 // ----------------------------------------------------------------------------
@@ -703,7 +705,7 @@ void LaunchBehavior::ComputeLaunchApproachTransform()
     // then an unguarded `MOV EAX,[ECX]` (Update()'s entry gate has already proved both
     // halves non-null by the time case 2 runs).
     Watchable const* const Watched = Watcher168.target();
-    void const* const Owner = reinterpret_cast<unsigned char const*>(Watched) - 8;
+    void const* const Owner = reinterpret_cast<unsigned char const*>(Watched) - sizeof(void*) * 2;
 
     // Retail leaves these three uninitialised too -- get_dock_hardpoints fills them.
     Transform XformA;
@@ -788,9 +790,9 @@ bool LaunchBehavior::StartLaunchSequence()
 {
     // .text:062cdfa9-062cdfbc: watcher target, then target-8, both must be non-null.
     Watchable const* const Watched = Watcher168.target();
-    if (Watched == nullptr || (reinterpret_cast<unsigned char const*>(Watched) - 8) == nullptr)
+    if (Watched == nullptr || (reinterpret_cast<unsigned char const*>(Watched) - sizeof(void*) * 2) == nullptr)
         return false;
-    void const* const Owner = reinterpret_cast<unsigned char const*>(Watched) - 8;
+    void const* const Owner = reinterpret_cast<unsigned char const*>(Watched) - sizeof(void*) * 2;
 
     // Retail leaves all four out-buffers uninitialised; get_dock_hardpoints fills them.
     TERMINAL_TYPE Type;

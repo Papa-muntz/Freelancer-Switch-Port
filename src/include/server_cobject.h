@@ -433,7 +433,11 @@ struct EQInfo {
     // here before. It is raw storage rather than an EquipDescVector member because
     // retail EQInfo is trivial: pub::SpaceObj::Dock builds one on its stack with no
     // constructor or destructor call (.text:06cfa755 .. 06cfa77b).
+#ifdef FL_PORT
+    alignas(8) unsigned char CargoOut[sizeof(void*) * 4]; // LP64 EquipDescVector (32 bytes)
+#else
     unsigned int CargoOut[4];       // +0x10 .. +0x1f
+#endif
 };
 #ifndef FL_PORT
 static_assert(sizeof(EQInfo) == 0x20, "EQInfo: +0x10 carries a 0x10-byte EquipDescVector");

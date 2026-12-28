@@ -610,7 +610,7 @@ inline IObjRW* ObjRwFromWatchable(void* WatchableSubObject)
 {
     if (WatchableSubObject == nullptr)
         return nullptr;
-    return reinterpret_cast<IObjRW*>(static_cast<char*>(WatchableSubObject) - 8);
+    return reinterpret_cast<IObjRW*>(static_cast<char*>(WatchableSubObject) - sizeof(void*) * 2);
 }
 
 // IObjAffect abstract interface — mutation methods.
@@ -827,7 +827,7 @@ inline IObjAffect* ObjAffectOf(void* ObjRw)
 {
     if (ObjRw == nullptr)
         return nullptr;
-    return reinterpret_cast<IObjAffect*>(static_cast<char*>(ObjRw) + 4);
+    return reinterpret_cast<IObjAffect*>(static_cast<char*>(ObjRw) + sizeof(void*));
 }
 
 struct IObjRW : IObjInspect, IObjAffect, Watchable
@@ -1485,7 +1485,7 @@ public:
     // with the owner's CSimple+0xAC ObjectDb (or 0 on disconnect).
     IObjDB* ObjectDb;                   // +0xEC
     void* WatchablePtr;                 // +0xF0
-    unsigned char OpaqueF4[4];          // +0xF4 .. +0xF7
+    unsigned char OpaqueF4[sizeof(void*)]; // +0xF4 .. +0xF7 (LP64: BaseWatcher tail)
     // Reconciled "content-callback active" style flag (Common.dll.txt
     // 212042-212072, d309:common-port 2026-09-11): recomputed every tick as
     // (Sys+0x1434 [SystemManager::Targeting.AttackState, TargetManager+0x08,

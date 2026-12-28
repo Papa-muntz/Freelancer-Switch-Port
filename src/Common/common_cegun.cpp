@@ -50,7 +50,11 @@ namespace
     const float kSeekerLeadSpeed = 1.0e9f;
     const unsigned kJointTypeRev = 2;
 
+#ifdef FL_PORT
+    const size_t kWatchableOffset = offsetof(CSimple, SelfWatchable);
+#else
     const unsigned kWatchableOffset = 0x9c;   // offsetof(CSimple, SelfWatchable)
+#endif
 
     // CEGun's lock watcher (+0x250) watches CSimple::SelfWatchable; retail recovers the CSimple
     // with `W ? W - 0x9c : 0` and then tests the result for null as well (W == 0x9c).
@@ -241,7 +245,7 @@ void CEGun::JointChannel::Tick(float Dt)
 }
 
 // .text:062a66a0: `MOV EAX,[this+8]; RET` (ICF-folded getter).
-int CEGun::JointChannel::GetId() const
+long CEGun::JointChannel::GetId() const
 {
     return EngineIndex;
 }

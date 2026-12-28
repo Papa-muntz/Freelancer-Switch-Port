@@ -20,6 +20,16 @@
 
 #include <string.h>
 #include <windows.h>
+#ifdef FL_PORT
+#include <cstdio>
+#ifdef __SWITCH__
+#include <switch.h>
+#define FL_SRV_FLUSH() do { std::fflush(stderr); svcSleepThread(5000000ULL); } while (0)
+#else
+#define FL_SRV_FLUSH() do { std::fflush(stderr); } while (0)
+#endif
+bool G_LogServerTickOnce = false;
+#endif
 
 IServer* G_Server = nullptr;        // DAT_0067ecd0
 void* G_ChatServer = nullptr;       // DAT_0067ecd4
@@ -173,6 +183,16 @@ void TickLocalServer(float DeltaSeconds)
     {
         return;
     }
+#ifdef FL_PORT
+    const bool bLog = G_LogServerTickOnce;
+    if (bLog) { std::fprintf(stderr, "[SrvTick] Update...\n"); FL_SRV_FLUSH(); }
+#endif
     G_Server->Update();                 // +0x2c
+#ifdef FL_PORT
+    if (bLog) { std::fprintf(stderr, "[SrvTick] ElapseTime(%.4f)...\n", DeltaSeconds); FL_SRV_FLUSH(); }
+#endif
     G_Server->ElapseTime(DeltaSeconds); // +0x30
+#ifdef FL_PORT
+    if (bLog) { std::fprintf(stderr, "[SrvTick] done\n"); FL_SRV_FLUSH(); G_LogServerTickOnce = false; }
+#endif
 }

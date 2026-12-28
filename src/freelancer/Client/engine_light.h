@@ -392,7 +392,7 @@ struct FGameLight : FEngineLight
     FGameLight* ListPrev;       // +0xCC
     int RefCount;               // +0xD0
     FGameLightAnimSlot Anim;    // +0xD4
-    unsigned EngineIndex;       // +0xEC  -1 none
+    intptr_t EngineIndex;       // +0xEC  -1 none
     float LocalXform[12];       // +0xF0
     float Field120;             // +0x120 velocity/offset
     float Field124;             // +0x124

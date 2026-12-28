@@ -365,7 +365,7 @@ void __cdecl Add(VChannel* Chan)
         Cur = Cur->Next;
     }
 
-    int ChanId = Chan->GetId();
+    long ChanId = Chan->GetId();
     if (ChanId == -1)
         return;  // Unbound channel, skip
 
@@ -462,7 +462,7 @@ COMMON_API void __cdecl Add(int PlaybackId)
         CObject* const Inst = (CObject*)DALib::Engine->GetInstanceUserData((void*)Header[3]);
         LastInstance = Inst;
         // 0627da03..0627da08: [Inst+4] == Header[3], no null test.
-        if (Inst->EngineInstanceId == (int)Header[3])
+        if (Inst->EngineInstanceId == static_cast<long>(Header[3]))
         {
             // 0627da0a..0627da39: FUN_0627ea60 + FUN_0630cd00 push the CObject* onto the
             // entry's member list, size++.

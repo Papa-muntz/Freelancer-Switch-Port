@@ -1032,7 +1032,7 @@ public:
         // engine joint and read it back.
         virtual void Tick(float Dt) override;
         // .text:062a66a0 (ICF-folded `MOV EAX,[this+8]; RET`): the joint's engine instance.
-        virtual int GetId() const override;
+        virtual long GetId() const override;
 
         // FUN_06299080 (__thiscall, RET 8): bind to an engine joint instance.
         void Bind(CEGun* NewOwner, long Instance);

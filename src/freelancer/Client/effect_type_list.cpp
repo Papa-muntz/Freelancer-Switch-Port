@@ -13,40 +13,46 @@ FEffectTypeBucket G_EffectTypeBuckets[kEffectTypeBucketCount] = {};
 
 namespace
 {
+    struct FEffectLinkNode
+    {
+        void* Prev;
+        void* Next;
+        void* Self;
+    };
+
     void** NodePrev(void* Node)
     {
-        return reinterpret_cast<void**>(Node);
+        return &static_cast<FEffectLinkNode*>(Node)->Prev;
     }
 
     void** NodeNext(void* Node)
     {
-        return reinterpret_cast<void**>(static_cast<unsigned char*>(Node) + 4);
+        return &static_cast<FEffectLinkNode*>(Node)->Next;
     }
 
     void** EffectLinkSelf(void* Effect)
     {
-        // Effect+0x68.
-        return reinterpret_cast<void**>(static_cast<unsigned char*>(Effect) + 0x68);
+        return &static_cast<FEffectBase*>(Effect)->LinkSelf;
     }
 
     unsigned* EffectTypeId(void* Effect)
     {
-        return reinterpret_cast<unsigned*>(static_cast<unsigned char*>(Effect) + 0x5c);
+        return &static_cast<FEffectBase*>(Effect)->EffectTypeId;
     }
 
     unsigned* EffectRefCount(void* Effect)
     {
-        return reinterpret_cast<unsigned*>(static_cast<unsigned char*>(Effect) + 0x58);
+        return &static_cast<FEffectBase*>(Effect)->RefCount;
     }
 
     unsigned char* EffectFlags(void* Effect)
     {
-        return static_cast<unsigned char*>(Effect) + 8;
+        return &static_cast<FEffectBase*>(Effect)->Flags08;
     }
 
     void* EffectLinkNode(void* Effect)
     {
-        return static_cast<unsigned char*>(Effect) + 0x60;
+        return &static_cast<FEffectBase*>(Effect)->LinkPrev;
     }
 }
 
@@ -144,7 +150,7 @@ void EffectTypeListKillAll()
         FEffectTypeBucket* const Bucket = &G_EffectTypeBuckets[Index];
         while (Bucket->Head != nullptr)
         {
-            void* const Effect = *reinterpret_cast<void**>(static_cast<unsigned char*>(Bucket->Head) + 8);
+            void* const Effect = static_cast<FEffectLinkNode*>(Bucket->Head)->Self;
             typedef void(__thiscall * FKillSlot)(void*);
             ((FEffectBase*)Effect)->Kill();
             EffectTypeListUnlinkAndRelease(Effect);

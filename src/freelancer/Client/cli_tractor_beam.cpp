@@ -6,6 +6,7 @@
 
 #include "cli_tractor_beam.h"
 
+#include "client_cliobj.h"
 #include "client_equip_fx.h"   // FClientEquip
 #include "effect_type_list.h"  // EffectTypeListLink (FUN_004f7af0)
 #include "space_camera.h"      // FSpaceCamera
@@ -314,7 +315,8 @@ unsigned char CliTractorBeamInit(FCliTractorBeam* This, FClientEquip* Owner)
     // 0x00512bef..0x00512c6c: the CliEQTractor ([[[Owner+4]+0xc]+4], no tests) colour bytes
     // +0x54 / +0x55 / +0x56 (MOVZX, FILD) each times DAT_005c7f68 into +0x70 / +0x74 / +0x78.
     unsigned char const* const Comp =
-        reinterpret_cast<unsigned char const*>(Owner->Equip->Arch->Companion);
+        reinterpret_cast<unsigned char const*>(Owner->Equip->Arch->Companion) +
+        (Archetype::CliObjBaseTailOffset() - 0x54u);
     This->Color[0] = static_cast<float>(Comp[0x54]) * kByteToUnit;
     This->Color[1] = static_cast<float>(Comp[0x55]) * kByteToUnit;
     This->Color[2] = static_cast<float>(Comp[0x56]) * kByteToUnit;

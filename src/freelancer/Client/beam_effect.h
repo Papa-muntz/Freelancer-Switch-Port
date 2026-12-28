@@ -132,7 +132,7 @@ unsigned char BeamEffectUpdateVisibility(FBeamEffect* This, float Dt, FSpaceCame
 unsigned char BeamEffectTickDraw(FBeamEffect* This, float Dt, FSpaceCamera* Cam);
 
 // FUN_004f7d20 — attach Watchable (+8) + EngineIndex + local transform copy.
-void BeamEffectAttach(FBeamEffect* This, void* WatchableOwner, int EngineIndex,
+void BeamEffectAttach(FBeamEffect* This, void* WatchableOwner, intptr_t EngineIndex,
                       FTransform const* LocalXform);
 
 // FUN_004f7a80 / FUN_004f7a90

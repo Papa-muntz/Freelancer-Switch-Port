@@ -46,7 +46,11 @@ namespace CmnIdea
     // dereferences both levels unguarded (e.g. 062d584e/062d5865), and so does this.
     inline unsigned char* SlotArrayOf(void* Context)
     {
+#ifdef FL_PORT
+        return reinterpret_cast<unsigned char*>(static_cast<IBehaviorManager*>(Context)->Pathfind);
+#else
         return *reinterpret_cast<unsigned char**>(static_cast<unsigned char*>(Context) + 0x0c);
+#endif
     }
 
     // BaseIdea::Handle is the owning SystemManager: retail reaches its SelfTarget as

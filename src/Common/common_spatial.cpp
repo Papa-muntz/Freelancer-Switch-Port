@@ -757,7 +757,7 @@ struct LinearPartition : public ISpatialPartition
     // FUN_0632edf0: zero six dwords.
     virtual void Slot24(unsigned long Out[6]) override
     {
-        memset(Out, 0, 6 * sizeof(unsigned long));
+        memset(Out, 0, 6 * sizeof(uint32_t));
     }
 };
 
@@ -795,7 +795,7 @@ struct BspPartition : public ISpatialPartition
     // FUN_0632edf0 (shared with LinearPartition).
     virtual void Slot24(unsigned long Out[6]) override
     {
-        memset(Out, 0, 6 * sizeof(unsigned long));
+        memset(Out, 0, 6 * sizeof(uint32_t));
     }
 
 private:

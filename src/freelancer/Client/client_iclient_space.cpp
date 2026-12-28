@@ -463,14 +463,27 @@ void IClientImpl::SendServerCreateSolar(unsigned int /*ClientId*/, const CSolarC
     }
 
     // 0x0053b039..0x0053b0b3.
+#ifdef FL_PORT
+    std::fprintf(stderr, "[CreateSolar] id=0x%x arch=%p Load(1)\n", Info.ObjId,
+                 static_cast<void*>(NarrowGameobj(Go, 0x303)->get_archetype()));
+    std::fflush(stderr);
+#endif
     CObject* const Obj = NarrowGameobj(Go, 0x303);
     Obj->get_archetype()->Companion->Load(1);
     Archetype::LoadMountedEquipmentCompanions(&Equipment, 1);
     Archetype::HookUpInstanceTreeMaterials(Obj->EngineInstanceId);
+#ifdef FL_PORT
+    std::fprintf(stderr, "[CreateSolar] id=0x%x Slot170\n", Info.ObjId);
+    std::fflush(stderr);
+#endif
     Go->Slot170();
     Go->SetWatchListed(static_cast<int>(GetPlayerConnectionId()), Info.bMarkedBy);
     ClientObjDb_RegisterGameobj(Go, false);
     Obj->enable_collisions_r(true);
+#ifdef FL_PORT
+    std::fprintf(stderr, "[CreateSolar] id=0x%x done\n", Info.ObjId);
+    std::fflush(stderr);
+#endif
 
     // 0x0053b0b9..0x0053b0d0: the player's gameobj (FUN_0054baf0) is fetched first; nothing
     // more in single player or without one.

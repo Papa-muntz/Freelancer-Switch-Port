@@ -53,6 +53,7 @@ I3DMathEngine* G_FirstPersonMathEngine = nullptr;
 
 namespace
 {
+    static constexpr size_t kWatchableOffset = sizeof(void*) * 2;
     const float  kDegreesToRadians = 0.01745329238474369f;   // .rdata 0x005c77f4
     const double kExpectedAspect = 1.333;
     const double kAspectTolerance = 0.05;
@@ -290,9 +291,18 @@ void FirstPersonCameraUpdate(FFirstPersonCamera* Cam, float DeltaSeconds)
             reinterpret_cast<const unsigned char*>(Hud->Watched.target()));
         if (Held != nullptr)
         {
-            unsigned char* const Object = Held - 8;
+            unsigned char* const Object = Held - kWatchableOffset;
             if (Object != nullptr)
             {
+#ifdef FL_PORT
+                FClientGameobj* const Obj = dynamic_cast<FClientGameobj*>(
+                    reinterpret_cast<IObjInspect*>(Object));
+                CEqObj* const EqObj =
+                    (Obj != nullptr) ? static_cast<CEqObj*>(Obj->GetObject()) : nullptr;
+                if (EqObj != nullptr &&
+                    (static_cast<unsigned>(EqObj->ObjectClass) & 0x503u) == 0x503u)
+                    bShip = true;
+#else
                 unsigned char* const Plus0c = Object + 0xc;
                 if (Plus0c != nullptr)
                 {
@@ -301,6 +311,7 @@ void FirstPersonCameraUpdate(FFirstPersonCamera* Cam, float DeltaSeconds)
                         (static_cast<unsigned>(EqObj->ObjectClass) & 0x503u) == 0x503u)
                         bShip = true;
                 }
+#endif
             }
         }
     }
@@ -511,7 +522,7 @@ void FirstPersonCameraSceneDraw(FFirstPersonCamera* Cam, unsigned LayerFlags, un
         reinterpret_cast<const unsigned char*>(Hud->Watched.target());
     if (Held == nullptr)
         return;
-    if (Held - 8 == nullptr)
+    if (Held - kWatchableOffset == nullptr)
         return;
 
     // 0x0051843f..0x0051844a: FUN_0051c200(LayerFlags, Param2).

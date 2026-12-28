@@ -37,6 +37,16 @@
 #include <math.h>
 #include <stdint.h>
 #include <string.h>
+#ifdef FL_PORT
+#include <cstdio>
+#ifdef __SWITCH__
+#include <switch.h>
+#define FL_FLUSH_LOG() do { std::fflush(stderr); svcSleepThread(5000000ULL); } while (0)
+#else
+#define FL_FLUSH_LOG() do { std::fflush(stderr); } while (0)
+#endif
+bool G_LogWin3DUpdateOnce = false;
+#endif
 
 // ---------------------------------------------------------------------------------------
 // Manager state (Win3D.cpp .data / .bss)
@@ -1031,11 +1041,18 @@ void Win3DSetHover(Win3D* Object)
 void Win3DUpdateAll(double DeltaSeconds)
 {
     // FUN_0059e080 (cdecl, double dt).
+#ifdef FL_PORT
+    const bool bLog = G_LogWin3DUpdateOnce;
+    if (bLog) { std::fprintf(stderr, "[Win3DUpd] pulse/tooltip/rollover\n"); FL_FLUSH_LOG(); }
+#endif
     NnUiPulseAdvance(DeltaSeconds);                           // 0059e080..0059e0c9
     NnToolTipTickGlobal(DeltaSeconds);                        // FUN_004be2b0
     NnRolloverTickGlobal(DeltaSeconds);                       // FUN_004b6290
 
     // 0059e0eb: FUN_0041dd90 -- the software cursor is drawn.
+#ifdef FL_PORT
+    if (bLog) { std::fprintf(stderr, "[Win3DUpd] pick\n"); FL_FLUSH_LOG(); }
+#endif
     Win3D* Picked = nullptr;
     if (GetClientMouseCursorDrawFlag() != 0)
     {
@@ -1052,6 +1069,9 @@ void Win3DUpdateAll(double DeltaSeconds)
     }
 
     // 0059e123..0059e15a: FUN_0059df80's body inlined, but slot 14 runs only on a change.
+#ifdef FL_PORT
+    if (bLog) { std::fprintf(stderr, "[Win3DUpd] hover\n"); FL_FLUSH_LOG(); }
+#endif
     if (G_Hover != Picked)
     {
 #ifdef FREELANCER_WIDESCREEN_SUPPORT
@@ -1088,6 +1108,9 @@ void Win3DUpdateAll(double DeltaSeconds)
             WinControl* const Control = Object->AsWinControl();
             if (Control == nullptr || Control->bCaptured == 0)
                 continue;
+#ifdef FL_PORT
+            if (bLog) { std::fprintf(stderr, "[Win3DUpd] modal class='%s' name='%s' flags=0x%x\n", Object->ClassName ? Object->ClassName : "(null)", Object->Name, Object->Flags); FL_FLUSH_LOG(); }
+#endif
 #ifdef FREELANCER_WIDESCREEN_SUPPORT
             UpdateWidescreen(Object);
 #else
@@ -1096,7 +1119,13 @@ void Win3DUpdateAll(double DeltaSeconds)
             else
                 Object->UpdateInactive();
 #endif
+#ifdef FL_PORT
+            if (bLog) { std::fprintf(stderr, "[Win3DUpd] drain\n"); FL_FLUSH_LOG(); }
+#endif
             DrainPendingRemove();
+#ifdef FL_PORT
+            if (bLog) { std::fprintf(stderr, "[Win3DUpd] done\n"); FL_FLUSH_LOG(); G_LogWin3DUpdateOnce = false; }
+#endif
             return;
         }
     }
@@ -1107,6 +1136,13 @@ void Win3DUpdateAll(double DeltaSeconds)
         Win3D* const Object = static_cast<Win3D*>(Node->Payload);
         if (Object != nullptr && Object->Parent == nullptr)
         {
+#ifdef FL_PORT
+            if (bLog) {
+                std::fprintf(stderr, "[Win3DUpd] root class='%s' name='%s' flags=0x%x\n",
+                             Object->ClassName ? Object->ClassName : "(null)", Object->Name, Object->Flags);
+                FL_FLUSH_LOG();
+            }
+#endif
 #ifdef FREELANCER_WIDESCREEN_SUPPORT
             UpdateWidescreen(Object);
 #else
@@ -1118,7 +1154,13 @@ void Win3DUpdateAll(double DeltaSeconds)
         }
         G_UpdateNodeCount = G_UpdateNodeCount + 1;
     }
+#ifdef FL_PORT
+    if (bLog) { std::fprintf(stderr, "[Win3DUpd] drain\n"); FL_FLUSH_LOG(); }
+#endif
     DrainPendingRemove();
+#ifdef FL_PORT
+    if (bLog) { std::fprintf(stderr, "[Win3DUpd] done\n"); FL_FLUSH_LOG(); G_LogWin3DUpdateOnce = false; }
+#endif
 }
 
 void Win3DBeginDraw()

@@ -813,6 +813,10 @@ namespace
         }
         case EMessage::SpaceEnter:
         {
+#ifdef FL_PORT
+            std::fprintf(stderr, "[SpaceEnter] SpaceSupport\n");
+            std::fflush(stderr);
+#endif
             // 06f5e100: player launch {system, player, dock target, terminal}.
             // 06f5e100-06f5e10d: multiplayer only, FUN_06f68960(parms).
             if (!pub::SinglePlayer())

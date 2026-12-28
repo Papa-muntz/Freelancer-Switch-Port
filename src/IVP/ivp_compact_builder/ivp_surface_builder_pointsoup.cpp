@@ -725,7 +725,11 @@ namespace
 
 // FUN_0636ca00 (.text:0636ca00-0636ca21).
 FLedgeConvexHullBuilder::FLedgeConvexHullBuilder()
+#ifdef FL_PORT
+    : Ledges(static_cast<IVP_Compact_Ledge**>(malloc(0x80u * sizeof(IVP_Compact_Ledge*))), 0x80)
+#else
     : Ledges(static_cast<IVP_Compact_Ledge**>(malloc(0x200)), 0x80) // FUN_06343f70 = malloc
+#endif
 {
 }
 

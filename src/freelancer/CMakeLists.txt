@@ -1,4 +1,4 @@
-set(FL_SWITCH_VERSION "0.5.23")
+set(FL_SWITCH_VERSION "0.5.83")
 
 add_library(freelancer_client STATIC
     Client/client_state.cpp
@@ -297,6 +297,7 @@ target_link_libraries(freelancer PRIVATE
 )
 
 if(BUILD_SWITCH)
+    target_link_options(freelancer PRIVATE -Wl,--wrap=rand)
     if(DEFINED ENV{DEVKITPRO})
         file(TO_CMAKE_PATH "$ENV{DEVKITPRO}" _DKP)
     else()
@@ -324,6 +325,8 @@ if(BUILD_SWITCH)
         COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_SOURCE_DIR}/bin/flconfigdatabase.txt" "${_ROMFS_DIR}/flconfigdatabase.txt"
         COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_SOURCE_DIR}/bin/NewPlayer.fl" "${_ROMFS_DIR}/NewPlayer.fl"
         COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_SOURCE_DIR}/bin/MPNewCharacter.fl" "${_ROMFS_DIR}/MPNewCharacter.fl"
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_SOURCE_DIR}/bin/sw_test.ini" "${_ROMFS_DIR}/sw_test.ini"
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_SOURCE_DIR}/bin/TestFlight.fl" "${_ROMFS_DIR}/TestFlight.fl"
         COMMAND "${_DKP}/tools/bin/elf2nro"
             "$<TARGET_FILE:freelancer>"
             "${_NRO_FILE}"
@@ -336,6 +339,8 @@ if(BUILD_SWITCH)
             "${CMAKE_SOURCE_DIR}/bin/flconfigdatabase.txt"
             "${CMAKE_SOURCE_DIR}/bin/NewPlayer.fl"
             "${CMAKE_SOURCE_DIR}/bin/MPNewCharacter.fl"
+            "${CMAKE_SOURCE_DIR}/bin/sw_test.ini"
+            "${CMAKE_SOURCE_DIR}/bin/TestFlight.fl"
         COMMENT "Building Nintendo Switch NRO package (freelancer.nro)"
         VERBATIM
     )

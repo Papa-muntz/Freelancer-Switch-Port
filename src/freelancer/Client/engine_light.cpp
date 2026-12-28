@@ -1332,7 +1332,7 @@ FGameLight::FGameLight() : FEngineLight(-1)
     memset(&this->Anim, 0, sizeof(this->Anim));
     this->Anim.CurrentIndex = -1;
     this->Anim.Elapsed = -1.0f;
-    this->EngineIndex = 0xffffffffu;
+    this->EngineIndex = -1;
     // 0x0053752c..0x00537573: the 12-float transform at +0xf0 zeroed with +0xf0 / +0x100 /
     // +0x110 (indices 0 / 4 / 8, the 3x3 diagonal) = 1.0.
     memset(this->LocalXform, 0, sizeof(this->LocalXform));
@@ -1605,7 +1605,7 @@ void GameLightTick(FGameLight* Light, float Dt)
     // 0x00537866..0x0053786d: TEST byte [+0xb4],8 / JZ -> nothing at all.
     if ((Light->Flags & 8u) == 0)
         return;
-    if (Light->EngineIndex == 0xffffffffu)
+    if (Light->EngineIndex == -1)
     {
         // 0x005378d8..0x0053792e: the three products stay on the FPU; the z product is
         // spilled to a float local (FSTP 0x00537906) before its add, x and y are added from

@@ -287,6 +287,11 @@ namespace Archetype
             FCliVc6Vector<FCliDistanceRecord> DistanceRecords;   // +0x40…+0x4C
             unsigned char StateFlags;       // +0x50
             unsigned char Pad51[3];
+#ifdef FL_PORT
+            // Itanium ABI would otherwise pack the first derived class field into FCliObj's
+            // 4-byte tail padding, while CompanionTailBase() adds sizeof(FCliObj).
+            unsigned char PadTail[4];
+#endif
 
         protected:
             // FUN_004086c0 -- CliRoot::operator= (compiler-generated): +0x04..+0x1C copied raw
@@ -594,6 +599,9 @@ namespace Archetype
 #endif
 #ifndef FL_PORT
         static_assert(offsetof(FCliEQLight, LightsourceCone) == 0x94, "CliEQLight +0x94");
+#else
+        static_assert(offsetof(FCliEQLight, Color) == sizeof(FCliObj),
+                      "FCliEQLight tail must start at sizeof(FCliObj)");
 #endif
 
         // Retail Archetype::CliMunition : CliProj (vtable 005c8420), sizeof 0x84, factory type
@@ -811,6 +819,9 @@ namespace Archetype
 #endif
 #ifndef FL_PORT
         static_assert(offsetof(FCliEngine, CruiseDisruptEffect) == 0xa8, "CliEQEngine +0xa8");
+#else
+        static_assert(offsetof(FCliEngine, InsideSoundCone) == sizeof(FCliObj),
+                      "FCliEngine tail must start at sizeof(FCliObj)");
 #endif
 
         // Retail Archetype::CliEQTradeLane (vtable 005c8074), sizeof 0xC8, factory type 0x1D at
@@ -1719,6 +1730,9 @@ namespace Archetype
             memset(&ResolvedEntries, 0, sizeof(ResolvedEntries));
             memset(&DistanceRecords, 0, sizeof(DistanceRecords));
             memset(Pad51, 0, sizeof(Pad51));
+#ifdef FL_PORT
+            memset(PadTail, 0, sizeof(PadTail));
+#endif
             EnvmapMaterial.clear();
         }
 
@@ -4652,6 +4666,33 @@ namespace Archetype
         // (0x00545837).
         FCliShip* const Ship = static_cast<FCliShip*>(static_cast<FCliObj*>(Companion));
         return bOpen ? &Ship->Id58 : &Ship->Id5C;
+    }
+
+    ID_String const* CliShipPilotMesh(ICliObj* Companion)
+    {
+        return &static_cast<FCliShip*>(static_cast<FCliObj*>(Companion))->Id64;
+    }
+
+    char const* CliShipCockpitIni(ICliObj* Companion)
+    {
+        char const* const Path =
+            static_cast<FCliShip*>(static_cast<FCliObj*>(Companion))->CockpitIni.Value;
+        return Path != nullptr ? Path : "";
+    }
+
+    float const* CliShipCameraParams(ICliObj* Companion)
+    {
+        return &static_cast<FCliShip*>(static_cast<FCliObj*>(Companion))->CameraOffsetX;
+    }
+
+    float CliObjDistanceRender(ICliObj* Companion)
+    {
+        return static_cast<FCliObj*>(Companion)->DistanceRender;
+    }
+
+    float CliObjLodPick(ICliObj* Companion)
+    {
+        return static_cast<FCliObj*>(Companion)->LodPick;
     }
 
     ID_String const* CliSolarDoorSound(ICliObj* Companion, bool bOpen)

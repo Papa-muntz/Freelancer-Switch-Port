@@ -362,7 +362,7 @@ public:
     int UpdateResult10;          // +0x10. Update()'s own tri-state result.
     void* ThreatSourcePtr14;     // +0x14. Set by SetContext() (Param1); read by
                                   // RefreshPlayerTrailState() and Update()'s GAP body.
-    unsigned char Opaque18[0x1c - 0x18];
+    unsigned char Opaque18[sizeof(void*)];
     float DeltaTime1c;            // +0x1c. Per-tick delta time; read by Update()'s GAP body (feeds
                                    // Field1d8 and the SubObjectB/SubObjectC per-tick vcalls, all now real). Not
                                    // written by anything this pass ported (set by the owning

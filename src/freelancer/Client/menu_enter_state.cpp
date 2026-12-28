@@ -102,9 +102,10 @@ namespace
     };
 
 #ifdef __SWITCH__
-    int const kMainColumnCount = 3;
+    int const kMainColumnCount = 4;
     FMainColumnSlot const kMainColumnSlots[kMainColumnCount] = {
         {0x4f4u, 0x10},
+        {0u,     0x19},
         {0x4f5u, 0x03},
         {0x4f8u, 0x0a},
     };
@@ -315,7 +316,12 @@ namespace
         for (int Index = 0; Index < kMainColumnCount; ++Index)
         {
             wchar_t Caption[0x40];
-            GetIdsStringWWithRawFallback(kMainColumnSlots[Index].LabelIds, Caption, 0x40);
+#ifdef __SWITCH__
+            if (kMainColumnSlots[Index].LabelIds == 0u)
+                wcscpy(Caption, L"\x041f\x043e\x043b\x0438\x0433\x043e\x043d"); // Полигон
+            else
+#endif
+                GetIdsStringWWithRawFallback(kMainColumnSlots[Index].LabelIds, Caption, 0x40);
             Column.Buttons[Index].Init(&Column, Caption, kMainColumnBoxWidth, BoxHeight,
                                        kMainColumnSlots[Index].Command);
         }
@@ -334,9 +340,9 @@ namespace
         {
             NnTextControl* const VersionText = static_cast<NnTextControl*>(VersionWin);
 #ifdef FL_SWITCH_VERSION
-            float const VersionPos[3] = {0.50f, -0.34f, kVersionPosZ};
+            float const VersionPos[3] = {0.32f, -0.33f, kVersionPosZ};
             VersionText->Init("Normal", VersionPos, nullptr, kMainColumnBoxWidth, BoxHeight, 1.0f,
-                              0u, 2, 0, 0);
+                              0u, 1, 0, 0);
             VersionText->TextColour = G_NnPaletteArgb_679bb0;
 
             char const* const VerAscii = FL_SWITCH_VERSION;
@@ -346,8 +352,13 @@ namespace
             for (; VerAscii[Vi] != '\0' && Vi + 2 < 0x100; ++Vi)
                 Text[Vi + 1] = static_cast<wchar_t>(static_cast<unsigned char>(VerAscii[Vi]));
             Text[Vi + 1] = L'\0';
-            VersionText->SetProperty(0x1d, reinterpret_cast<uintptr_t>(Text), 0);
+            VersionText->SetText(Text);
             VersionText->Flags = static_cast<unsigned char>(VersionText->Flags | 3);
+#ifdef FL_PORT
+            std::fprintf(stderr, "[Menu] VersionWin=%p text='v%s'\n",
+                         static_cast<void*>(VersionWin), VerAscii);
+            std::fflush(stderr);
+#endif
 #else
             // 0x00574846..0x00574877: FUN_0058a110("Normal", &(0.32, -0.35, -1), no hardpoint,
             // width 0.25, height = the caption box height (ESI), Arg6 1.0, no ids, +0x358 = 1,
@@ -625,10 +636,12 @@ void EnterMenuState(FMenuNavState* Nav, int State)
     }
 
     case 16:
-        // 0x005752e9..0x00575336: New Game. FUN_005aad80 (the Restart.fl record the
-        // single-player session listed); none -> FDUMP and back to state 1; else its id into
-        // +0xc (CHARACTER_ID::operator=), Flag20c = 1, CurrentState = 0xc.
+    case 25:
+        // 0x005752e9..0x00575336: New Game (16) or Полигон / SW_TEST sandbox (25).
         {
+#ifdef FL_PORT
+            FL_SetTestFlightMode(State == 25 ? 1 : 0);
+#endif
             CCharacterSet::CharacterInfo const* const Restart = G_LoginMgr.FindRestartCharacter();
             if (Restart == nullptr)
             {

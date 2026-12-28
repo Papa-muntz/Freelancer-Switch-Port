@@ -702,17 +702,37 @@ static_assert(sizeof(FShapeDB) <= kShapeDbStorageBytes,
 
 FShapeDB* ShapeDBConstructAt(void* Storage)
 {
+#ifdef FL_PORT
+    FShapeDB* Db = new FShapeDB();
+    memcpy(Storage, &Db, sizeof(Db));
+    return Db;
+#else
     return new (Storage) FShapeDB();
+#endif
 }
 
 void ShapeDBDestructAt(void* Storage)
 {
+#ifdef FL_PORT
+    FShapeDB* Db = nullptr;
+    memcpy(&Db, Storage, sizeof(Db));
+    delete Db;
+    Db = nullptr;
+    memcpy(Storage, &Db, sizeof(Db));
+#else
     static_cast<FShapeDB*>(Storage)->~FShapeDB();
+#endif
 }
 
 FShapeDB* ShapeDBAt(void* Storage)
 {
+#ifdef FL_PORT
+    FShapeDB* Db = nullptr;
+    memcpy(&Db, Storage, sizeof(Db));
+    return Db;
+#else
     return static_cast<FShapeDB*>(Storage);
+#endif
 }
 
 // -------------------------------------------------------------------- FUN_004f7230

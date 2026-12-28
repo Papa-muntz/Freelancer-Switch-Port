@@ -2,8 +2,10 @@
 #include "SwitchInput.h"
 #include "fl_vfs.h"
 
+#include <csignal>
 #include <cstdio>
 #include <cstring>
+#include <exception>
 #include <fcntl.h>
 #include <string>
 #include <sys/stat.h>
@@ -55,6 +57,30 @@ static void SwitchAppletHook(AppletHookType hook, void*)
     }
 }
 
+static void SwitchOnTerminate()
+{
+    std::fprintf(stderr, "\n[TERMINATE] Unhandled C++ exception!\n");
+    std::fflush(stderr);
+    if (g_switchLogRedirected)
+    {
+        fsync(fileno(stderr));
+    }
+    svcSleepThread(200000000ULL);
+    svcExitProcess();
+}
+
+static void SwitchOnAbort(int sig)
+{
+    std::fprintf(stderr, "\n[ABORT] signal=%d\n", sig);
+    std::fflush(stderr);
+    if (g_switchLogRedirected)
+    {
+        fsync(fileno(stderr));
+    }
+    svcSleepThread(200000000ULL);
+    svcExitProcess();
+}
+
 static void SwitchFlushLog()
 {
     std::fflush(stdout);
@@ -68,6 +94,37 @@ static void SwitchFlushLog()
 extern "C" {
 extern char* fake_heap_start;
 extern char* fake_heap_end;
+
+alignas(16) u8 __nx_exception_stack[0x8000];
+u64 __nx_exception_stack_size = sizeof(__nx_exception_stack);
+extern char _start[];
+
+void __libnx_exception_handler(ThreadExceptionDump* ctx)
+{
+    const u64 base = reinterpret_cast<u64>(_start);
+    const u64 pc = ctx->pc.x;
+    const u64 lr = ctx->lr.x;
+    const u64 far = ctx->far.x;
+    std::fprintf(stderr,
+        "\n[CRASH] desc=0x%x esr=0x%x base=0x%llx\n"
+        "[CRASH] PC=0x%llx (+0x%llx) LR=0x%llx (+0x%llx) FAR=0x%llx SP=0x%llx\n"
+        "[CRASH] X0=0x%llx X1=0x%llx X2=0x%llx X3=0x%llx\n",
+        ctx->error_desc, ctx->esr, (unsigned long long)base,
+        (unsigned long long)pc, (unsigned long long)(pc >= base ? pc - base : 0),
+        (unsigned long long)lr, (unsigned long long)(lr >= base ? lr - base : 0),
+        (unsigned long long)far, (unsigned long long)ctx->sp.x,
+        (unsigned long long)ctx->cpu_gprs[0].x,
+        (unsigned long long)ctx->cpu_gprs[1].x,
+        (unsigned long long)ctx->cpu_gprs[2].x,
+        (unsigned long long)ctx->cpu_gprs[3].x);
+    std::fflush(stderr);
+    if (g_switchLogRedirected)
+    {
+        fsync(fileno(stderr));
+    }
+    svcSleepThread(200000000ULL);
+    svcExitProcess();
+}
 }
 
 // libnx defaults: __nx_heap_size = 0 uses the full hbloader heap override (or auto-max
@@ -279,6 +336,8 @@ int main(int argc, char** argv)
     std::setvbuf(stdout, nullptr, _IOLBF, BUFSIZ);
     std::setvbuf(stderr, nullptr, _IOLBF, BUFSIZ);
     std::atexit(SwitchOnAtExit);
+    std::set_terminate(SwitchOnTerminate);
+    std::signal(SIGABRT, SwitchOnAbort);
     std::fprintf(stderr, "[Switch] Starting Freelancer... appDir=%s nxlink=%d\n",
                  g_switchAppDir.c_str(), g_switchNxlinkSock >= 0 ? 1 : 0);
     SwitchLogMemoryInfo();

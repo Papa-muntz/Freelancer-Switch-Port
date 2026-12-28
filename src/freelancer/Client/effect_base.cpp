@@ -185,7 +185,7 @@ void FEffectBase::SetIntensity(float /*Intensity*/)
     // Former slot +0x0c: an empty RET 4.
 }
 
-void FEffectBase::Attach(void* WatchableOwner, int EngineIndex, FTransform const* LocalXform)
+void FEffectBase::Attach(void* WatchableOwner, intptr_t EngineIndex, FTransform const* LocalXform)
 {
     FEffectBase* const This = this;
     // FUN_004f7d20 (thiscall, RET 0xc). No null tests: the transform is copied with
@@ -193,7 +193,7 @@ void FEffectBase::Attach(void* WatchableOwner, int EngineIndex, FTransform const
     Watchable const* WatchablePtr = nullptr;
     if (WatchableOwner != nullptr)
         WatchablePtr =
-            reinterpret_cast<Watchable const*>(static_cast<unsigned char*>(WatchableOwner) + 8);
+            reinterpret_cast<Watchable const*>(static_cast<unsigned char*>(WatchableOwner) + sizeof(void*) * 2);
     if (WatchablePtr != This->Watcher.target())
         This->Watcher.set(WatchablePtr);
     This->EngineIndex = EngineIndex;
@@ -202,7 +202,7 @@ void FEffectBase::Attach(void* WatchableOwner, int EngineIndex, FTransform const
     std::memset(This->Pad4C, 0, sizeof(This->Pad4C));
 }
 
-void EffectAttach(FEffectBase* This, void* WatchableOwner, int EngineIndex,
+void EffectAttach(FEffectBase* This, void* WatchableOwner, intptr_t EngineIndex,
                   FTransform const* LocalXform)
 {
     This->Attach(WatchableOwner, EngineIndex, LocalXform);
@@ -216,7 +216,7 @@ void* EffectWatchedObject(FEffectBase const* This)
         reinterpret_cast<unsigned char const*>(This->Watcher.target());
     if (Held == nullptr)
         return nullptr;
-    return const_cast<unsigned char*>(Held - 8);
+    return const_cast<unsigned char*>(Held - sizeof(void*) * 2);
 }
 
 namespace

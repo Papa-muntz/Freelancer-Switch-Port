@@ -1591,7 +1591,11 @@ protected:
 public:
     CEqObj* Owner;                              // +0x00
     Archetype::CollisionGroup const* Arch;      // +0x04
+#ifdef FL_PORT
+    long RootIndex;                             // +0x08 FindChild, -1 (64-bit engine handle on LP64)
+#else
     int RootIndex;                              // +0x08 FindChild, -1
+#endif
     float HitPts;                               // +0x0c
     int Field10;                                // +0x10 TODO: the ctor writes 1 (062a019d); no reader found in Common
     int State;                                  // +0x14 1 alive / 2 killed / 3 destroyed
@@ -2256,8 +2260,13 @@ struct TWatcher : public BaseWatcher
     }
 };
 
+#ifdef FL_PORT
+using FObjRWWatcher = TWatcher<IObjRW, sizeof(void*) * 2>;
+using FSimpleWatcher = TWatcher<CSimple, offsetof(CSimple, SelfWatchable)>;
+#else
 using FObjRWWatcher = TWatcher<IObjRW, 0x08>;
 using FSimpleWatcher = TWatcher<CSimple, 0x9c>;
+#endif
 
 #ifndef FL_PORT
 static_assert(sizeof(FObjRWWatcher) == 0x08, "TWatcher adds no data to BaseWatcher");

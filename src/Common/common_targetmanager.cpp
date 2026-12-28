@@ -25,6 +25,16 @@
 
 #include <cstdlib>
 #include <cstring>
+#ifdef FL_PORT
+#include <cstdio>
+#ifdef __SWITCH__
+#include <switch.h>
+#define FL_TM_FLUSH() do { std::fflush(stderr); svcSleepThread(5000000ULL); } while (0)
+#else
+#define FL_TM_FLUSH() do { std::fflush(stderr); } while (0)
+#endif
+extern bool G_LogElapseSpaceOnce;
+#endif
 
 // ============================================================================
 // FUN_062ed780 AI-wingman/state-graph cluster -- sibling callees
@@ -1074,6 +1084,10 @@ void TargetManager::UpdateAttackTargetOverride()
     // gate/override bytes (this_+0xc5, this_+0x14, this_+0xc) all live inside
     // that sub-object.
     IObjRW* const overrideTarget = Sys->GunConvergenceStateBytes.GetCurrentLeader(); // "local_d4", FUN_062ecaf0
+#ifdef FL_PORT
+    const bool bLog = G_LogElapseSpaceOnce;
+    if (bLog) { std::fprintf(stderr, "[AtkOvr] start ovr=%p owner0=%p\n", (void*)overrideTarget, (void*)owner0); FL_TM_FLUSH(); }
+#endif
 
     bool skipDirectiveGate = false; // true when retail's LAB_062ed83d falls into LAB_062ed896 directly
     // Retail's `local_f4` (frame+0x38), zeroed unconditionally at
@@ -1127,6 +1141,9 @@ void TargetManager::UpdateAttackTargetOverride()
     // --- Common.dll.c 123106-123120 (LAB_062ed866): directive gate ---
     if (!skipDirectiveGate)
     {
+#ifdef FL_PORT
+        if (bLog) { std::fprintf(stderr, "[AtkOvr] directiveGate\n"); FL_TM_FLUSH(); }
+#endif
         IDirectiveInfo const* directive = behaviorMgr->get_current_directive();
         unsigned char const* directiveBytes = reinterpret_cast<unsigned char const*>(directive);
         int const directiveKind = *reinterpret_cast<int const*>(directiveBytes);
@@ -1150,6 +1167,9 @@ void TargetManager::UpdateAttackTargetOverride()
     // `CALL [EDX]`, no arguments) and retail copies the three floats into its frame
     // (+0x40/+0x44/+0x48) -- a snapshot, kept here as a Vector by value. Retyped
     // 2026-10-09 (claude-code:cmn-bug16) from a raw vt[0] cast plus invented null checks.
+#ifdef FL_PORT
+    if (bLog) { std::fprintf(stderr, "[AtkOvr] selfPos\n"); FL_TM_FLUSH(); }
+#endif
     Vector const selfPos =
         ObjRwFromWatchable(const_cast<Watchable*>(Sys->Watcher.target()))->get_position();
 
@@ -1205,6 +1225,9 @@ void TargetManager::UpdateAttackTargetOverride()
     // `LEA ECX,[ESP+0x2c]; PUSH ECX; PUSH EBX; MOV ECX,ESI; CALL FUN_062ed670`
     // (.text:062ed9d5-062ed9dd): this TargetManager, the own ship's SelfTarget.Iface
     // (Sys+0x1580), the 3-int buffer.
+#ifdef FL_PORT
+    if (bLog) { std::fprintf(stderr, "[AtkOvr] queryZone\n"); FL_TM_FLUSH(); }
+#endif
     bool const decoded = QueryZonePropertyLevels(Sys->SelfTarget.Iface, ambientFlags) != 0;
     bool useAmbientTier = false;
     if (decoded)
@@ -1238,6 +1261,9 @@ void TargetManager::UpdateAttackTargetOverride()
     FAiTargetVector* savedTargets = nullptr;
     {
         FAiTargetList* const targetList = GetAiTargetList(Sys);
+#ifdef FL_PORT
+        if (bLog) { std::fprintf(stderr, "[AtkOvr] buildList1\n"); FL_TM_FLUSH(); }
+#endif
         FAiTargetVector* const targets = BuildAiTargetList(targetList);
         savedTargets = targets;
 
@@ -1331,6 +1357,9 @@ void TargetManager::UpdateAttackTargetOverride()
     // 062edbae-062edbc7: the ratio stays in ST0; FST float stores the rounded copy, the two
     // compares (== 0.0f via TEST AH,0x44 / JNP, then > threshold via TEST AH,0x41 / JNZ)
     // read the unrounded value.
+#ifdef FL_PORT
+    if (bLog) { std::fprintf(stderr, "[AtkOvr] powerRatio\n"); FL_TM_FLUSH(); }
+#endif
     double const aggressionRatio = GetHostilePowerRatio();
     AggressionRatio = (float)aggressionRatio;
     if (aggressionRatio != 0.0 && (double)aggressionThreshold < aggressionRatio)
@@ -1368,6 +1397,9 @@ void TargetManager::UpdateAttackTargetOverride()
     // INC AL` is the compiler's `AL = (EAX == 0)` -- NEG sets CF exactly when
     // EAX is non-zero, so SBB gives 0/-1 and INC gives 1/0.
     Vector probeDirScratch = { 0.0f, 0.0f, 0.0f };           // frame+0x60
+#ifdef FL_PORT
+    if (bLog) { std::fprintf(stderr, "[AtkOvr] probeDir probe=%p\n", (void*)probe); FL_TM_FLUSH(); }
+#endif
     bool const skipContainmentTest =
         (probe->GetUserZoneApproachDirection(&probeDirScratch) == 0); // FUN_062ddcd0, item 1686
 
@@ -1377,6 +1409,9 @@ void TargetManager::UpdateAttackTargetOverride()
     FAiTarget* candidateSlots[16] = {};
     int matchCount = 0;                                       // frame+0x14, seeded 0 at .text:062edb60
 
+#ifdef FL_PORT
+    if (bLog) { std::fprintf(stderr, "[AtkOvr] loop2\n"); FL_TM_FLUSH(); }
+#endif
     for (FAiTarget* cand = savedTargets->Begin; cand != savedTargets->End; ++cand)
     {
         // .text:062edc03-062edc3f: an unconditional side effect, not a filter
@@ -1577,6 +1612,9 @@ void TargetManager::UpdateAttackTargetOverride()
 
         // .text:062edf7b-062edf85: push order is (&priority, sticky, count,
         // &candidates[0]), so the array is the first argument.
+#ifdef FL_PORT
+        if (bLog) { std::fprintf(stderr, "[AtkOvr] select count=%d\n", matchCount); FL_TM_FLUSH(); }
+#endif
         FAiTarget* const selected = SelectAttackCandidate(candidateSlots, matchCount,
                                                           stickyTarget, &selectionPriority);
         if (selected != nullptr)
@@ -1703,6 +1741,9 @@ void TargetManager::UpdateAttackTargetOverride()
     // when the owner still holds a target and nothing was selected this tick,
     // retail CLEARS that target (slot_48 with a null object).
     {
+#ifdef FL_PORT
+        if (bLog) { std::fprintf(stderr, "[AtkOvr] noneSelected\n"); FL_TM_FLUSH(); }
+#endif
         // Both owner resolutions (062ee1cc, 062ee1ef) dereference the `XOR` arm: no guard
         // (CMN-S2 AIS fix).
         IObjRW* previousTarget = nullptr;

@@ -654,6 +654,13 @@ namespace
         // (vt+0x84 into a 0x104-byte buffer) joined with the name by
         // _makepath(out, NULL, root, name, NULL); without it, a plain copy. No absolute-path
         // test (unlike GetFileSysPath).
+#ifdef FL_PORT
+        if (RelFile != nullptr && (RelFile[0] == '/' || std::strstr(RelFile, ":/") != nullptr))
+        {
+            CopyRelPath(FullPath, RelFile);
+            return;
+        }
+#endif
         if (GUniverseDirFs != nullptr)
         {
             char Root[kPathChars];
@@ -1046,6 +1053,18 @@ namespace
             }
         }
 
+#ifdef FL_PORT
+        {
+            SYSTEM SwTest;
+            SwTest.Nickname = StringAlloc("SW_TEST", false);
+            SwTest.NicknameId = CreateID("SW_TEST");
+            SwTest.File = StringAlloc("romfs:/sw_test.ini", false);
+            SwTest.NavMapScale = 1.0f;
+            LoadSystemFile(SwTest, SwTest.File, Carry);
+            InsertSystem(SwTest);
+        }
+#endif
+
         // 06338ce5: FUN_06320530 (only on the opened path; 063372d5 jumps past it).
         Reputation::Vibe::EndStaticLoad();
 
@@ -1177,6 +1196,13 @@ namespace Universe
         // its root (vt+0x84 into a 0x104-byte buffer) joined by
         // _makepath(Dest, NULL, root, RelPath, NULL); without it, a byte copy of RelPath into
         // Dest through its NUL. No argument checks.
+#ifdef FL_PORT
+        if (RelPath != nullptr && (RelPath[0] == '/' || std::strstr(RelPath, ":/") != nullptr))
+        {
+            strcpy(Dest, RelPath);
+            return;
+        }
+#endif
         if (GUniverseDirFs != nullptr)
         {
             char Root[kPathChars];

@@ -459,10 +459,26 @@ void DispatchMissionTriggerEvent(FMissionScript* Script, EMessage const* EventId
         {
             if (Trigger.Condition->Matches(*EventId, EventParms))
             {
+#ifdef FL_PORT
+                std::fprintf(stderr, "[Trigger] id=0x%08x acts=%zu\n",
+                             static_cast<unsigned int>((*ActiveIt)->first), Trigger.Actions.size());
+                std::fflush(stderr);
+                size_t ActIdx = 0;
+#endif
                 Trigger.State = G_TriggerStateComplete;
                 std::list<Act*>::iterator ActIt = Trigger.Actions.begin();
                 for (; ActIt != Trigger.Actions.end(); ++ActIt)
+                {
+#ifdef FL_PORT
+                    std::fprintf(stderr, "[Trigger]   act[%zu]=%p\n", ActIdx++, static_cast<void*>(*ActIt));
+                    std::fflush(stderr);
+#endif
                     (*ActIt)->Execute();
+                }
+#ifdef FL_PORT
+                std::fprintf(stderr, "[Trigger]   done\n");
+                std::fflush(stderr);
+#endif
                 if (Trigger.bRepeatable != 0)
                     RearmTrigger(&Trigger);
             }
@@ -1493,6 +1509,10 @@ void FMissionScript::OnOfferResponse(void const* MessageParms)
 // FUN_06eba720 (06eba720-06eba859).
 void FMissionScript::OnSpaceEnter(void const* MessageParms)
 {
+#ifdef FL_PORT
+    std::fprintf(stderr, "[SpaceEnter] MissionScript\n");
+    std::fflush(stderr);
+#endif
     unsigned int const* Parms = static_cast<unsigned int const*>(MessageParms);
     if (Parms[1] != PlayerId)
         return;
@@ -1512,8 +1532,16 @@ void FMissionScript::OnSpaceEnter(void const* MessageParms)
         pub::Player::LoadHint(PlayerId, &Hint);
     }
     EMessage EventId = EMessage::SpaceEnter;
+#ifdef FL_PORT
+    std::fprintf(stderr, "[SpaceEnter] MissionScript DispatchTrigger\n");
+    std::fflush(stderr);
+#endif
     DispatchMissionTriggerEvent(this, &EventId, MessageParms);
     // 06eba810-06eba842.
+#ifdef FL_PORT
+    std::fprintf(stderr, "[SpaceEnter] MissionScript NnPath.bActive=%d\n", static_cast<int>(NnPath.bActive));
+    std::fflush(stderr);
+#endif
     if (NnPath.bActive == 0)
     {
         RenumberAllObjectives();
@@ -1525,6 +1553,10 @@ void FMissionScript::OnSpaceEnter(void const* MessageParms)
         NnPath.SendObjectives(false, false);
     }
     Field_0x2ec = 0;
+#ifdef FL_PORT
+    std::fprintf(stderr, "[SpaceEnter] MissionScript done\n");
+    std::fflush(stderr);
+#endif
 }
 
 // FUN_06ebaae0 (06ebaae0-06ebab81).

@@ -6,6 +6,9 @@
 
 #include "cockpit_load.h"
 
+#include "client_cliobj.h"
+#include "client_gameobj.h"
+#include "common_cobject.h"
 #include "player_spawn.h"
 #include "common_archetype.h"
 #include "common_misc.h" // GetFileSysPath
@@ -31,7 +34,7 @@ namespace
 
     // Same `- 8` as everywhere else: the watcher holds the Watchable, eight bytes into the
     // IObjRW.
-    const int kWatchableOffset = 8;
+    static constexpr size_t kWatchableOffset = sizeof(void*) * 2;
 
     // Retail CEqObj offsets used by FUN_00543350.
     struct FPlayerShipView
@@ -77,6 +80,17 @@ namespace
     // retail dereferences it anyway (0x00543375), so no guard is added here either.
     Archetype::Root* ShipArchetypeOf(void* ObjRW)
     {
+#ifdef FL_PORT
+        FClientGameobj* const Go = static_cast<FClientGameobj*>(static_cast<IObjRW*>(ObjRW));
+        CObject* const Obj = (Go != nullptr) ? Go->GetObject() : nullptr;
+        if (Obj != nullptr &&
+            (static_cast<unsigned>(Obj->ObjectClass) & kShipObjectClassFlags) ==
+                kShipObjectClassFlags)
+        {
+            return Obj->Archetype;
+        }
+        return nullptr;
+#else
         FPlayerShipView* EqObj = nullptr;
         if (ObjRW != nullptr)
         {
@@ -90,6 +104,7 @@ namespace
             }
         }
         return EqObj->Archetype;
+#endif
     }
 }
 
@@ -110,7 +125,9 @@ bool InitPlayerCockpitSlice()
     // is never null-tested.
     Archetype::Root* const Arch = ShipArchetypeOf(ObjRW);
     const char* const CockpitPath =
-        reinterpret_cast<FCliShipCompanionView*>(Arch->Companion)->CockpitIniPath;
+        (Arch != nullptr && Arch->Companion != nullptr)
+            ? Archetype::CliShipCockpitIni(Arch->Companion)
+            : "";
 
     char FullPath[MAX_PATH];
     if (CockpitPath[0] == '\0')

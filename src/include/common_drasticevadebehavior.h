@@ -77,7 +77,7 @@ public:
     int ModeSelector0xc;       // +0x0c. Slot5's result.
     int UpdateResult10;        // +0x10. Slot7's result.
     void* OwnerContextPtr14;   // +0x14. The owner IObjRW* (the binder).
-    unsigned char Opaque18[0x1c - 0x18];
+    unsigned char Opaque18[sizeof(void*)];
     float DeltaTime1c;         // +0x1c. Per-tick delta the manager stores before Slot7.
     void* BehaviorMgrPtr20;    // +0x20. The IBehaviorManager (the binder); only the shared
                                // FUN_062d20f0 reads it in this class.

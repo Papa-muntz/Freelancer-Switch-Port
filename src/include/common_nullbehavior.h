@@ -167,7 +167,7 @@ public:
     int ModeSelector0xc;         // +0x0c, set to 2 by FUN_062d2020.
     int UpdateResult10;          // +0x10, set to 1 by FUN_062d2020.
     void* OwnerContext;          // +0x14, zeroed.
-    unsigned char Opaque18[0x1c - 0x18]; // +0x18, zeroed as a dword.
+    unsigned char Opaque18[sizeof(void*)]; // +0x18, zeroed as a dword.
     float DeltaTime;             // +0x1c, zeroed; the slot SetTickDelta writes.
     void* BehaviorMgrPtr;        // +0x20. NOT written by FUN_062d2020 -- the family's shared
                                  // context binder FUN_062d2090 is what fills it, and this

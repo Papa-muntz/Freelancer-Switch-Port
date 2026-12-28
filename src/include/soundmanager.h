@@ -170,12 +170,12 @@ struct ISoundSource : IDAComponent
     virtual void __thiscall SetVelocity(const float* Velocity) = 0;
     // 37 +0x94 RET 0x8 -- FUN_00429e70: this+0x60 = handle, then three floats from Pose+0x24
     // into this+0x30.
-    virtual void __thiscall SetPose(int AttachHandle, const float* Transform) = 0;
+    virtual void __thiscall SetPose(intptr_t AttachHandle, const float* Transform) = 0;
     // 38 +0x98 RET 0x4 -- LAB_004299a0 clamps the pitch into +/-100.0f at this+0x10.
     virtual void __thiscall SetPitch(float Pitch) = 0;
     // 39 +0x9C bare RET -- LAB_00428810 is `MOV EAX,[ECX+0x60]; RET`. Zero arguments, and the
     // bare RET is the proof: an explicit this would have to pop 4.
-    virtual int __thiscall GetAttachHandle() = 0;
+    virtual intptr_t __thiscall GetAttachHandle() = 0;
 
     // 40 +0xA0 FUN_0044fd00 -- `XOR AL,AL; RET`. Bare RET, no arguments, always false; the
     // same folded stub sits in 20 other vtables.

@@ -20,6 +20,7 @@
 #include "x87_trig.h"       // retail's inline FSIN / FCOS (CEqObj::launch_pos)
 
 #include <cmath>
+#include <cstdio>
 #include <list>
 #include <new>      // placement new (get_equip_desc_list)
 #include <string.h>
@@ -921,9 +922,27 @@ IBehaviorManager* CEqObj::create_behavior_interface(IObjRW* Owner, int GraphId)
     // takes the IObjRW* argument, .text:062ac280-062ac287). Both paths then run
     // FUN_062d2830(this+0xAC) at .text:062ac29e-062ac2ab and set_state_graph at .text:062ac2bd.
     if (BehaviorMgr == nullptr)
+    {
+#ifdef FL_PORT
+        std::fprintf(stderr, "[BehavIface] enter GraphId=%d new IBehaviorManager\n", GraphId);
+        std::fflush(stderr);
+#endif
         BehaviorMgr = new IBehaviorManager(Owner);
+    }
+#ifdef FL_PORT
+    std::fprintf(stderr, "[BehavIface] ConnectBehaviorManagerObjectDb\n");
+    std::fflush(stderr);
+#endif
     ConnectBehaviorManagerObjectDb(BehaviorMgr, ObjectDb);
+#ifdef FL_PORT
+    std::fprintf(stderr, "[BehavIface] set_state_graph(%d)\n", GraphId);
+    std::fflush(stderr);
+#endif
     BehaviorMgr->set_state_graph(GraphId, false);
+#ifdef FL_PORT
+    std::fprintf(stderr, "[BehavIface] done\n");
+    std::fflush(stderr);
+#endif
     return BehaviorMgr;
 }
 

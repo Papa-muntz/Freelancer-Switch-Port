@@ -74,6 +74,12 @@
 #include <stdio.h>
 #include <string.h>
 #include <windows.h>
+#ifdef __SWITCH__
+#include <switch.h>
+#define FL_SF_FLUSH() do { std::fflush(stderr); svcSleepThread(5000000ULL); } while (0)
+#else
+#define FL_SF_FLUSH() do { std::fflush(stderr); } while (0)
+#endif
 
 namespace
 {
@@ -102,8 +108,14 @@ namespace
         void* const ObjRW = GetPlayerObjRW();
         if (ObjRW == nullptr || ObjRW == reinterpret_cast<void*>(-0xc))
             return nullptr;
+#ifdef FL_PORT
+        CObject* const Obj =
+            const_cast<CObject*>(static_cast<IObjRW*>(ObjRW)->cobject());
+        CEqObj* const EqObj = static_cast<CEqObj*>(Obj);
+#else
         CEqObj* const EqObj =
             *reinterpret_cast<CEqObj**>(static_cast<unsigned char*>(ObjRW) + 0x10);
+#endif
         if (EqObj == nullptr ||
             (static_cast<unsigned>(EqObj->ObjectClass) & 0x503u) != 0x503u)
             return nullptr;
@@ -146,7 +158,7 @@ namespace
             FGameCamera* const Cam = reinterpret_cast<FGameCamera*>(GetActiveSpaceCamera());
             Watchable const* const Watched = Cam->Watched.target();
             void const* const WatchedObjRW =
-                Watched != nullptr ? reinterpret_cast<unsigned char const*>(Watched) - 8
+                Watched != nullptr ? reinterpret_cast<unsigned char const*>(Watched) - sizeof(void*) * 2
                                    : nullptr;
             // 0x0054b2e1..0x0054b325: the player's ship CEqObj (the chain above) -- and the
             // camera must be watching exactly that object.
@@ -390,7 +402,11 @@ bool SpaceApp::Init(int Param)
     bool const bOk = InitSpaceState(this, Param);
 #ifdef FL_PORT
     if (bOk)
+    {
         flinput::SwitchInput::Instance().SetMode(flinput::InputMode::Flight);
+        if (!IsMouseFlightLocked())
+            ToggleMouseFlightLock();
+    }
 #endif
     return bOk;
 }
@@ -400,6 +416,8 @@ void SpaceApp::Destroy()
 {
 #ifdef FL_PORT
     flinput::SwitchInput::Instance().SetMode(flinput::InputMode::Menu);
+    if (IsMouseFlightLocked())
+        ToggleMouseFlightLock();
 #endif
     DestroySpaceState(this);
 }
@@ -693,8 +711,13 @@ void SpaceAppArmDeathCamera()
     void* const PlayerRW = GetPlayerObjRW();
     if (PlayerRW != nullptr && PlayerRW != reinterpret_cast<void*>(-0xc))
     {
+#ifdef FL_PORT
+        CEqObj* const EqObj =
+            static_cast<CEqObj*>(const_cast<CObject*>(static_cast<IObjRW*>(PlayerRW)->cobject()));
+#else
         CEqObj* const EqObj =
             *reinterpret_cast<CEqObj**>(static_cast<unsigned char*>(PlayerRW) + 0x10);
+#endif
         if (EqObj != nullptr &&
             (static_cast<unsigned>(EqObj->ObjectClass) & 0x103u) == 0x103u &&
             !EqObj->is_control_excluded(3u))
@@ -1084,6 +1107,11 @@ int UpdateSpaceState(SpaceApp* State, float DeltaSeconds)
 
     // 0x0054b019..0x0054b0ae: the simulation half, skipped while FUN_0042d740 holds the local
     // server.
+#ifdef FL_PORT
+    static bool sFirstSpaceFrame = true;
+    const bool bLog = sFirstSpaceFrame;
+    if (bLog) { std::fprintf(stderr, "[SpaceFrame] enter dt=%.4f\n", DeltaSeconds); FL_SF_FLUSH(); }
+#endif
     if (!ShouldSkipLocalServerTick())
     {
         // 0x0054b02b.
@@ -1096,15 +1124,24 @@ int UpdateSpaceState(SpaceApp* State, float DeltaSeconds)
         // (FUN_00545050, FClientShipGameobj::update) runs its CShip's CObject::update with
         // UPDATE_DEFAULT for the local player's objects, so the player CShip is ticked there,
         // not here (W3-A 2026-09-26: the "Update slice" CShip::update(Dt, 0) scaffold removed).
+#ifdef FL_PORT
+        if (bLog) { std::fprintf(stderr, "[SpaceFrame] ObjDb_UpdateAll\n"); FL_SF_FLUSH(); }
+#endif
         FClientTickScope ObjectsProfile(EClientTickSection::Objects);
         ClientObjDb_UpdateAll(DeltaSeconds);
         ObjectsProfile.Stop();
 
         // 0x0054b041.
+#ifdef FL_PORT
+        if (bLog) { std::fprintf(stderr, "[SpaceFrame] AnimDB_Update\n"); FL_SF_FLUSH(); }
+#endif
         FClientTickScope AnimationProfile(EClientTickSection::WorldFx);
         AnimDB::Update(DeltaSeconds);
         AnimationProfile.Stop();
         // 0x0054b04b..0x0054b051: PUSH Dt, then FUN_00554e90's system id.
+#ifdef FL_PORT
+        if (bLog) { std::fprintf(stderr, "[SpaceFrame] PhySys_Update\n"); FL_SF_FLUSH(); }
+#endif
         FClientTickScope PhysicsProfile(EClientTickSection::Physics);
         FClientPhysicsProfileScope PhysicsDetails;
         FClientTickScope StepProfile(EClientTickSection::PhysicsStep);
@@ -1112,6 +1149,9 @@ int UpdateSpaceState(SpaceApp* State, float DeltaSeconds)
         StepProfile.Stop();
 
         // 0x0054b058: FUN_00540bd0(Dt) -- CBeam::move on every bucket-3 Gameobj's beam.
+#ifdef FL_PORT
+        if (bLog) { std::fprintf(stderr, "[SpaceFrame] Beams+Collisions\n"); FL_SF_FLUSH(); }
+#endif
         FClientTickScope BeamsProfile(EClientTickSection::MoveBeams);
         ClientObjDb_MoveBeams(DeltaSeconds);
         BeamsProfile.Stop();
@@ -1122,6 +1162,9 @@ int UpdateSpaceState(SpaceApp* State, float DeltaSeconds)
         PhysicsProfile.Stop();
 
         // 0x0054b062..0x0054b06a: FUN_005135b0(Dt, camera); the callee reads only Dt.
+#ifdef FL_PORT
+        if (bLog) { std::fprintf(stderr, "[SpaceFrame] Lights+Docking+Cam\n"); FL_SF_FLUSH(); }
+#endif
         FClientTickScope WorldProfile(EClientTickSection::WorldFx);
         TradeLaneDetachTick(DeltaSeconds);
 
@@ -1141,6 +1184,9 @@ int UpdateSpaceState(SpaceApp* State, float DeltaSeconds)
             ((FGameCamera*)Cam)->Update(DeltaSeconds);
 
         // 0x0054b0a3: FUN_00554eb0(Dt).
+#ifdef FL_PORT
+        if (bLog) { std::fprintf(stderr, "[SpaceFrame] StarSys+MatAnim\n"); FL_SF_FLUSH(); }
+#endif
         StarSysUpdate(DeltaSeconds);
         // 0x0054b0a9: FUN_0041b2e0(Dt).
         TickMaterialAnimationPlayback(DeltaSeconds);
@@ -1151,6 +1197,9 @@ int UpdateSpaceState(SpaceApp* State, float DeltaSeconds)
     // FUN_00428030, then the mixer FUN_00428040(camera, Dt). No null test: +0xba0 was checked
     // on entry.
     {
+#ifdef FL_PORT
+        if (bLog) { std::fprintf(stderr, "[SpaceFrame] Sound\n"); FL_SF_FLUSH(); }
+#endif
         FClientTickScope SoundProfile(EClientTickSection::Sound);
         FSpaceCamera* const Cam = GetActiveSpaceCamera();
         SetClientAudioMode(
@@ -1159,6 +1208,9 @@ int UpdateSpaceState(SpaceApp* State, float DeltaSeconds)
     }
 
     // 0x0054b0d2..0x0054b0d9: FUN_00424f30, kept in a stack byte for the present below.
+#ifdef FL_PORT
+    if (bLog) { std::fprintf(stderr, "[SpaceFrame] Render\n"); FL_SF_FLUSH(); }
+#endif
     const bool bSceneBegun = BeginClientRenderFrame();
     if (bSceneBegun)
     {
@@ -1175,12 +1227,18 @@ int UpdateSpaceState(SpaceApp* State, float DeltaSeconds)
         FSpaceCamera* const Cam = GetActiveSpaceCamera();
         if (Cam != nullptr)
         {
+#ifdef FL_PORT
+            if (bLog) { std::fprintf(stderr, "[SpaceFrame] DrawScene\n"); FL_SF_FLUSH(); }
+#endif
             GameCameraBeginFrame(reinterpret_cast<FGameCamera*>(Cam));
             FSpaceCamera* const DrawCam = GetActiveSpaceCamera();
             ((FGameCamera*)DrawCam)->DrawScene(0xffffu, 0u);
         }
 
         // 0x0054b114..0x0054b123.
+#ifdef FL_PORT
+        if (bLog) { std::fprintf(stderr, "[SpaceFrame] Win3DDrawAll\n"); FL_SF_FLUSH(); }
+#endif
         Win3DImmedBatchFlushAll();    // FUN_005a2a20
         ButtonMontageFlushBatch();    // FUN_00559c20
         UiOverlayPrepPipeline();      // FUN_00417f10
@@ -1198,6 +1256,10 @@ int UpdateSpaceState(SpaceApp* State, float DeltaSeconds)
         // 0x0054b159: FUN_00425080.
         EndClientRenderScene();
     }
+
+#ifdef FL_PORT
+    if (bLog) { std::fprintf(stderr, "[SpaceFrame] PostRender+Present\n"); FL_SF_FLUSH(); }
+#endif
 
     // 0x0054b15e: FUN_00541510() -- FUN_005424e0 on each Gameobj bucket (DAT_00678aa8 ..
     // DAT_00678a48): every Gameobj whose slot 0x158 reports it done is unregistered and deleted.
@@ -1261,6 +1323,9 @@ int UpdateSpaceState(SpaceApp* State, float DeltaSeconds)
     LoadingScreenReset();
 
     // 0x0054b224.
+#ifdef FL_PORT
+    if (bLog) { std::fprintf(stderr, "[SpaceFrame] done! next=%d\n", G_SpaceNextState); FL_SF_FLUSH(); sFirstSpaceFrame = false; }
+#endif
     return G_SpaceNextState;
 }
 
@@ -1311,8 +1376,13 @@ void DestroySpaceState(SpaceApp* State)
     void* const ObjRW = GetPlayerObjRW();
     if (ObjRW != nullptr && ObjRW != reinterpret_cast<void*>(-0xc))
     {
+#ifdef FL_PORT
+        CEqObj* const EqObj =
+            static_cast<CEqObj*>(const_cast<CObject*>(static_cast<IObjRW*>(ObjRW)->cobject()));
+#else
         CEqObj* const EqObj =
             *reinterpret_cast<CEqObj**>(static_cast<unsigned char*>(ObjRW) + 0x10);
+#endif
         if (EqObj != nullptr &&
             (static_cast<unsigned>(EqObj->ObjectClass) & 0x503u) == 0x503u &&
             EqObj->is_control_excluded(7u))

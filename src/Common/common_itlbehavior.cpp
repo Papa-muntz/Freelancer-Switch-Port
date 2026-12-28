@@ -345,13 +345,14 @@ bool InstantTradeLaneBehavior::AttachDirective(void* Directive)
     // adjacent offsets.
     Flags28 &= ~0x1;
 
-    char* const DirectiveBytes = static_cast<char*>(Directive);
+    pub::AI::DirectiveInstantTradelaneOp const* const Op =
+        static_cast<pub::AI::DirectiveInstantTradelaneOp const*>(Directive);
     SystemManagerTimerTable const* const LookupThis = &NavHelperPtr24->Timers;
 
-    SubObjPtr34 = LookupThis->FindVerifiedObject((unsigned const*)(DirectiveBytes + 0xc));
-    LanePtr38 = LookupThis->FindVerifiedObject((unsigned const*)(DirectiveBytes + 0x10));
+    SubObjPtr34 = LookupThis->FindVerifiedObject(&Op->TradeLaneId);
+    LanePtr38 = LookupThis->FindVerifiedObject(reinterpret_cast<unsigned const*>(&Op->Field_10));
 
-    Field58 = *reinterpret_cast<float*>(DirectiveBytes + 0x14);
+    std::memcpy(&Field58, &Op->Field_14, sizeof(Field58));
 
     if (SubObjPtr34 != nullptr)
         Flags28 |= 0x2;

@@ -3383,11 +3383,18 @@ namespace
                   "mindist side slot must be retail's 0x1c-byte stride");
 #endif
 
+#ifdef FL_PORT
+    IVP_Synapse_Real *SweepMindistSide(IVP_Ledge_Mindist *Mindist, uint32_t Index)
+    {
+        return &Mindist->synapse[Index];
+    }
+#else
     FIVP_Sweep_Mindist_Side *SweepMindistSide(IVP_Ledge_Mindist *Mindist, uint32_t Index)
     {
         return reinterpret_cast<FIVP_Sweep_Mindist_Side *>(
             reinterpret_cast<char *>(Mindist) + 0x18 + Index * 0x1c);
     }
+#endif
 
     // Retail's own "this cannot happen" store, `MOV dword ptr [0x00000000],0x0`.
     // Reproduced as a null dereference so it stays exactly as loud as retail
@@ -3558,11 +3565,19 @@ void IVP_SweepEstimate_LedgeVsLedge(IVP_Sweep_Estimator_Context *Ctx)
     const uint32_t TagA = (Mindist->StateFlags >> 8) & 3;
     const uint32_t TagB = ((Mindist->StateFlags ^ 0x100) >> 8) & 3;
 
+#ifdef FL_PORT
+    IVP_Synapse_Real *const SlotA = SweepMindistSide(Mindist, TagA);
+    IVP_Synapse_Real *const SlotB = SweepMindistSide(Mindist, TagB);
+
+    IVP_Real_Object *const ObjectA = SlotA->l_obj;
+    IVP_Compact_Edge *const FeatureA = SlotA->edge;
+#else
     FIVP_Sweep_Mindist_Side *const SlotA = SweepMindistSide(Mindist, TagA);
     FIVP_Sweep_Mindist_Side *const SlotB = SweepMindistSide(Mindist, TagB);
 
     IVP_Real_Object *const ObjectA = SlotA->Object;
     IVP_Compact_Edge *const FeatureA = SlotA->Feature;
+#endif
 
     // :0635ff3c-:0635ff6b. Side A's record: ledge from the tagged edge, points
     // from the ledge, source from the object.
@@ -3578,8 +3593,13 @@ void IVP_SweepEstimate_LedgeVsLedge(IVP_Sweep_Estimator_Context *Ctx)
     // :0635ff6f-:0635ffa4. Side B's record, the same four fields. Note retail
     // reads SlotB's feature back out of its own frame spill at :0635ff6f rather
     // than from the mindist again; same value.
+#ifdef FL_PORT
+    IVP_Real_Object *const ObjectB = SlotB->l_obj;
+    IVP_Compact_Edge *const FeatureB = SlotB->edge;
+#else
     IVP_Real_Object *const ObjectB = SlotB->Object;
     IVP_Compact_Edge *const FeatureB = SlotB->Feature;
+#endif
     IVP_Compact_Ledge *const LedgeB = FeatureB->GetCompactLedge();
 
     FIVP_Sweep_Ledge_Side SideB;
@@ -3598,10 +3618,17 @@ void IVP_SweepEstimate_LedgeVsLedge(IVP_Sweep_Estimator_Context *Ctx)
     // accepts only tag 1 on side B, and tag 2 or 3 on side A is rejected
     // outright. That asymmetry is the mindist's own normalization showing
     // through -- the lower-dimensional feature is always put on side A.
+#ifdef FL_PORT
+    switch (SlotA->status)
+    {
+    case 0:
+        switch (SlotB->status)
+#else
     switch (SlotA->ShapeType)
     {
     case 0:
         switch (SlotB->ShapeType)
+#endif
         {
         case 0:
             // :0636004c-:06360060.
@@ -3622,7 +3649,11 @@ void IVP_SweepEstimate_LedgeVsLedge(IVP_Sweep_Estimator_Context *Ctx)
         }
         break;
     case 1:
+#ifdef FL_PORT
+        if (SlotB->status == 1)
+#else
         if (SlotB->ShapeType == 1)
+#endif
         {
             // :0635ffe0-:0635fff4.
             Ctx->EstimateLedgeEdgeVsLedgeEdgeContact(FeatureA, FeatureB, &SideA, &SideB);

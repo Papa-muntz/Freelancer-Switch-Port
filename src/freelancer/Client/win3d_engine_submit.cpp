@@ -223,10 +223,29 @@ void SubmitWin3DTintedEngineInstance(void* ArchAnchor, void* EngineInstance,
 
     // 0x00434431..0x004344b2: parameter 0 = the colour (type 4, each byte times the double
     // 1/255 of DAT_005c89c8, stored as floats), material +0x4c.
+    double const ByteToUnit = 0.00392156862745098; // DAT_005c89c8
+#ifdef FL_PORT
+    float C[4];
+    C[0] = static_cast<float>(static_cast<double>(ColorRgba[0]) * ByteToUnit);
+    C[1] = static_cast<float>(static_cast<double>(ColorRgba[1]) * ByteToUnit);
+    C[2] = static_cast<float>(static_cast<double>(ColorRgba[2]) * ByteToUnit);
+    C[3] = static_cast<float>(static_cast<double>(ColorRgba[3]) * ByteToUnit);
+#ifdef FREELANCER_WALK_MODE
+    C[3] *= BaseWalkGetInterfaceDrawOpacity();
+#endif
+    unsigned long ValueWords[5] = {};
+    ValueWords[0] = 4u;
+    for (int i = 0; i < 4; ++i)
+    {
+        unsigned int Bits = 0;
+        std::memcpy(&Bits, &C[i], sizeof(Bits));
+        ValueWords[1 + i] = Bits;
+    }
+    Material->SetParameterValue(0, ValueWords);
+#else
     alignas(4) unsigned char ValueBlob[4 + 16];
     *reinterpret_cast<unsigned long*>(ValueBlob) = 4u;
     float* const Floats = reinterpret_cast<float*>(ValueBlob + 4);
-    double const ByteToUnit = 0.00392156862745098; // DAT_005c89c8
     Floats[0] = static_cast<float>(static_cast<double>(ColorRgba[0]) * ByteToUnit);
     Floats[1] = static_cast<float>(static_cast<double>(ColorRgba[1]) * ByteToUnit);
     Floats[2] = static_cast<float>(static_cast<double>(ColorRgba[2]) * ByteToUnit);
@@ -235,6 +254,7 @@ void SubmitWin3DTintedEngineInstance(void* ArchAnchor, void* EngineInstance,
     Floats[3] *= BaseWalkGetInterfaceDrawOpacity();
 #endif
     Material->SetParameterValue(0, ValueBlob);
+#endif
 
     // 0x004344b5..0x0043456b: Scale != 1 (FCOMP 1.0 / TEST AH,0x44 / JNP: equal skips) scales a
     // local identity through DAT_00667e38 and passes it with Flags | 0x30; else no matrix.
@@ -308,10 +328,31 @@ int SubmitWin3DMaterialEngineInstance(void* Camera, void* EngineInstance, unsign
 
     // 0x00434071..0x0043413d: parameter 0 = the colour (type 4, each byte times the double
     // 1/255 of DAT_005c89c8, stored as floats), parameter 0xa = bParam10 (type 1).
+    double const ByteToUnit = 0.00392156862745098; // DAT_005c89c8
+#ifdef FL_PORT
+    float C[4];
+    C[0] = static_cast<float>(static_cast<double>(ColorRgba[0]) * ByteToUnit);
+    C[1] = static_cast<float>(static_cast<double>(ColorRgba[1]) * ByteToUnit);
+    C[2] = static_cast<float>(static_cast<double>(ColorRgba[2]) * ByteToUnit);
+    C[3] = static_cast<float>(static_cast<double>(ColorRgba[3]) * ByteToUnit);
+#ifdef FREELANCER_WALK_MODE
+    C[3] *= BaseWalkGetInterfaceDrawOpacity();
+#endif
+    unsigned long ColourWords[5] = {};
+    ColourWords[0] = 4u;
+    for (int i = 0; i < 4; ++i)
+    {
+        unsigned int Bits = 0;
+        std::memcpy(&Bits, &C[i], sizeof(Bits));
+        ColourWords[1 + i] = Bits;
+    }
+    Material->SetParameterValue(0, ColourWords);
+    unsigned long FlagWords[2] = { 1u, (bParam10 != 0) ? 1u : 0u };
+    Material->SetParameterValue(0xa, FlagWords);
+#else
     alignas(4) unsigned char ColourValue[4 + 16];
     *reinterpret_cast<unsigned long*>(ColourValue) = 4u;
     float* const Colour = reinterpret_cast<float*>(ColourValue + 4);
-    double const ByteToUnit = 0.00392156862745098; // DAT_005c89c8
     Colour[0] = static_cast<float>(static_cast<double>(ColorRgba[0]) * ByteToUnit);
     Colour[1] = static_cast<float>(static_cast<double>(ColorRgba[1]) * ByteToUnit);
     Colour[2] = static_cast<float>(static_cast<double>(ColorRgba[2]) * ByteToUnit);
@@ -325,6 +366,7 @@ int SubmitWin3DMaterialEngineInstance(void* Camera, void* EngineInstance, unsign
     *reinterpret_cast<unsigned long*>(FlagValue) = 1u;
     *reinterpret_cast<unsigned long*>(FlagValue + 4) = (bParam10 != 0) ? 1u : 0u;
     Material->SetParameterValue(0xa, FlagValue);
+#endif
 
     // 0x00434140..0x00434235: the flags, the optional scaled identity, IRenderer2 +0x1c.
     unsigned long SlotFlags = Flags | 0x100u;

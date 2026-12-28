@@ -11,6 +11,7 @@
 // import it, not define its members here (LNK2005 against Common.lib otherwise).
 #include "common_fuses.h"
 
+#include "client_cliobj.h"
 #include "client_gameobj.h"
 #include "client_objdb.h"
 #include "effect_base.h"          // EffectAlloc (FUN_004f79a0)
@@ -221,10 +222,10 @@ void CliEffectListInsert(void* ListOwnerPlus28, void const* Payload16)
     // (+0 allocator byte, +4 head, +8 count). No null tests: the head is read at 0x004fcea5 and
     // its Prev at 0x004fcea8 unconditionally -- the owner's constructor allocates the head
     // (FGameobjEffectListStorage).
-    unsigned char* ListBase = static_cast<unsigned char*>(ListOwnerPlus28);
-    int& CountRef = *reinterpret_cast<int*>(ListBase + 8);
+    FGameobjEffectListStorage* List = static_cast<FGameobjEffectListStorage*>(ListOwnerPlus28);
+    int& CountRef = List->Count;
 
-    FEffectListNode* Head = *reinterpret_cast<FEffectListNode**>(ListBase + 4);
+    FEffectListNode* Head = static_cast<FEffectListNode*>(List->Head);
     FEffectListNode* OldPrev = Head->Prev;
     FEffectListNode* Node =
         static_cast<FEffectListNode*>(::operator new(sizeof(FEffectListNode)));
@@ -313,8 +314,8 @@ unsigned char CliEffectListRemove(void* ListOwnerPlus28, void* Payload16)
     // FUN_004fcef0 — listing 004fcef0..004fd035. thiscall ECX = list base, arg = companion.
     // No test of the list, its head (0x004fcef0 MOV ECX,[ECX+4]; 0x004fcef8 MOV ESI,[ECX]) or
     // the companion (0x004fcf03 reads +8 once the list is non-empty). The node is not unlinked.
-    unsigned char* const ListBase = static_cast<unsigned char*>(ListOwnerPlus28);
-    FEffectListNode* const Head = *reinterpret_cast<FEffectListNode**>(ListBase + 4);
+    FGameobjEffectListStorage* const List = static_cast<FGameobjEffectListStorage*>(ListOwnerPlus28);
+    FEffectListNode* const Head = static_cast<FEffectListNode*>(List->Head);
 
     void** const Want = static_cast<void**>(Payload16);
     for (FEffectListNode* Cursor = Head->Next; Cursor != Head; Cursor = Cursor->Next)
@@ -354,9 +355,9 @@ void CliEffectListClear(void* ListOwnerPlus28, void* ArchFilter)
 {
     // FUN_004fd0d0 — listing 004fd0d0..004fd226. ECX = the list (+0 allocator byte, +4 head,
     // +8 count). No null tests: the head is always there (the owner's ctor allocates it).
-    unsigned char* const ListBase = static_cast<unsigned char*>(ListOwnerPlus28);
-    FEffectListNode* const Head = *reinterpret_cast<FEffectListNode**>(ListBase + 4);
-    int& CountRef = *reinterpret_cast<int*>(ListBase + 8);
+    FGameobjEffectListStorage* const List = static_cast<FGameobjEffectListStorage*>(ListOwnerPlus28);
+    FEffectListNode* const Head = static_cast<FEffectListNode*>(List->Head);
+    int& CountRef = List->Count;
 
     // Pass 1 (004fd0f0..004fd1db). With a filter, a node whose slot 0 is null or does not hold
     // the filter in its first dword is skipped (004fd0f4..004fd101). Every other node gets the
@@ -398,7 +399,7 @@ namespace
     FEffectListNode* EffectListInsertBefore(void* ListBase, FEffectListNode* Where,
                                             void const* Payload16)
     {
-        int& CountRef = *reinterpret_cast<int*>(static_cast<unsigned char*>(ListBase) + 8);
+        int& CountRef = static_cast<FGameobjEffectListStorage*>(ListBase)->Count;
         FEffectListNode* const Node =
             static_cast<FEffectListNode*>(::operator new(sizeof(FEffectListNode)));
         Node->Next = Where;
@@ -430,9 +431,10 @@ void CliEffectListDetachPart(void* ListOwnerPlus28, long PartIndex, FClientGameo
     // FUN_004fd230 (thiscall on the list, RET 8). Every effect node attached to PartIndex or
     // one of its descendants leaves this list: with NewOwner, one that is still alive moves to
     // the end of NewOwner's list; everything else is stopped and released.
-    unsigned char* const ListBase = static_cast<unsigned char*>(ListOwnerPlus28);
-    FEffectListNode* const* const HeadSlot = reinterpret_cast<FEffectListNode**>(ListBase + 4);
-    int& CountRef = *reinterpret_cast<int*>(ListBase + 8);
+    FGameobjEffectListStorage* const List = static_cast<FGameobjEffectListStorage*>(ListOwnerPlus28);
+    FEffectListNode* const HeadNode = static_cast<FEffectListNode*>(List->Head);
+    FEffectListNode* const* const HeadSlot = &HeadNode;
+    int& CountRef = List->Count;
 
     FEffectListNode* Next = (*HeadSlot)->Next;
     while (Next != *HeadSlot)
@@ -509,16 +511,16 @@ void CliEffectListDetachPart(void* ListOwnerPlus28, long PartIndex, FClientGameo
     }
 }
 
-void CliExplosionAttachLocalXform(void* ExplosionFx, int EngineIndex, FTransform const* LocalXform)
+void CliExplosionAttachLocalXform(void* ExplosionFx, intptr_t EngineIndex, FTransform const* LocalXform)
 {
     // FUN_005377c0 (thiscall on the game light, RET 8). No null test inside: all eight retail
     // call sites (0x0050314a, 0x005042c8, 0x0050442b, 0x005045e4, 0x0053f575, 0x005441c2,
     // 0x00545961, 0x005480fa) test the light (TEST/CMP ECX + JZ) before the CALL.
-    unsigned char* const Base = static_cast<unsigned char*>(ExplosionFx);
+    FGameLight* const Light = static_cast<FGameLight*>(ExplosionFx);
 
     // 0x005377d1: +0xec = the engine index; 0x005377d7..0x005377e4: REP MOVSD 0xc -> +0xf0.
-    *reinterpret_cast<int*>(Base + 0xec) = EngineIndex;
-    std::memcpy(Base + 0xf0, LocalXform, sizeof(FTransform));
+    Light->EngineIndex = EngineIndex;
+    std::memcpy(Light->LocalXform, LocalXform, sizeof(FTransform));
 
     // 0x005377e6..0x005377f1: DALib::Engine vt+0xa0 (GetInstanceTransform) on the index.
     float* const InstRaw =
@@ -531,7 +533,7 @@ void CliExplosionAttachLocalXform(void* ExplosionFx, int EngineIndex, FTransform
     // 0x0053780c..0x00537816: vt+0x1c MulTransform(temp, instance, +0xf0).
     FTransform World;
     G_GameLightMath->MulTransform(World, *reinterpret_cast<FTransform const*>(InstRaw),
-                                  *reinterpret_cast<FTransform const*>(Base + 0xf0));
+                                  *reinterpret_cast<FTransform const*>(Light->LocalXform));
 
     // 0x00537819..0x0053782f: the result copied to a second local, FUN_00410fe0(this, &copy)
     // -- the {Orient[9], Pos[3]} block is the FTransform's own layout.
@@ -540,9 +542,9 @@ void CliExplosionAttachLocalXform(void* ExplosionFx, int EngineIndex, FTransform
                             &Copy.Translation.X);
 
     // 0x00537835..0x00537845: +0x120/+0x124/+0x128 = 0.
-    *reinterpret_cast<float*>(Base + 0x120) = 0.0f;
-    *reinterpret_cast<float*>(Base + 0x124) = 0.0f;
-    *reinterpret_cast<float*>(Base + 0x128) = 0.0f;
+    Light->Field120 = 0.0f;
+    Light->Field124 = 0.0f;
+    Light->Field128 = 0.0f;
 }
 
 void CliBeamActivateEffects(FClientBeamGameobj* This, Vector const* LookDir,
@@ -612,7 +614,7 @@ void CliBeamActivateEffects(FClientBeamGameobj* This, Vector const* LookDir,
             }
 
             // 0x0053f52d..0x0053f532: get_index.
-            int const EngineIndex = static_cast<int>(This->get_index());
+            intptr_t const EngineIndex = static_cast<intptr_t>(This->get_index());
             FBeamEffect* const LiveBeam = static_cast<FBeamEffect*>(This->Companion[2]);
             // 0x0053f535..0x0053f54e: the beam (FUN_004f7d20) on this gameobj.
             if (LiveBeam != nullptr)
@@ -928,13 +930,24 @@ namespace
     // (0x00534c4e..0x00534c67).
     I3DMathEngine* G_FireLeadMath = nullptr;
 
+    inline unsigned char const* CompanionTailBase(Archetype::ICliObj const* Comp)
+    {
+        return reinterpret_cast<unsigned char const*>(Comp) +
+               (Archetype::CliObjBaseTailOffset() - 0x54u);
+    }
+
     CObject* ResolvePlayerShipObject()
     {
         void* const PlayerRw = GetPlayerObjRW();
         if (PlayerRw == nullptr || PlayerRw == reinterpret_cast<void*>(static_cast<intptr_t>(-0xc)))
             return nullptr;
+#ifdef FL_PORT
+        CObject* Nested =
+            static_cast<FClientGameobj*>(static_cast<IObjRW*>(PlayerRw))->GetObject();
+#else
         unsigned char* RwBytes = static_cast<unsigned char*>(PlayerRw);
         CObject* Nested = *reinterpret_cast<CObject**>(RwBytes + 0x10);
+#endif
         if (Nested == nullptr ||
             ((static_cast<unsigned>(Nested->ObjectClass) & 0x503u) != 0x503u))
             return nullptr;
@@ -948,7 +961,8 @@ namespace
         Archetype::Root* Root = Launch->Arch;
         if (Root->Companion == nullptr)
             return nullptr;
-        return reinterpret_cast<FCliGunFxCompanion*>(Root->Companion);
+        return reinterpret_cast<FCliGunFxCompanion*>(
+            const_cast<unsigned char*>(CompanionTailBase(Root->Companion)));
     }
 
     unsigned HostObjectId(FClientEquippedObj* Host)
@@ -1976,7 +1990,7 @@ bool FCliLauncherFx::Update(float Dt)
                 if (!SparksId.IsEmpty())
                 {
                     CliCreateEffectOneShot(FindEffectArch(&SparksId.Id), Host,
-                                           static_cast<int>(Part), &Local, Companion.Slots);
+                                           static_cast<intptr_t>(Part), &Local, Companion.Slots);
                 }
             }
         }
@@ -2072,7 +2086,7 @@ void FCliGunFx::notify(Event Code, void* Param)
         if (TurretVoice != nullptr)
         {
             ID_String const* const MotionSound = reinterpret_cast<ID_String const*>(
-                reinterpret_cast<unsigned char const*>(Equip->Arch->Companion) + 0x84);
+                CompanionTailBase(Equip->Arch->Companion) + 0x84);
             if (!MotionSound->IsEmpty())
                 UnloadClientSoundArch(MotionSound);
         }
@@ -2096,7 +2110,7 @@ bool FCliGunFx::Update(float Dt)
             if (Voice != nullptr)
             {
                 ID_String const* const MotionSound = reinterpret_cast<ID_String const*>(
-                    reinterpret_cast<unsigned char const*>(Equip->Arch->Companion) + 0x84);
+                    CompanionTailBase(Equip->Arch->Companion) + 0x84);
                 Voice->Start(LookupClientSoundArch(MotionSound), 0);
             }
         }
@@ -2134,70 +2148,107 @@ namespace
         // the equipment's root (vtable +0x84), the name, 0, 0 -- into +0x10.
         CELauncher* const Launch = Wrapper->LaunchEquip();
         Archetype::Launcher const* const LaunchArch =
-            static_cast<Archetype::Launcher const*>(Launch->EquipArch());
-        char const* const UseAnimation = LaunchArch->UseAnimation.Value;
-        if (UseAnimation[0] != '\0')
+            (Launch != nullptr) ? static_cast<Archetype::Launcher const*>(Launch->EquipArch())
+                                : nullptr;
+        char const* const UseAnimation =
+            (LaunchArch != nullptr) ? LaunchArch->UseAnimation.Value : nullptr;
+#ifdef FL_PORT
+        std::fprintf(stderr, "[LauncherFx] UseAnimation='%s' script=%ld root=%ld\n",
+                     UseAnimation != nullptr ? UseAnimation : "(null)",
+                     LaunchArch != nullptr ? LaunchArch->AnimIndex : -1L,
+                     Launch != nullptr ? Launch->GetRootIndex() : -1L);
+        std::fflush(stderr);
+#endif
+        if (UseAnimation != nullptr && UseAnimation[0] != '\0')
         {
             long const ScriptIndex = LaunchArch->AnimIndex;
             long const RootIndex = Launch->GetRootIndex();
-            Wrapper->AnimJointIndex.Value = static_cast<int>(DALib::Anim->PlayScript(
-                AsOpaqueDword(ScriptIndex), AsOpaqueDword(static_cast<int>(RootIndex)),
-                UseAnimation, nullptr, nullptr));
+            if (DALib::Anim != nullptr && ScriptIndex != -1)
+            {
+                Wrapper->AnimJointIndex.Value = static_cast<int>(DALib::Anim->PlayScript(
+                    AsOpaqueDword(ScriptIndex), AsOpaqueDword(RootIndex),
+                    UseAnimation, nullptr, nullptr));
+            }
         }
 
         // 0x0052c8cb..0x0052c91d: the launcher companion's dry_fire_sound (+0x80); non-empty ->
         // FUN_0042ae40 into +0x14, Acquired (slot 3, +0x0c) when found. Retail's companion
         // accessor null-tests Equip and its arch, but both were dereferenced at 0x0052c898.
-        unsigned char const* const LauncherComp =
-            reinterpret_cast<unsigned char const*>(Launch->Arch->Companion);
-        ID_String const* const DryFireSound =
-            reinterpret_cast<ID_String const*>(LauncherComp + 0x80);
-        if (!DryFireSound->IsEmpty())
+#ifdef FL_PORT
+        std::fprintf(stderr, "[LauncherFx] LauncherComp arch=%p comp=%p\n",
+                     (Launch != nullptr) ? static_cast<void*>(Launch->Arch) : nullptr,
+                     (Launch != nullptr && Launch->Arch != nullptr)
+                         ? static_cast<void*>(Launch->Arch->Companion)
+                         : nullptr);
+        std::fflush(stderr);
+#endif
+        if (Launch != nullptr && Launch->Arch != nullptr && Launch->Arch->Companion != nullptr)
         {
-            Wrapper->DryFireSoundArch = LookupClientSoundArch(DryFireSound);
-            if (Wrapper->DryFireSoundArch != nullptr)
-                AcquireClientSoundArch(Wrapper->DryFireSoundArch);
+            unsigned char const* const LauncherComp =
+                CompanionTailBase(Launch->Arch->Companion);
+            ID_String const* const DryFireSound =
+                reinterpret_cast<ID_String const*>(LauncherComp + 0x80);
+            if (!DryFireSound->IsEmpty())
+            {
+                Wrapper->DryFireSoundArch = LookupClientSoundArch(DryFireSound);
+                if (Wrapper->DryFireSoundArch != nullptr)
+                    AcquireClientSoundArch(Wrapper->DryFireSoundArch);
+            }
         }
 
         // 0x0052c920..0x0052c95c: the munition (CELauncher +0x4c) companion's one_shot_sound
         // (+0x5c) the same way into +0x18. The munition and its companion are not tested
         // (a null one would fault on +0x5c).
-        Archetype::Equipment* const Munition = Launch->Projectile;
-        unsigned char const* const MunitionComp =
-            reinterpret_cast<unsigned char const*>(Munition->Companion);
-        ID_String const* const OneShotSound =
-            reinterpret_cast<ID_String const*>(MunitionComp + 0x5c);
-        if (!OneShotSound->IsEmpty())
+        Archetype::Equipment* const Munition =
+            (Launch != nullptr) ? Launch->Projectile : nullptr;
+#ifdef FL_PORT
+        std::fprintf(stderr, "[LauncherFx] Munition=%p comp=%p\n",
+                     static_cast<void*>(Munition),
+                     (Munition != nullptr) ? static_cast<void*>(Munition->Companion) : nullptr);
+        std::fflush(stderr);
+#endif
+        if (Munition != nullptr && Munition->Companion != nullptr)
         {
-            Wrapper->OneShotSoundArch = LookupClientSoundArch(OneShotSound);
-            if (Wrapper->OneShotSoundArch != nullptr)
-                AcquireClientSoundArch(Wrapper->OneShotSoundArch);
-        }
-
-        // 0x0052c95f..0x0052c9d2: its const_effect (+0x58); non-empty -> FUN_0040f080 into
-        // +0x20, referenced (FUN_0040e960(1)) when found, else the FDUMP at line 0x51.
-        ID_String const* const ConstEffect =
-            reinterpret_cast<ID_String const*>(MunitionComp + 0x58);
-        if (!ConstEffect->IsEmpty())
-        {
-            Wrapper->ConstEffectArch = FindEffectArch(&ConstEffect->Id);
-            if (Wrapper->ConstEffectArch != nullptr)
+            unsigned char const* const MunitionComp =
+                CompanionTailBase(Munition->Companion);
+            ID_String const* const OneShotSound =
+                reinterpret_cast<ID_String const*>(MunitionComp + 0x5c);
+            if (!OneShotSound->IsEmpty())
             {
-                EffectArchAddRef(Wrapper->ConstEffectArch, 1);
+                Wrapper->OneShotSoundArch = LookupClientSoundArch(OneShotSound);
+                if (Wrapper->OneShotSoundArch != nullptr)
+                    AcquireClientSoundArch(Wrapper->OneShotSoundArch);
             }
-            else
+
+            // 0x0052c95f..0x0052c9d2: its const_effect (+0x58); non-empty -> FUN_0040f080 into
+            // +0x20, referenced (FUN_0040e960(1)) when found, else the FDUMP at line 0x51.
+            ID_String const* const ConstEffect =
+                reinterpret_cast<ID_String const*>(MunitionComp + 0x58);
+            if (!ConstEffect->IsEmpty())
             {
-                FDUMP(0x100001,
-                      "%s(%d) : *** ERROR: %s: [Effect] const_effect_name %s is missing from "
-                      "effects.ini.",
-                      "E:\\FL\\Scratch\\Source\\Client\\Space\\CliLauncher.cpp", 0x51,
-                      Munition->Nickname.get_string(), ConstEffect->get_string());
+                Wrapper->ConstEffectArch = FindEffectArch(&ConstEffect->Id);
+                if (Wrapper->ConstEffectArch != nullptr)
+                {
+                    EffectArchAddRef(Wrapper->ConstEffectArch, 1);
+                }
+                else
+                {
+                    FDUMP(0x100001,
+                          "%s(%d) : *** ERROR: %s: [Effect] const_effect_name %s is missing from "
+                          "effects.ini.",
+                          "E:\\FL\\Scratch\\Source\\Client\\Space\\CliLauncher.cpp", 0x51,
+                          Munition->Nickname.get_string(), ConstEffect->get_string());
+                }
             }
         }
 
         // 0x0052c9d5..0x0052ca18: the munition's explosion_arch (+0x24); non-empty ->
         // Archetype::GetExplosion into +0x24, referenced (FUN_00536100) when found.
-        if (!Munition->ExplosionArch.IsEmpty())
+#ifdef FL_PORT
+        std::fprintf(stderr, "[LauncherFx] Explosion\n");
+        std::fflush(stderr);
+#endif
+        if (Munition != nullptr && !Munition->ExplosionArch.IsEmpty())
         {
             Wrapper->MunitionExplosion = Archetype::GetExplosion(Munition->ExplosionArch);
             if (Wrapper->MunitionExplosion != nullptr)
@@ -2206,6 +2257,10 @@ namespace
 
         // 0x0052ca1b..0x0052ca33: FUN_0040f080(&DAT_00675448) into +0x2c, referenced
         // (FUN_0040e960(1)) when found.
+#ifdef FL_PORT
+        std::fprintf(stderr, "[LauncherFx] DefaultFx\n");
+        std::fflush(stderr);
+#endif
         Wrapper->DefaultEffectArch = FindEffectArch(&G_MultiSparks02Id);
         if (Wrapper->DefaultEffectArch != nullptr)
             EffectArchAddRef(Wrapper->DefaultEffectArch, 1);
@@ -2237,23 +2292,35 @@ FCliLauncherFx* CliGunEquipFxConstruct(CEquip* Equip, void* Host)
     Wrapper->TurretVoice = nullptr;
     // 0x0052d8b1..0x0052d8e5: the gun companion's turret sound (+0x84, companion not tested)
     // must be non-empty and DALib::Sound live.
-    ID_String const* const TurretSound = reinterpret_cast<ID_String const*>(
-        reinterpret_cast<unsigned char const*>(Wrapper->Equip->Arch->Companion) + 0x84);
-    if (!TurretSound->IsEmpty() && DALib::Sound != nullptr)
+#ifdef FL_PORT
+    std::fprintf(stderr, "[GunFx] TurretSound\n");
+    std::fflush(stderr);
+#endif
+    if (Wrapper->Equip != nullptr && Wrapper->Equip->Arch != nullptr &&
+        Wrapper->Equip->Arch->Companion != nullptr)
     {
-        // 0x0052d8fe: FUN_00427a10(&sound, 1) -- look up and Acquire; the result is not read.
-        PreloadClientSoundArch(TurretSound);
-        // 0x0052d903..0x0052d95b: operator new(0x64) + the inlined Source3D constructor
-        // (FUN_00429040(1), fields, vtable 005c9efc) into +0x40, not tested afterwards.
-        Wrapper->TurretVoice = static_cast<ISoundSource*>(CreateClientSoundSource3D());
-        // 0x0052d95e..0x0052d9de: looping (vtable +0x88 with 1), then posed (vtable +0x94) on
-        // the equipment's root (vtable +0x84) with an identity frame.
-        Wrapper->TurretVoice->SetLooping(1);
-        long const RootIndex = Wrapper->LaunchEquip()->GetRootIndex();
-        FTransform const Identity = IdentityTransform();
-        Wrapper->TurretVoice->SetPose(static_cast<int>(RootIndex),
-                                      reinterpret_cast<float const*>(&Identity));
+        ID_String const* const TurretSound = reinterpret_cast<ID_String const*>(
+            CompanionTailBase(Wrapper->Equip->Arch->Companion) + 0x84);
+        if (!TurretSound->IsEmpty() && DALib::Sound != nullptr)
+        {
+            // 0x0052d8fe: FUN_00427a10(&sound, 1) -- look up and Acquire; the result is not read.
+            PreloadClientSoundArch(TurretSound);
+            // 0x0052d903..0x0052d95b: operator new(0x64) + the inlined Source3D constructor
+            // (FUN_00429040(1), fields, vtable 005c9efc) into +0x40, not tested afterwards.
+            Wrapper->TurretVoice = static_cast<ISoundSource*>(CreateClientSoundSource3D());
+            // 0x0052d95e..0x0052d9de: looping (vtable +0x88 with 1), then posed (vtable +0x94) on
+            // the equipment's root (vtable +0x84) with an identity frame.
+            Wrapper->TurretVoice->SetLooping(1);
+            long const RootIndex = Wrapper->LaunchEquip()->GetRootIndex();
+            FTransform const Identity = IdentityTransform();
+            Wrapper->TurretVoice->SetPose(static_cast<intptr_t>(RootIndex),
+                                          reinterpret_cast<float const*>(&Identity));
+        }
     }
+#ifdef FL_PORT
+    std::fprintf(stderr, "[GunFx] done\n");
+    std::fflush(stderr);
+#endif
     return Wrapper;
 }
 

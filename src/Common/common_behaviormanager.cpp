@@ -23,6 +23,17 @@
                                   // get_closest_trailing_ship tail-calls into
 
 #include "common_misc.h" // SinglePlayer() -- UpdateBehaviorTick's docking-target probe
+#ifdef FL_PORT
+#include <cstdio>
+#ifdef __SWITCH__
+#include <switch.h>
+#define FL_BM_FLUSH() do { std::fflush(stderr); svcSleepThread(5000000ULL); } while (0)
+#else
+#define FL_BM_FLUSH() do { std::fflush(stderr); } while (0)
+#endif
+extern bool G_LogElapseSpaceOnce;
+#endif
+#include <cstdio>
 #include "common_newchar.h"
 #include "common_pub.h"
 #include "common_pathfind.h" // PathfindManager -- IBehaviorManager+0x0C
@@ -141,6 +152,10 @@ IBehaviorManager::IBehaviorManager(IObjRW* Owner)
 
     // .text:062d22cb-062d22de: bind the +0xF0 watcher to the owner's Watchable sub-object:
     // `EAX = Owner ? Owner+8 : 0; if (EAX != [EDI]) set_pointer(EAX)` == BaseWatcher::set.
+#ifdef FL_PORT
+    std::fprintf(stderr, "[BehavMgr] BaseWatcher::set Owner=%p\n", static_cast<void*>(Owner));
+    std::fflush(stderr);
+#endif
     reinterpret_cast<BaseWatcher*>(&WatchablePtr)->set(
         Owner != nullptr ? static_cast<Watchable const*>(Owner) : nullptr);
 
@@ -159,17 +174,33 @@ IBehaviorManager::IBehaviorManager(IObjRW* Owner)
 
     // .text:062d2327-062d2369: operator_new(0x580) + FUN_062db3b0(this) -> +0x0C.
     // PathfindManager's ctor queries the watched object without a null test, exactly as here.
+#ifdef FL_PORT
+    std::fprintf(stderr, "[BehavMgr] new PathfindManager\n");
+    std::fflush(stderr);
+#endif
     Pathfind = new PathfindManager(this);
 
     // .text:062d235f-062d239c: operator_new(0x195c) + FUN_062e6260 -> +0x08, then
     // FUN_062e6490(Owner, this).
+#ifdef FL_PORT
+    std::fprintf(stderr, "[BehavMgr] new SystemManager\n");
+    std::fflush(stderr);
+#endif
     Sys = new SystemManager();
+#ifdef FL_PORT
+    std::fprintf(stderr, "[BehavMgr] InitSystemManager\n");
+    std::fflush(stderr);
+#endif
     (void)InitSystemManager(Sys, Owner, this);
 
     // .text:062d23a1-062d23d4: build all 21 behaviours and bind each one. The call is
     // `table[i]->vtbl[1](Owner, this, Sys)` with no null test on the CREATE_BEHAVIOR result.
     for (int Index = 0; Index < 21; ++Index)
     {
+#ifdef FL_PORT
+        std::fprintf(stderr, "[BehavMgr] CREATE_BEHAVIOR[%d]\n", Index);
+        std::fflush(stderr);
+#endif
         BehaviorDispatchTable[Index] = CREATE_BEHAVIOR(Index);
         (void)BehaviorDispatchTable[Index]->SetContext(Owner, this, Sys);
     }
@@ -189,6 +220,10 @@ IBehaviorManager::IBehaviorManager(IObjRW* Owner)
     AttackOverridePeriod = 1.0f;                             // .text:062d2460-062d2466
 
     // .text:062d2442-062d2490: IObjInspect::is_player (slot 47, +0xBC) on the owner.
+#ifdef FL_PORT
+    std::fprintf(stderr, "[BehavMgr] is_player\n");
+    std::fflush(stderr);
+#endif
     if (Owner != nullptr && static_cast<IObjInspect*>(Owner)->is_player())
         Field120 = 0x13;
     else
@@ -214,6 +249,10 @@ IBehaviorManager::IBehaviorManager(IObjRW* Owner)
     InSightsTargetId = 0;
     TurnSensitivity = 0.75f;                                 // 0x3f400000
     ContentCbCreationType = 3;
+#ifdef FL_PORT
+    std::fprintf(stderr, "[BehavMgr] ctor done\n");
+    std::fflush(stderr);
+#endif
 }
 
 IBehaviorManager::~IBehaviorManager()
@@ -519,7 +558,10 @@ void IBehaviorManager::reset_current_behavior_direction()
     // 062d3b16-062d3b2c: no -1 test here, unlike every sibling -- with no current behavior
     // retail reads the dword at +0x170 (TickSuppressedFlag and its padding) as the entry.
     // Очень странно, but that is retail's read; only the loaded pointer is null-tested.
-    Behavior* const BehaviorObj = *(Behavior* const*)((char const*)BehaviorDispatchTable + CurrentBehaviorIndex * 4);
+    Behavior* const BehaviorObj =
+        (CurrentBehaviorIndex >= 0 && CurrentBehaviorIndex < 21)
+            ? BehaviorDispatchTable[CurrentBehaviorIndex]
+            : nullptr;
     if (BehaviorObj != nullptr)
     {
         Vector ZeroDir = {0.0f, 0.0f, 0.0f};
@@ -1230,7 +1272,7 @@ void IBehaviorManager::QueueNotification(IObjRW* Target, unsigned Extra, float D
         NotificationNode* Node = InsertNotificationNodeBefore(NotificationQueueHead);
         Node->Mode = 0;
         Node->WatcherA.set((Target != nullptr)
-            ? reinterpret_cast<Watchable const*>(reinterpret_cast<char const*>(Target) + 8)
+            ? reinterpret_cast<Watchable const*>(reinterpret_cast<char const*>(Target) + sizeof(void*) * 2)
             : nullptr);
         Node->WatcherB.set(nullptr);
         Node->Field1C = Extra;
@@ -1278,10 +1320,10 @@ void IBehaviorManager::InsertNotification(IObjRW* Target, unsigned Extra, float 
         // Common.dll.txt 214764-214781.
         Watchable const* SelfWatched = reinterpret_cast<Watchable const*>(WatchablePtr);
         bool SelfValid = (SelfWatched != nullptr)
-            && (reinterpret_cast<char const*>(SelfWatched) - 8 != nullptr);
+            && (reinterpret_cast<char const*>(SelfWatched) - sizeof(void*) * 2 != nullptr);
         Node->WatcherA.set(SelfValid ? SelfWatched : nullptr);
         Node->WatcherB.set((Target != nullptr)
-            ? reinterpret_cast<Watchable const*>(reinterpret_cast<char const*>(Target) + 8)
+            ? reinterpret_cast<Watchable const*>(reinterpret_cast<char const*>(Target) + sizeof(void*) * 2)
             : nullptr);
         Node->Field1C = Extra;      // 062d484f local_14
         Node->Timer = Duration;     // 062d4853 local_10
@@ -1339,7 +1381,7 @@ void IBehaviorManager::InsertNotification(IObjRW* Target, unsigned Extra, float 
             Watchable const* SelfWatched = reinterpret_cast<Watchable const*>(Mgr->WatchablePtr);
             IObjRW* Raw = (SelfWatched != nullptr)
                 ? reinterpret_cast<IObjRW*>(const_cast<char*>(
-                      reinterpret_cast<char const*>(SelfWatched) - 8))
+                      reinterpret_cast<char const*>(SelfWatched) - sizeof(void*) * 2))
                 : nullptr;
             Mgr->QueueNotification(Raw, 1, 0.0f);
         }
@@ -1368,7 +1410,7 @@ void IBehaviorManager::UpdateBehaviorTick(float Dt)
         return;
     if (WatchablePtr == nullptr)
         return;
-    if (reinterpret_cast<char*>(WatchablePtr) - 8 == nullptr)
+    if (reinterpret_cast<char*>(WatchablePtr) - sizeof(void*) * 2 == nullptr)
         return;
     // Sys is dereferenced unconditionally past this point, as in retail: the ctor always
     // builds it (FUN_062d2220 .text:062d235f-062d2399) and only the dtor clears it.
@@ -1387,6 +1429,9 @@ void IBehaviorManager::UpdateBehaviorTick(float Dt)
     Sys->Timers.bKeepCache = 1;
     FTimerTableKeepCacheScope const KeepCacheScope(&Sys->Timers);
 
+#ifdef FL_PORT
+    const bool bLog = G_LogElapseSpaceOnce;
+#endif
     UpdateNotificationQueue(Dt);
 
     if (StateGraph == nullptr)
@@ -1398,6 +1443,9 @@ void IBehaviorManager::UpdateBehaviorTick(float Dt)
     //   MOV ECX,[this+0x8]; PUSH Dt; CALL FUN_062e66c0        -- Sys's own per-tick Update
     //   MOV ECX,[this+0x8]+0x1364; CALL FUN_062ec6b0          -- SyncFormationLeader
     UpdateSystemManager(Sys, Dt);
+#ifdef FL_PORT
+    if (bLog) { std::fprintf(stderr, "[BehavTick] SyncFormationLeader\n"); FL_BM_FLUSH(); }
+#endif
     Sys->GunConvergenceStateBytes.SyncFormationLeader();
 
     // Common.dll.txt 211905-211911: bool query through Sys->ExternalIface's own
@@ -1410,6 +1458,9 @@ void IBehaviorManager::UpdateBehaviorTick(float Dt)
     // LAB_062d2cd7 hangs off `TEST byte ptr [ESI+0x1c8],0x1; JZ LAB_062d2cd7` -- the
     // attack-override timer AND the target branch after it. Until 2026-09-24 only the
     // timer was gated and the target branch was a TODO.
+#ifdef FL_PORT
+    if (bLog) { std::fprintf(stderr, "[BehavTick] AttackOverride\n"); FL_BM_FLUSH(); }
+#endif
     if ((Flags1c8 & 1) != 0)
     {
         // Wrap-around AttackOverrideTimer/Period pair (this+0xe0/+0xe4). Timer always
@@ -1424,18 +1475,30 @@ void IBehaviorManager::UpdateBehaviorTick(float Dt)
         {
             AttackOverrideTimer = static_cast<float>(std::fmod(static_cast<double>(AttackOverrideTimer),
                                                                static_cast<double>(AttackOverridePeriod)));
+#ifdef FL_PORT
+            if (bLog) { std::fprintf(stderr, "[BehavTick]   UpdateAttackTargetOverride\n"); FL_BM_FLUSH(); }
+#endif
             Sys->Targeting.UpdateAttackTargetOverride();
         }
 
         // LAB_062d2c0d-062d2c1f: FUN_062ed5a0 = TargetManager::GetTarget; null skips
         // straight to LAB_062d2cd7 (InSightsTargetId is NOT cleared on that path).
+#ifdef FL_PORT
+        if (bLog) { std::fprintf(stderr, "[BehavTick]   GetTarget\n"); FL_BM_FLUSH(); }
+#endif
         IObjRW* const Target = Sys->Targeting.GetTarget();
         if (Target != nullptr)
         {
             // 062d2c25-062d2c3f: FUN_062ed5e0 = GetSubTarget, pushed with Dt and Target to
             // FUN_062eb670 = Sys->GunGroups.RunFireControlTick, which reads only the Target
             // argument (the other two are unread).
+#ifdef FL_PORT
+            if (bLog) { std::fprintf(stderr, "[BehavTick]   GetSubTarget target=%p\n", (void*)Target); FL_BM_FLUSH(); }
+#endif
             (void)Sys->Targeting.GetSubTarget();
+#ifdef FL_PORT
+            if (bLog) { std::fprintf(stderr, "[BehavTick]   RunFireControlTick\n"); FL_BM_FLUSH(); }
+#endif
             Sys->GunGroups.RunFireControlTick(Target);
 
             // 062d2c44-062d2ccd: report the target to the content callback once it is in
@@ -1443,6 +1506,9 @@ void IBehaviorManager::UpdateBehaviorTick(float Dt)
             // FUN_062e5190 = IsAlignedAndOutsideHeadingCone(Sys+0x14fc, Target, -0.7f
             // [PUSH 0xbf333333]) and FUN_062e4500 = IsWithinInterceptRangeOfIface(Sys+0x14fc,
             // Target, 600.0f [DAT_063a034c = 0x44160000]). Any failed test zeroes +0xE8.
+#ifdef FL_PORT
+            if (bLog) { std::fprintf(stderr, "[BehavTick]   InSights\n"); FL_BM_FLUSH(); }
+#endif
             FAiTarget* const SelfRecord = &Sys->SelfTarget;
             bool bInSights = false;
             if (ContentCbPtr != nullptr
@@ -1473,6 +1539,9 @@ void IBehaviorManager::UpdateBehaviorTick(float Dt)
 
     // Common.dll.txt 211991-212002 (LAB_062d2cd7): if ExternalIface's own bool query was
     // false, run the gun-group scan + ready-hardpoint fire dispatch.
+#ifdef FL_PORT
+    if (bLog) { std::fprintf(stderr, "[BehavTick] AutoTurrets\n"); FL_BM_FLUSH(); }
+#endif
     if (!ExternalIfaceFlag)
     {
         // 062d2cdf-062d2cf7: FUN_062e9c50 = GunGroups.ScanAutoTurretTargets(Dt), then
@@ -1482,6 +1551,9 @@ void IBehaviorManager::UpdateBehaviorTick(float Dt)
     }
 
     // .text:062d2cfc-062d2d00: FUN_062dd760 = PathfindManager::Update(Dt) on +0x0C.
+#ifdef FL_PORT
+    if (bLog) { std::fprintf(stderr, "[BehavTick] Pathfind\n"); FL_BM_FLUSH(); }
+#endif
     Pathfind->Update(Dt);
 
     // Common.dll.txt 212006-212040 (.text:062d2d05-062d2d5b): WatchablePtr is re-read
@@ -1491,6 +1563,9 @@ void IBehaviorManager::UpdateBehaviorTick(float Dt)
     // AH,0x44 / JNP skips only on "equal", so NaN still dispatches -- `!=` does the same)
     // is re-dispatched through update_current_behavior_direction (item 71378). The
     // `WatchableQueryObj != nullptr` guard that stood here was ours; it is removed.
+#ifdef FL_PORT
+    if (bLog) { std::fprintf(stderr, "[BehavTick] Watchable\n"); FL_BM_FLUSH(); }
+#endif
     if (ObjRwFromWatchable(WatchablePtr)->is_player())
     {
         // 062d2d24-062d2d56: (x*x + y*y) + z*z stays on the x87 stack for the compare.
@@ -1551,6 +1626,9 @@ void IBehaviorManager::UpdateBehaviorTick(float Dt)
     //
     // bTimerAWrapped (retail's CL) and bReevaluate (retail's byte at
     // [ESP+0x13]) both start clear here and both get set by the wrap.
+#ifdef FL_PORT
+    if (bLog) { std::fprintf(stderr, "[BehavTick] DispatchTail cur=%d\n", CurrentBehaviorIndex); FL_BM_FLUSH(); }
+#endif
     bool bTimerAWrapped = false;
     bool bReevaluate = false;
     // .text:062d2dc3-062d2e0d: A's sum is FST'd to a local and to +0xd0 and stays on the x87
@@ -1932,6 +2010,9 @@ void IBehaviorManager::UpdateBehaviorTick(float Dt)
     // table entry (.text:062d333d) with no range or null test and always calls its
     // +0x20 slot at 062d337e; the port's former range/null guard is gone (this brace
     // is now a scope).
+#ifdef FL_PORT
+    if (bLog) { std::fprintf(stderr, "[BehavTick] Slot7/8 cur=%d\n", CurrentBehaviorIndex); FL_BM_FLUSH(); }
+#endif
     Behavior* const TickBehavior = BehaviorDispatchTable[CurrentBehaviorIndex];
     {
         if (BehaviorTimerB >= 0.2f || BehaviorDirty != 0 || bReevaluate)
@@ -1969,6 +2050,9 @@ void IBehaviorManager::UpdateBehaviorTick(float Dt)
         NotifyDirectiveCallbacks();
     }
     Field11c = -1;
+#ifdef FL_PORT
+    if (bLog) { std::fprintf(stderr, "[BehavTick] done\n"); FL_BM_FLUSH(); }
+#endif
 
     // LAB_062d33ec: KeepCacheScope's destructor releases the AI target list's keep-cache
     // flag on the way out.

@@ -8,6 +8,7 @@
 
 #include "player_behavior.h"
 
+#include "client_gameobj.h"
 #include "player_spawn.h"
 
 #include "common_cequip.h"
@@ -26,7 +27,7 @@ namespace
 {
     // 0x0051eac1 and every other camera in the file use the same eight: a BaseWatcher stores a
     // Watchable*, which is the IObjRW plus eight.
-    const int kWatchableOffset = 8;
+    static constexpr size_t kWatchableOffset = sizeof(void*) * 2;
 
     // .data:00673564. Retail keeps the clamped throttle here rather than on any object, and
     // FUN_004c7a00 both refreshes and returns it.
@@ -88,6 +89,13 @@ namespace
         if (ObjRW == nullptr || ObjRW == reinterpret_cast<void*>(-0xc))
             return nullptr;
 
+#ifdef FL_PORT
+        FClientGameobj* const Go = static_cast<FClientGameobj*>(static_cast<IObjRW*>(ObjRW));
+        CObject* const Obj = (Go != nullptr) ? Go->GetObject() : nullptr;
+        if (Obj == nullptr || (static_cast<unsigned>(Obj->ObjectClass) & 0x503u) != 0x503u)
+            return nullptr;
+        return static_cast<CEqObj*>(Obj);
+#else
         CEqObj* const EqObj =
             *reinterpret_cast<CEqObj**>(static_cast<unsigned char*>(ObjRW) + 0x10);
         if (EqObj == nullptr)
@@ -97,6 +105,7 @@ namespace
             return nullptr;
 
         return EqObj;
+#endif
     }
 
     // Shared tail of FUN_004c7b90 / FUN_004c7be0: the player's engine equipment, or null.
@@ -317,8 +326,7 @@ void UpdateMouseFlightDirection()
     bool bSuppressMouseFlight = false;
     if (ShipBehavior != nullptr)
     {
-        unsigned char const Opaque168 = reinterpret_cast<unsigned char const*>(ShipBehavior)[0x168];
-        bSuppressMouseFlight = (Opaque168 == 0);
+        bSuppressMouseFlight = (ShipBehavior->Opaque168[0] == 0);
     }
 
     // 0x004c7d33/0x004c7d47: the cinematic letterbox, or riding a tradelane, forces the reset path

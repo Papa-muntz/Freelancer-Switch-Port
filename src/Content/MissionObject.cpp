@@ -2900,6 +2900,11 @@ void FMissionObject::SpawnMissionShipGroup(FMissionShipGroup* Group)
         // 06f15fbb-06f160ab: the reputation handle of the block.
         if (Ship->bRandomName != 0)
         {
+#ifdef FL_PORT
+            std::fprintf(stderr, "[SpawnShip] random_name ship='%s' npc=0x%08x\n",
+                         Ship->Nickname.Data, Ship->NpcId.Id);
+            std::fflush(stderr);
+#endif
             // 06f15fd1-06f16048: the gender from the [NPC] voice's roles (1, then 2), else
             // from the faction (FUN_06f319b0).
             if (Npc->Voice == 0)
@@ -2922,6 +2927,11 @@ void FMissionObject::SpawnMissionShipGroup(FMissionShipGroup* Group)
             // bNamedLeader 0), the old handle released, a new one from the name (FUN_06f31910).
             FNpcNameRequest Request;
             BuildNpcName(Npc->Affiliation, &Request, &Name, false);
+#ifdef FL_PORT
+            std::fprintf(stderr, "[SpawnShip] BuildNpcName done m1=0x%x m2=0x%x\n",
+                         Name.First.MadLibId, Name.Second.MadLibId);
+            std::fflush(stderr);
+#endif
             if (Params->ReputationHandle != nullptr)
             {
                 Params->ReputationHandle->Release();
@@ -3170,6 +3180,11 @@ void FMissionObject::SpawnMissionShipGroup(FMissionShipGroup* Group)
         DockTarget = GetSolarId(&Group->ArrivalObj);
 
     // 06f168d6-06f1691d: TU58 FUN_06f73810 in the record's system, else in the player's.
+#ifdef FL_PORT
+    std::fprintf(stderr, "[SpawnShip] pre-CreateNpcShips blocks=%zu sys=%p dock=0x%x\n",
+                 Blocks.size(), static_cast<void*>(Group->System), DockTarget);
+    std::fflush(stderr);
+#endif
     if (Group->System != nullptr)
     {
         if (!bNoFormation)
@@ -3181,6 +3196,10 @@ void FMissionObject::SpawnMissionShipGroup(FMissionShipGroup* Group)
         if (PlayerSystem != nullptr && !bNoFormation)
             PlayerSystem->CreateNpcShips(&Blocks, DockTarget, nullptr);
     }
+#ifdef FL_PORT
+    std::fprintf(stderr, "[SpawnShip] post-CreateNpcShips\n");
+    std::fflush(stderr);
+#endif
     // 06f16922-06f1696f: the blocks destroyed (FUN_06ef8790 per node) and the head freed.
 }
 
@@ -3304,8 +3323,17 @@ bool FMissionObject::SpawnMissionSolarRecord(FMissionSolar* Solar)
     }
 
     // 06f16d25-06f16d36.
+#ifdef FL_PORT
+    std::fprintf(stderr, "[SpawnSolar] '%s' arch=0x%x base=0x%x\n",
+                 Info.Nickname, Info.SolarArchID, Info.DockingBaseId);
+    std::fflush(stderr);
+#endif
     if (pub::SpaceObj::CreateSolar(Solar->SpaceObjId, Info) != 0)
         return false;
+#ifdef FL_PORT
+    std::fprintf(stderr, "[SpawnSolar] '%s' CreateSolar done\n", Info.Nickname);
+    std::fflush(stderr);
+#endif
 
     // 06f16d3c-06f16da2: SetPersonalityParams with the "NOTHING" state graph, +0x10 / +0x14 = 0,
     // the record's pilot when it has one; SubmitState.

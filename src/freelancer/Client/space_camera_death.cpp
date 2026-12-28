@@ -9,6 +9,7 @@
 
 #include "space_camera_death.h"
 
+#include "common_cobject.h"
 #include "common_iface.h"   // IObjInspect -- the watched object's thiscall getters
 
 #include <math.h>
@@ -47,7 +48,7 @@ namespace
     // 0x005494cf: the CEqObj type mask the attach slot tests. Both bits must be set.
     const unsigned kEqObjShipTypeMask = 0x503;
 
-    const int kWatchableOffset = 8;
+    static constexpr size_t kWatchableOffset = sizeof(void*) * 2;
 
     // 0x005496bc..0x005496df / 0x00549723..0x00549748: an angle uniformly in [-Amplitude,
     // +Amplitude], spelled `frac * (hi - lo) + lo` with lo = -hi (a float, FST [ESP+0x18] /
@@ -157,6 +158,16 @@ void DeathCameraAttach(FDeathCamera* Cam, void* Object)
     //
     // The +0x218 field is not identified; it is tested for non-null and nothing more, so the
     // port tests it the same way rather than guessing what it means.
+#ifdef FL_PORT
+    IObjInspect* const InspectObj = static_cast<IObjInspect*>(Watchee);
+    CObject const* const Obj = (InspectObj != nullptr) ? InspectObj->cobject() : nullptr;
+    if (Obj != nullptr &&
+        (static_cast<unsigned>(Obj->ObjectClass) & kEqObjShipTypeMask) == kEqObjShipTypeMask)
+    {
+        Cam->MaxDriftSpeed = kDeathShipMaxDriftSpeed;
+        Cam->DriftDamping = kDeathDriftDamping;
+    }
+#else
     unsigned char* const EqObj = *reinterpret_cast<unsigned char**>(
         static_cast<unsigned char*>(Watchee) + 0x10);
     if (EqObj != nullptr)
@@ -169,6 +180,7 @@ void DeathCameraAttach(FDeathCamera* Cam, void* Object)
             Cam->DriftDamping = kDeathDriftDamping;
         }
     }
+#endif
 
     // 0x00549506: `MOV ECX,obj / CALL [EDX]` -- IObjInspect::get_position (slot 0, __thiscall).
     IObjInspect* const Inspect = static_cast<IObjInspect*>(Watchee);

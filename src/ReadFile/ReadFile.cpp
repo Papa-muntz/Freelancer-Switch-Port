@@ -1831,7 +1831,7 @@ namespace
             if (!IsValidFileSystemDescSize(FsDesc->Size) ||
                 std::strcmp(FsDesc->ComponentName, "FileSystem") != 0)
                 Result = GR_INTERFACE_UNSUPPORTED;
-            else if (FsDesc->Implementation != nullptr && std::strcmp(FsDesc->Implementation, "DOS") != 0)
+            else if (this == G_DosFactory && FsDesc->Implementation != nullptr && std::strcmp(FsDesc->Implementation, "DOS") != 0)
                 Result = GR_INTERFACE_UNSUPPORTED;
             // 06b744b3: only a null Path pointer is refused; "" resolves against the root.
             else if (FsDesc->Path == nullptr)
@@ -1911,6 +1911,18 @@ namespace
         {
             FFileSystemDesc* FsDesc = (FFileSystemDesc*)(Desc);
             char Resolved[0x105];
+#ifdef FL_PORT
+            const bool bIsAbsolute = FsDesc->Path != nullptr &&
+                (FsDesc->Path[0] == '/' ||
+                 std::strstr(FsDesc->Path, ":/") != nullptr ||
+                 std::strstr(FsDesc->Path, ":\\") != nullptr);
+            if (bIsAbsolute)
+            {
+                std::strncpy(Resolved, FsDesc->Path, 0x104);
+                Resolved[0x104] = '\0';
+            }
+            else
+#endif
             if (JoinRoot(RootPath, FsDesc->Path, Resolved, 0x104) == 0)
                 return GR_GENERIC;
 
@@ -2115,11 +2127,25 @@ namespace
                     bBuildPath = false;
                 if (bBuildPath)
                 {
-                    char DirPath[0x104] = {};
-                    char MadePath[0x104] = {};
-                    ParentFs->GetFileSysPath(DirPath, 0x104);
-                    _makepath(MadePath, nullptr, DirPath, FsDesc->Path, nullptr);
-                    _fullpath(FullPath, MadePath, 0x104);
+#ifdef FL_PORT
+                    const bool bIsAbsolute = FsDesc->Path != nullptr &&
+                        (FsDesc->Path[0] == '/' ||
+                         std::strstr(FsDesc->Path, ":/") != nullptr ||
+                         std::strstr(FsDesc->Path, ":\\") != nullptr);
+                    if (bIsAbsolute)
+                    {
+                        std::strncpy(FullPath, FsDesc->Path, sizeof(FullPath) - 1);
+                        FullPath[sizeof(FullPath) - 1] = '\0';
+                    }
+                    else
+#endif
+                    {
+                        char DirPath[0x104] = {};
+                        char MadePath[0x104] = {};
+                        ParentFs->GetFileSysPath(DirPath, 0x104);
+                        _makepath(MadePath, nullptr, DirPath, FsDesc->Path, nullptr);
+                        _fullpath(FullPath, MadePath, 0x104);
+                    }
                     if (_access(FullPath, 0) == -1)
                         Result = GR_GENERIC;
                     else

@@ -11,6 +11,7 @@
 #include "tradelane_fx.h"
 
 #include "cli_projectile_fx.h"
+#include "client_cliobj.h"
 #include "client_equip_fx.h"
 #include "client_objdb.h"
 #include "common_cequip.h"
@@ -92,14 +93,16 @@ namespace
 
     ID_String const* TlCompanionId(Archetype::ICliObj* Companion, unsigned Offset)
     {
-        return reinterpret_cast<ID_String const*>(reinterpret_cast<unsigned char*>(Companion) +
-                                                  Offset);
+        return reinterpret_cast<ID_String const*>(
+            reinterpret_cast<unsigned char const*>(Companion) +
+            (Archetype::CliObjBaseTailOffset() - 0x54u) + Offset);
     }
 
     float TlCompanionFloat(Archetype::ICliObj* Companion, unsigned Offset)
     {
-        return *reinterpret_cast<float const*>(reinterpret_cast<unsigned char*>(Companion) +
-                                               Offset);
+        return *reinterpret_cast<float const*>(
+            reinterpret_cast<unsigned char const*>(Companion) +
+            (Archetype::CliObjBaseTailOffset() - 0x54u) + Offset);
     }
 
     // FUN_0042a7e0 list node -- {Next, Prev, ship id}, 0xc bytes.
@@ -280,7 +283,7 @@ namespace
     // FUN_00514070 (thiscall on the factory, RET 0x14) -- an empty id gives false; else
     // FUN_00503070 on the same factory with FindEffectArch(Id).
     unsigned char TlCreateEffectFromId(FCliEffectFactory const* Factory, ID_String const* Id,
-                                       void* ListOwner, int EngineIndex, FTransform const* Xform,
+                                       void* ListOwner, intptr_t EngineIndex, FTransform const* Xform,
                                        void* CompanionOut)
     {
         if (Id->IsEmpty())
@@ -504,7 +507,7 @@ namespace
         }
         void* const Lane = TlShipCompanion(Ship, kTlShipFxBinder164);
         if (CreateEffectCompanionAlive(Lane) != 0)
-            CliEffectListRemove(reinterpret_cast<unsigned char*>(Ship) + 0x28, Lane);
+            CliEffectListRemove(&Ship->EffectList, Lane);
         TlShipClearFlags(Ship);
         TlShipRingPtr(Ship) = nullptr;
     }
@@ -636,7 +639,7 @@ namespace
         }
         void* const Lane = TlShipCompanion(Ship, kTlShipFxBinder164);
         if (CreateEffectCompanionAlive(Lane) != 0)
-            CliEffectListRemove(reinterpret_cast<unsigned char*>(Ship) + 0x28, Lane);
+            CliEffectListRemove(&Ship->EffectList, Lane);
         if (bPlayer && !TlCompanionId(Companion, kTlPlayerExit)->IsEmpty())
         {
             TlPlayerCameraOneShot(Ship, TlCompanionId(Companion, kTlPlayerExit));
@@ -671,7 +674,7 @@ namespace
         }
         void* const Lane = TlShipCompanion(Ship, kTlShipFxBinder164);
         if (CreateEffectCompanionAlive(Lane) != 0)
-            CliEffectListRemove(reinterpret_cast<unsigned char*>(Ship) + 0x28, Lane);
+            CliEffectListRemove(&Ship->EffectList, Lane);
         FClientSolarGameobj const* const ShipRingGo =
             static_cast<FClientSolarGameobj const*>(TlWatchedGameobj(TlShipRingPtr(Ship)));
         if (ShipRingGo->Field_0x1f0 != 0)
@@ -1102,7 +1105,7 @@ FTradeLaneRingRuntime* TradeLaneRingFindOrCreate(FClientGameobj* RingGameobj,
     Ring->bActive = 1;
     Watchable const* WatchTarget = nullptr;
     if (RingGameobj != nullptr)
-        WatchTarget = reinterpret_cast<Watchable const*>(reinterpret_cast<unsigned char*>(RingGameobj) + 8);
+        WatchTarget = reinterpret_cast<Watchable const*>(reinterpret_cast<unsigned char*>(RingGameobj) + sizeof(void*) * 2);
     Ring->RingWatcher.set(WatchTarget);
     Ring->SideKey = Side;
 
@@ -1425,7 +1428,7 @@ unsigned char TradeLaneSolarLaneSwitch(FClientGameobj* SolarGo, unsigned char bS
     // whose arch holds 0x28 (FUN_004fd0d0(0x28)); none left -> the lane one-shots again
     // (FUN_00516d10).
     if (*ShipCount != 0)
-        CliEffectListClear(reinterpret_cast<unsigned char*>(Wrapper->Host) + 0x28,
+        CliEffectListClear(&Wrapper->Host->EffectList,
                            reinterpret_cast<void*>(static_cast<std::uintptr_t>(0x28)));
     else
         CliTradeLaneEquipFxAttachLaneEffects(Wrapper);

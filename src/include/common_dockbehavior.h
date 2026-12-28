@@ -202,7 +202,7 @@ public:
                                  // BaseFollowerBehavior::OwnerContext@+0x14 -- both are populated by
                                  // the identical shared initializer FUN_062d2090 at the identical
                                  // offset (see item 1271 / the class comment above).
-    unsigned char Opaque18[0x20 - 0x18]; // +0x18, never touched by anything read this pass
+    unsigned char Opaque18[sizeof(void*) * 2]; // +0x18, never touched by anything read this pass
     void* Field20;                // +0x20. CONFIRMED (this pass, item 1277/LAB_062c3910) to be an
                                    // `IBehaviorManager*` -- that function calls
                                    // `IBehaviorManager::lock_maneuvers` on it BY LINKED SYMBOL NAME,

@@ -249,7 +249,7 @@ public:
     int ModeSelector0xc;       // +0x0c. Written by the GAP'd Engage() (=1) and SetModeFromFlags() (0/2/3).
     int UpdateResult10;        // +0x10. The GAP'd Update()'s own tri-state result.
     void* OwnerContextPtr14;   // +0x14. Set by SetContext() (Param1).
-    unsigned char Opaque18[0x1c - 0x18];
+    unsigned char Opaque18[sizeof(void*)];
     float DeltaTime1c;         // +0x1c. Zeroed by the shared FUN_062d20d0 reset effect inside the
                                 // GAP'd Engage(). Update() accumulates it into Field108 and copies
                                 // it into whichever of CachedPtr60/64 is driving, at that object's
