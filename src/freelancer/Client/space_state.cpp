@@ -403,8 +403,19 @@ bool SpaceApp::Init(int Param)
 #ifdef FL_PORT
     if (bOk)
     {
+        bool const bFp7 = (StarSysGetActiveSystemId() == CreateID("FP7_system"));
+        if (bFp7)
+        {
+            SetLetterboxTarget(1.0f, 3.0f);
+            UpdateLetterbox(nullptr, 1.0f);
+            SetClientMouseCursorDrawFlag(0);
+        }
+        bool const bCutscene = IsLetterboxVisible() || (GetLetterboxTarget() > 0.0f) || bFp7;
         flinput::SwitchInput::Instance().SetMode(flinput::InputMode::Flight);
-        if (!IsMouseFlightLocked())
+        flinput::SwitchInput::Instance().SetCutsceneLock(bCutscene);
+        if (!bCutscene && !IsMouseFlightLocked())
+            ToggleMouseFlightLock();
+        else if (bCutscene && IsMouseFlightLocked())
             ToggleMouseFlightLock();
     }
 #endif
@@ -425,6 +436,19 @@ void SpaceApp::Destroy()
 // Slot 14: LAB_0054b000.
 int SpaceApp::Update(float DeltaSeconds)
 {
+#ifdef FL_PORT
+    {
+        bool const bFp7 = (StarSysGetActiveSystemId() == CreateID("FP7_system"));
+        if (bFp7)
+        {
+            SetClientMouseCursorDrawFlag(0);
+        }
+        bool const bCutscene = IsLetterboxVisible() || (GetLetterboxTarget() > 0.0f) || bFp7;
+        flinput::SwitchInput::Instance().SetCutsceneLock(bCutscene);
+        if (bCutscene && IsMouseFlightLocked())
+            ToggleMouseFlightLock();
+    }
+#endif
     return UpdateSpaceState(this, DeltaSeconds);
 }
 

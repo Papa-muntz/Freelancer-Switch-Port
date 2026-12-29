@@ -503,7 +503,7 @@ void DockBehavior::RecomputeApproach()
         // pointer (062c3829 XOR ECX,ECX / MOV EDX,[ECX]) -- reproduced literally.
         Watchable const* const Watched2 = Watcher324.target();
         void const* const Obj2 = Watched2 != nullptr
-            ? static_cast<void const*>(reinterpret_cast<char const*>(Watched2) - 8)
+            ? static_cast<void const*>(reinterpret_cast<char const*>(Watched2) - sizeof(void*) * 2)
             : nullptr;
         SubObjectA.PublishTargetId(ObjInspectOf(Obj2)->get_id());
     }
@@ -565,7 +565,7 @@ void DockBehavior::RecomputeApproach()
         // owner->get_position() first, then the object's (both IObjInspect slot 0).
         Watchable const* const Watched3 = Watcher324.target();
         void const* const Obj3 = Watched3 != nullptr
-            ? static_cast<void const*>(reinterpret_cast<char const*>(Watched3) - 8)
+            ? static_cast<void const*>(reinterpret_cast<char const*>(Watched3) - sizeof(void*) * 2)
             : nullptr;
         Vector const& ThreatPos = ThreatObject->get_position();
         Vector const& WatchedPos = ObjInspectOf(Obj3)->get_position();
@@ -703,7 +703,7 @@ void DockBehavior::CancelOwnerRequest(int RequestType)
     {
         Watchable const* const Again = Watcher324.target();
         void const* const Obj = Again != nullptr
-            ? static_cast<void const*>(reinterpret_cast<char const*>(Again) - 8)
+            ? static_cast<void const*>(reinterpret_cast<char const*>(Again) - sizeof(void*) * 2)
             : nullptr;
         Id = ObjInspectOf(Obj)->get_id();
     }

@@ -199,6 +199,16 @@ unsigned char ParticleEffectCreateAlchemyNodes(FParticleEffect* This)
     unsigned long const Key = This->Vis->EffectCrc;
     GENRESULT const Hr = DALib::FxEffectLibrary->CreateEffect(
         This->FxNode, reinterpret_cast<void*>(Key), &This->FxEffect);
+#ifdef FL_PORT
+    if (This->Vis != nullptr && This->Vis->Nickname != nullptr &&
+        std::strstr(This->Vis->Nickname, "nomadtorpedo") != nullptr)
+    {
+        std::fprintf(stderr, "[TorpedoFx] nick='%s' crc=0x%lx hr=%d fx=%p\n",
+                     This->Vis->Nickname, Key, static_cast<int>(Hr),
+                     static_cast<void*>(This->FxEffect));
+        std::fflush(stderr);
+    }
+#endif
     if (Hr != GR_OK)
     {
         if (Hr == static_cast<GENRESULT>(-8))

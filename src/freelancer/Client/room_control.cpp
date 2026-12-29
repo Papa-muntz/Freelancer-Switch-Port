@@ -1553,6 +1553,10 @@ static void RoomControlRunStartScript(FRoomRuntime* Runtime, int CharacterKey, i
             break;
         }
     }
+    if (Character == nullptr)
+    {
+        return;
+    }
     StartCharacterBehaviorScript(Character, Runtime, Character->Placement,
                                  static_cast<unsigned>(BehaviorKey), nullptr, nullptr);
     static_cast<IServer*>(GetLocalServerInterface())

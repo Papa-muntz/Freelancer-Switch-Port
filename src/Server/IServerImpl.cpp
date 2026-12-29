@@ -1381,6 +1381,10 @@ void IServerImpl::SystemSwitchOutComplete(unsigned int ship_id, unsigned int ses
     }
 
     // PlayerLaunch — retail 0xfb20: complex launch sequence (~160 lines decompiled)
+#ifdef FL_PORT
+static unsigned int Server_GetFirstActiveControllerId();
+#endif
+
 void IServerImpl::PlayerLaunch(unsigned int ship_id, unsigned int session_id) {
 #ifdef FL_PORT
         std::fprintf(stderr, "[Server] PlayerLaunch sid=%u ship=%u\n", session_id, ship_id);
@@ -1631,6 +1635,7 @@ void IServerImpl::PlayerLaunch(unsigned int ship_id, unsigned int session_id) {
                 s_swTestAllySpawned = true;
                 unsigned int AllyId = 0;
                 pub::SpaceObj::ShipInfo AllyInfo{};
+                AllyInfo.ControllerId = Server_GetFirstActiveControllerId();
                 AllyInfo.SystemID = Sys->SystemInfo->NicknameId;
                 AllyInfo.ShipArchID = CreateID("li_fighter");
                 AllyInfo.Position = {350.0f, 30.0f, 700.0f};
@@ -3189,6 +3194,13 @@ struct FTimerNode {
 
 // Global controller lists (match retail addresses)
 static FControllerNode g_ControllerListSentinel = { &g_ControllerListSentinel, &g_ControllerListSentinel, nullptr, nullptr, 0, 0, 0, 0 };
+#ifdef FL_PORT
+static unsigned int Server_GetFirstActiveControllerId() {
+    return (g_ControllerListSentinel.Next != &g_ControllerListSentinel)
+               ? g_ControllerListSentinel.Next->FLID
+               : 0u;
+}
+#endif
 static FControllerNode g_DeferredListSentinel = { &g_DeferredListSentinel, &g_DeferredListSentinel, nullptr, nullptr, 0, 0, 0, 0 };
 // Retail DAT_06d8f628/62c/630: a std::list of POINTERS to active-list nodes (0xc-byte
 // list nodes, ctor 0x06d43560 / dtor 0x06d435a0). pub::Controller::Destroy only queues

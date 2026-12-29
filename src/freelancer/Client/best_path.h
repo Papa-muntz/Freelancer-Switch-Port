@@ -59,7 +59,8 @@ struct FBestPath
 };
 
 // DAT_0067294c.
-extern std::map<unsigned, FBestPath> G_BestPaths;
+std::map<unsigned, FBestPath>& GetBestPaths();
+#define G_BestPaths (GetBestPaths())
 
 // FUN_004c4fb0 (cdecl) -- the number of waypoints in the first route; 0 with no route or an
 // unallocated vector.

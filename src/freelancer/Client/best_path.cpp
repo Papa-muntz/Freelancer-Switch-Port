@@ -26,7 +26,11 @@
 #include <utility>
 
 // DAT_0067294c; static init LAB_004c3bd0 (FUN_004c59a0, the empty map), teardown LAB_004c3c00.
-std::map<unsigned, FBestPath> G_BestPaths;
+std::map<unsigned, FBestPath>& GetBestPaths()
+{
+    static std::map<unsigned, FBestPath> s_paths;
+    return s_paths;
+}
 
 namespace
 {

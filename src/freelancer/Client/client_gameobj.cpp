@@ -3700,10 +3700,6 @@ void FClientShipGameobj::Slot1d0()
 int FClientShipGameobj::set_throttle(float Throttle)
 {
     // LAB_00546640: CShip::set_throttle on the object narrowed by 0x503, no null test.
-#ifdef FL_PORT
-    std::fprintf(stderr, "[Ship] set_throttle(%.2f) this=%p\n", Throttle, static_cast<void*>(this));
-    std::fflush(stderr);
-#endif
     static_cast<CShip*>(NarrowObject(this, 0x503u))->set_throttle(Throttle);
     return 0;
 }

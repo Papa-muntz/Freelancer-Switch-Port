@@ -52,7 +52,8 @@ extern const CHAT_ID G_ChatIdGroupInvite;   // DAT_0066da34 {4, 1} -- the group 
 void ChatRegisterTextStyles();
 
 // DAT_0066d8e4 -- "Interface\NeuroNet\Chat\" (ChatInit assigns it).
-extern std::string G_ChatImageRoot;
+std::string& GetChatImageRoot();
+#define G_ChatImageRoot (GetChatImageRoot())
 
 // DAT_0066d3fc -- the chat input's current target. ChatInit and the disconnect resets set it to
 // G_ChatIdChannel1; ChatTextInputDisplay reads and writes it.

@@ -241,34 +241,40 @@ void VFS_NormalizePath(const char* inPath, char* outPath, size_t outSize) {
     outPath[outSize - 1] = '\0';
 }
 
-// AGENT-NOTE: VFS_ResolvePath checks StatExists before CaseCache(), does not cache negative lookups, and lacks a ":/" guard before prepending VfsRoot/romfs:/.
-// TODO(T-018): Check CaseCache() first (with negative caching) and guard against ":/" double-prefixing (see docs/ROADMAP.md).
 int VFS_ResolvePath(const char* inPath, char* outPath, size_t outSize) {
     if (!outPath || outSize == 0) return 0;
     outPath[0] = '\0';
     if (!inPath || !*inPath) return 0;
 
     std::string norm = NormalizeInternal(inPath);
-
-    // 1. Fast path: exact match on disk
-    if (StatExists(norm)) {
-        std::strncpy(outPath, norm.c_str(), outSize - 1);
-        outPath[outSize - 1] = '\0';
-        return 1;
-    }
-
     std::string lowerNorm = ToLowerAscii(norm);
 
-    // 2. Check cache
+    // 1. Check cache first (including negative entries stored as empty string)
     {
         std::lock_guard<std::mutex> lock(VfsMutex());
         auto& cache = CaseCache();
         auto it = cache.find(lowerNorm);
         if (it != cache.end()) {
+            if (it->second.empty()) {
+                std::strncpy(outPath, norm.c_str(), outSize - 1);
+                outPath[outSize - 1] = '\0';
+                return 0;
+            }
             std::strncpy(outPath, it->second.c_str(), outSize - 1);
             outPath[outSize - 1] = '\0';
             return 1;
         }
+    }
+
+    // 2. Fast path: exact match on disk
+    if (StatExists(norm)) {
+        {
+            std::lock_guard<std::mutex> lock(VfsMutex());
+            CaseCache()[lowerNorm] = norm;
+        }
+        std::strncpy(outPath, norm.c_str(), outSize - 1);
+        outPath[outSize - 1] = '\0';
+        return 1;
     }
 
     // 3. Try resolving relative/normalized path on disk
@@ -283,13 +289,15 @@ int VFS_ResolvePath(const char* inPath, char* outPath, size_t outSize) {
         return 1;
     }
 
+    const bool hasDevicePrefix = (norm.find(":/") != std::string::npos);
+
     // 4. If VFS root is configured (e.g. "sdmc:/switch/freelancer"), try under root
     std::string rootCopy;
     {
         std::lock_guard<std::mutex> lock(VfsMutex());
         rootCopy = VfsRoot();
     }
-    if (!rootCopy.empty() && norm[0] != '/') {
+    if (!rootCopy.empty() && norm[0] != '/' && !hasDevicePrefix) {
         std::string rooted = rootCopy + "/" + norm;
         if (ResolveCaseOnDisk(rooted, resolved)) {
             {
@@ -323,7 +331,7 @@ int VFS_ResolvePath(const char* inPath, char* outPath, size_t outSize) {
 
 #ifdef __SWITCH__
     // 5. Fallback to romfs:/ for embedded configuration files (DACOM.INI, Freelancer.ini, etc.)
-    if (norm.rfind("romfs:/", 0) != 0 && norm[0] != '/') {
+    if (norm.rfind("romfs:/", 0) != 0 && norm[0] != '/' && !hasDevicePrefix) {
         std::string cleanNorm = norm;
         while (cleanNorm.rfind("../", 0) == 0) {
             cleanNorm = cleanNorm.substr(3);
@@ -341,7 +349,11 @@ int VFS_ResolvePath(const char* inPath, char* outPath, size_t outSize) {
     }
 #endif
 
-    // Not found; still output normalized path
+    // Not found; cache negative lookup and output normalized path
+    {
+        std::lock_guard<std::mutex> lock(VfsMutex());
+        CaseCache()[lowerNorm] = "";
+    }
     std::strncpy(outPath, norm.c_str(), outSize - 1);
     outPath[outSize - 1] = '\0';
     return 0;

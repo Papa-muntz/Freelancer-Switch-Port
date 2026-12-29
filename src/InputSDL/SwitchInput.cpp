@@ -119,6 +119,7 @@ void SwitchInput::ResetAllInputs() {
 void SwitchInput::SetMode(InputMode mode) {
     mode_ = mode;
     flightFreeCursor_ = false;
+    cutsceneLocked_ = false;
     // Reset steering/button latches on mode transition to avoid stuck fire/clicks
     ResetAllInputs();
     if (mode_ == InputMode::Flight) {
@@ -126,6 +127,17 @@ void SwitchInput::SetMode(InputMode mode) {
         SetCursorPos(winW_ / 2, winH_ / 2);
     }
     std::fprintf(stderr, "[SwitchInput] Mode -> %s\n", mode_ == InputMode::Flight ? "Flight" : "Menu");
+}
+
+void SwitchInput::SetCutsceneLock(bool locked) {
+    if (cutsceneLocked_ == locked) return;
+    cutsceneLocked_ = locked;
+    if (locked) {
+        flightFreeCursor_ = false;
+        ResetAllInputs();
+        SetCursorPos(winW_ / 2, winH_ / 2);
+    }
+    std::fprintf(stderr, "[SwitchInput] CutsceneLock -> %d\n", locked ? 1 : 0);
 }
 
 float SwitchInput::ApplyDeadzone(int16_t rawAxis) const {
@@ -240,6 +252,7 @@ bool SwitchInput::ProcessSdlEvent(const SDL_Event& ev) {
 
     // --- Touchscreen (Nintendo Switch handheld mode & Menu UI) ---
     case SDL_FINGERDOWN: {
+        if (mode_ == InputMode::Flight && cutsceneLocked_) break;
         lastSource_ = InputSource::Touch;
         cursorVisible_ = false;
         touchActive_ = true;
@@ -257,6 +270,7 @@ bool SwitchInput::ProcessSdlEvent(const SDL_Event& ev) {
         break;
     }
     case SDL_FINGERMOTION: {
+        if (mode_ == InputMode::Flight && cutsceneLocked_) break;
         if (!touchActive_ || ev.tfinger.fingerId == activeFingerId_) {
             lastSource_ = InputSource::Touch;
             cursorVisible_ = false;
@@ -267,6 +281,7 @@ bool SwitchInput::ProcessSdlEvent(const SDL_Event& ev) {
         break;
     }
     case SDL_FINGERUP: {
+        if (mode_ == InputMode::Flight && cutsceneLocked_) break;
         if (touchActive_ && ev.tfinger.fingerId == activeFingerId_) {
             lastSource_ = InputSource::Touch;
             touchActive_ = false;
@@ -354,7 +369,7 @@ bool SwitchInput::ProcessSdlEvent(const SDL_Event& ev) {
             rawTriggerL_ = std::max(0.0f, static_cast<float>(ev.caxis.value) / 32767.0f);
             if (rawTriggerL_ > 0.35f)
                 lastSource_ = InputSource::Gamepad;
-            if (mode_ == InputMode::Flight && !flightFreeCursor_) {
+            if (mode_ == InputMode::Flight && !flightFreeCursor_ && !cutsceneLocked_) {
                 bool wasPressed = prev > 0.35f;
                 bool isPressed = rawTriggerL_ > 0.35f;
                 if (isPressed != wasPressed) {
@@ -369,7 +384,7 @@ bool SwitchInput::ProcessSdlEvent(const SDL_Event& ev) {
             rawTriggerR_ = std::max(0.0f, static_cast<float>(ev.caxis.value) / 32767.0f);
             if (rawTriggerR_ > 0.35f)
                 lastSource_ = InputSource::Gamepad;
-            if (mode_ == InputMode::Flight && !flightFreeCursor_) {
+            if (mode_ == InputMode::Flight && !flightFreeCursor_ && !cutsceneLocked_) {
                 bool wasPressed = prev > 0.35f;
                 bool isPressed = rawTriggerR_ > 0.35f;
                 if (isPressed != wasPressed) {
@@ -408,12 +423,26 @@ bool SwitchInput::ProcessSdlEvent(const SDL_Event& ev) {
                 PushPointerEvent({down ? PointerEvent::Type::ButtonDown : PointerEvent::Type::ButtonUp,
                                   cursorX_, cursorY_, 0, 0, 0, 1, InputSource::Gamepad});
             } else if (ev.cbutton.button == SDL_CONTROLLER_BUTTON_START) {
-                FL_InjectKeyEvent(VK_ESCAPE, down);
+                if (mode_ == InputMode::Flight) {
+                    if (down) InjectKeyTap(VK_F1);
+                } else {
+                    FL_InjectKeyEvent(VK_ESCAPE, down);
+                }
+            } else if (ev.cbutton.button == SDL_CONTROLLER_BUTTON_BACK && mode_ == InputMode::Flight && down) {
+                InjectKeyTap(VK_F6);
+            } else if (ev.cbutton.button == SDL_CONTROLLER_BUTTON_RIGHTSTICK && mode_ == InputMode::Flight && down) {
+                InjectKeyTap('R');
             } else if (ev.cbutton.button == SDL_CONTROLLER_BUTTON_LEFTSTICK && mode_ == InputMode::Flight && down) {
-                // Toggle Free Cursor <-> Flight mode
+                // Toggle Free Cursor <-> Flight mode and center cursor
                 flightFreeCursor_ = false;
-                InjectKeyTap(VK_SPACE);
+                rawLeftX_ = 0.0f;
+                rawLeftY_ = 0.0f;
+                flightStickWasActive_ = false;
+                accumDeltaX_ = 0;
+                accumDeltaY_ = 0;
+                lastSource_ = InputSource::Gamepad;
                 SetCursorPos(winW_ / 2, winH_ / 2);
+                InjectKeyTap(VK_SPACE);
             } else if (ev.cbutton.button == SDL_CONTROLLER_BUTTON_DPAD_UP) {
                 FL_InjectKeyEvent(VK_UP, down);
                 if (down) pendingMenuActions_ |= static_cast<uint32_t>(MenuAction::Up);
@@ -434,6 +463,13 @@ bool SwitchInput::ProcessSdlEvent(const SDL_Event& ev) {
                 pendingMenuActions_ |= static_cast<uint32_t>(MenuAction::PageNext);
                 accumWheel_ -= 120;
                 PushPointerEvent({PointerEvent::Type::Wheel, cursorX_, cursorY_, 0, 0, -120, 0, InputSource::Gamepad});
+            }
+        } else if (cutsceneLocked_) {
+            // During cutscenes (FP7 / letterbox), ignore flight actions except menu (F1) / skip (Esc)
+            if (ev.cbutton.button == SDL_CONTROLLER_BUTTON_START) {
+                if (down) InjectKeyTap(VK_F1);
+            } else if (ev.cbutton.button == SDL_CONTROLLER_BUTTON_B) {
+                FL_InjectKeyEvent(VK_ESCAPE, down);
             }
         } else {
             // Active Flight mode (Variant A)
@@ -474,9 +510,17 @@ bool SwitchInput::ProcessSdlEvent(const SDL_Event& ev) {
                 if (down) InjectKeyTap('G');
                 break;
             case SDL_CONTROLLER_BUTTON_LEFTSTICK:
-                // Toggle Flight <-> Free Cursor HUD mode
+                // Toggle Flight <-> Free Cursor HUD mode and center cursor
                 if (down) {
                     flightFreeCursor_ = true;
+                    rawLeftX_ = 0.0f;
+                    rawLeftY_ = 0.0f;
+                    flightStickWasActive_ = false;
+                    accumDeltaX_ = 0;
+                    accumDeltaY_ = 0;
+                    lastSource_ = InputSource::Gamepad;
+                    cursorVisible_ = true;
+                    SetCursorPos(winW_ / 2, winH_ / 2);
                     InjectKeyTap(VK_SPACE);
                 }
                 break;
@@ -497,8 +541,8 @@ bool SwitchInput::ProcessSdlEvent(const SDL_Event& ev) {
                 if (down) InjectKeyTap(VK_F6);
                 break;
             case SDL_CONTROLLER_BUTTON_START:
-                // Pause Menu (Esc)
-                FL_InjectKeyEvent(VK_ESCAPE, down);
+                // In-game menu (F1 = 112 in keymap.ini)
+                if (down) InjectKeyTap(VK_F1);
                 break;
             default:
                 break;
@@ -561,25 +605,16 @@ void SwitchInput::UpdateFrame(float dtSeconds) {
     // Drive virtual cursor in Menu / Free Cursor mode, or Variant A steering + throttle/strafe in Flight mode
     if (mode_ == InputMode::Menu || flightFreeCursor_) {
         if (std::fabs(rawLeftX_) > 0.0f || std::fabs(rawLeftY_) > 0.0f) {
-            float prevX = cursorFracX_;
-            float prevY = cursorFracY_;
-            cursorFracX_ = std::clamp(cursorFracX_ + rawLeftX_ * menuCursorSpeed_ * dtSeconds,
+            const float resScale = static_cast<float>(winW_) / 1280.0f;
+            cursorFracX_ = std::clamp(cursorFracX_ + rawLeftX_ * menuCursorSpeed_ * resScale * dtSeconds,
                                       0.0f, static_cast<float>(winW_ - 1));
-            cursorFracY_ = std::clamp(cursorFracY_ + rawLeftY_ * menuCursorSpeed_ * dtSeconds,
+            cursorFracY_ = std::clamp(cursorFracY_ + rawLeftY_ * menuCursorSpeed_ * resScale * dtSeconds,
                                       0.0f, static_cast<float>(winH_ - 1));
-            int32_t nx = static_cast<int32_t>(std::lround(cursorFracX_));
-            int32_t ny = static_cast<int32_t>(std::lround(cursorFracY_));
-            int32_t dx = nx - static_cast<int32_t>(std::lround(prevX));
-            int32_t dy = ny - static_cast<int32_t>(std::lround(prevY));
-            cursorX_ = nx;
-            cursorY_ = ny;
-            if (dx != 0 || dy != 0) {
-                accumDeltaX_ += dx;
-                accumDeltaY_ += dy;
-                PushPointerEvent({PointerEvent::Type::Move, cursorX_, cursorY_, dx, dy, 0, 0, InputSource::Gamepad});
-            }
+            cursorX_ = static_cast<int32_t>(std::lround(cursorFracX_));
+            cursorY_ = static_cast<int32_t>(std::lround(cursorFracY_));
+            lastSource_ = InputSource::Gamepad;
         }
-    } else {
+    } else if (!cutsceneLocked_) {
         // Flight mode Variant A:
         // Left Stick -> Pitch/Yaw steering around screen center (auto-return to center when released)
         const bool stickActive = (std::fabs(rawLeftX_) > 0.0f || std::fabs(rawLeftY_) > 0.0f);
@@ -587,24 +622,12 @@ void SwitchInput::UpdateFrame(float dtSeconds) {
             flightStickWasActive_ = true;
             int32_t tx = winW_ / 2 + static_cast<int32_t>(rawLeftX_ * (winW_ * 0.35f));
             int32_t ty = winH_ / 2 + static_cast<int32_t>(rawLeftY_ * (winH_ * 0.35f));
-            int32_t dx = tx - cursorX_;
-            int32_t dy = ty - cursorY_;
-            if (dx != 0 || dy != 0) {
-                accumDeltaX_ += dx;
-                accumDeltaY_ += dy;
-                SetCursorPos(tx, ty);
-                PushPointerEvent({PointerEvent::Type::Move, cursorX_, cursorY_, dx, dy, 0, 0, InputSource::Gamepad});
-            }
+            SetCursorPos(tx, ty);
+            lastSource_ = InputSource::Gamepad;
         } else if (flightStickWasActive_) {
             flightStickWasActive_ = false;
-            int32_t cx = winW_ / 2;
-            int32_t cy = winH_ / 2;
-            int32_t dx = cx - cursorX_;
-            int32_t dy = cy - cursorY_;
-            accumDeltaX_ += dx;
-            accumDeltaY_ += dy;
-            SetCursorPos(cx, cy);
-            PushPointerEvent({PointerEvent::Type::Move, cursorX_, cursorY_, dx, dy, 0, 0, InputSource::Gamepad});
+            SetCursorPos(winW_ / 2, winH_ / 2);
+            lastSource_ = InputSource::Gamepad;
         }
 
         // Right Stick (+ D-Pad Up/Down fallback) -> Throttle W/S and Strafe A/D

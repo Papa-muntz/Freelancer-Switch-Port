@@ -39,6 +39,9 @@ struct FTextureObj {
     uint32_t lockBpp = 4;
     bool lockActive = false;
     uint32_t glTex = 0;
+    int cachedWrapS = -1;
+    int cachedWrapT = -1;
+    bool filterSet = false;
     bool dirty = false;
     bool valid = true;
 };
@@ -247,11 +250,22 @@ private:
     uint32_t shaderProg_ = 0;
     uint32_t dynamicVbo_ = 0;
     uint32_t dynamicIbo_ = 0;
+    size_t dynamicVboCapacity_ = 0;
+    size_t dynamicIboCapacity_ = 0;
     uint32_t vao_ = 0;
     uint32_t whiteTex_ = 0;
     int uMvpLoc_ = -1;
     int uTexLoc_ = -1;
     int uDiffuseLoc_ = -1;
+    int uAlphaTestLoc_ = -1;
+    int uAlphaRefLoc_ = -1;
+    int uFogEnableLoc_ = -1;
+    int uFogColorLoc_ = -1;
+    int uFogStartLoc_ = -1;
+    int uFogEndLoc_ = -1;
+    int uTexTransformLoc_ = -1;
+    bool hasS3tc_ = false;
+    bool renderStateDirty_ = true;
 
     // Viewport & Window
     HWND hwnd_ = nullptr;

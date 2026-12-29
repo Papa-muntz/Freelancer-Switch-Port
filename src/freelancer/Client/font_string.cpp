@@ -47,7 +47,12 @@ unsigned NumberPackColor(unsigned char Alpha, unsigned Source);
 // (SETC at 0046d6f7, JNC at 00432263), value at +0x10. Built by XC thunk LAB_00413610
 // (FUN_004c5a10) and torn down by its atexit thunk LAB_00413640, which frees the tree nodes
 // only -- a face still referenced at exit is not deleted.
-std::map<uintptr_t, FNumberFace*> G_NumberFaceMap;
+static std::map<uintptr_t, FNumberFace*>& GetNumberFaceMap()
+{
+    static std::map<uintptr_t, FNumberFace*> s_map;
+    return s_map;
+}
+#define G_NumberFaceMap (GetNumberFaceMap())
 
 wchar_t* AllocWideBytes(unsigned ByteCount)
 {

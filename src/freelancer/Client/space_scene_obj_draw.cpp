@@ -2356,6 +2356,10 @@ unsigned* GameobjSubmitDrawRetail(FClientGameobj* Self, unsigned* OutLod, void* 
     }
     else
     {
+#ifdef FL_PORT
+        if (StarSysGetActiveSystemId() == CreateID("FP7_system"))
+            return;
+#endif
         float Scale = 0.0f;
         Archetype::CliObjGetArchLodGlobals(&Scale);
         if (!(static_cast<double>(Scale) <= 0.75))

@@ -375,6 +375,12 @@ int IVP_Ledge_Sweep_Evaluator::SearchContactTime(float Threshold,
         }
 
         Slot = Slot + StepCount;
+#ifdef FL_PORT
+        if (Slot < 0 || Slot >= 21)
+        {
+            return 0;
+        }
+#endif
 
         // :063695ae-:063695d2. FILD count / FMUL 0.005f / FADD local_4 on the
         // x87 stack, FST dword param_3, FCOMP 1.0f on the unrounded sum.
@@ -629,6 +635,12 @@ int IVP_Ledge_Sweep_Evaluator::SearchContactTimeFromContact(float Threshold, flo
         // bound rests entirely on Advance never exceeding the remaining
         // interval (both branches above are capped by Remaining).
         Slot = Slot + StepCount;
+#ifdef FL_PORT
+        if (Slot < 0 || Slot >= 21)
+        {
+            return 0;
+        }
+#endif
 
         IVP_Time SlotTime;
         SlotTime.time_base = WorkTimeBase;

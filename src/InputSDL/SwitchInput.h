@@ -87,6 +87,8 @@ public:
     void SetWindowSize(int width, int height);
     void SetMode(InputMode mode);
     InputMode GetMode() const { return mode_; }
+    void SetCutsceneLock(bool locked);
+    bool IsCutsceneLocked() const { return cutsceneLocked_; }
     InputSource GetLastSource() const { return lastSource_; }
 
     // Polls SDL_PollEvent() and updates per-frame state (call once per frame).
@@ -133,6 +135,7 @@ private:
 
     bool initialized_ = false;
     InputMode mode_ = InputMode::Menu;
+    bool cutsceneLocked_ = false;
     InputSource lastSource_ = InputSource::None;
     int winW_ = 1280;
     int winH_ = 720;
@@ -176,7 +179,7 @@ private:
     std::vector<_SDL_GameController*> controllers_;
 
     float deadzone_ = 0.15f;
-    float menuCursorSpeed_ = 700.0f;
+    float menuCursorSpeed_ = 900.0f;
     float flightSteerSpeed_ = 900.0f;
 };
 

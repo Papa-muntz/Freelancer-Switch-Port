@@ -1182,9 +1182,9 @@ FMeshArchetype::FMeshArchetype(const char* Name)
 // a view of it, and the FileSystem they came from, AddRef'd (FUN_065f9150).
 struct FMappedFileNode
 {
-    int Handle;         // +0x00 IFileSystem +0x7C, -1 none
+    intptr_t Handle;    // +0x00 IFileSystem +0x7C, -1 none
     unsigned long Size; // +0x04 IFileSystem +0x28
-    int Mapping;        // +0x08 IFileSystem +0x3C (h, 0, PAGE_READONLY, 0, 0, 0), -1 none
+    intptr_t Mapping;   // +0x08 IFileSystem +0x3C (h, 0, PAGE_READONLY, 0, 0, 0), -1 none
     void* View;         // +0x0C IFileSystem +0x40 (mapping, FILE_MAP_READ, 0, 0, 0)
     IFileSystem* Fs;    // +0x10
 };
@@ -1243,8 +1243,7 @@ static void OpenMappedFileNode(FMappedFileNode* Node, const char* NodeName)
     Node->Mapping = Node->Fs->CreateMapping((unsigned long)Node->Handle, 0, 2, 0, 0, 0);
     if (Node->Mapping == -1)
         return;
-    Node->View = (void*)((uintptr_t)((unsigned int)(
-        Node->Fs->MapFileView((unsigned long)Node->Mapping, 4, 0, 0, 0))));
+    Node->View = Node->Fs->MapFileView((unsigned long)Node->Mapping, 4, 0, 0, 0);
 }
 
 // FUN_065f8360 (thiscall RET 4: Fs): +0x10 = Fs, AddRef when non-null; Handle = -1, Size = 0,
@@ -1270,8 +1269,7 @@ static int MapFileNode(FMappedFileNode* Node, const char* NodeName, unsigned lon
     Node->Mapping = Node->Fs->CreateMapping((unsigned long)Node->Handle, 0, 2, 0, 0, 0);
     if (Node->Mapping == -1)
         return -6;
-    Node->View = (void*)((uintptr_t)((unsigned int)(
-        Node->Fs->MapFileView((unsigned long)Node->Mapping, 4, 0, 0, 0))));
+    Node->View = Node->Fs->MapFileView((unsigned long)Node->Mapping, 4, 0, 0, 0);
     if (Node->View != nullptr)
         return 0;
     return -1;
@@ -1286,7 +1284,7 @@ static bool LoadFaceGroups(FMeshArchetype* Arch, IFileSystem* Fs)
     int Count = 0;
     FFileSystemDesc CountDesc;
     FillFileDesc(&CountDesc, "Count");
-    const int CountHandle = Fs->OpenByDesc(&CountDesc);
+    const intptr_t CountHandle = Fs->OpenByDesc(&CountDesc);
     if (CountHandle != -1)
     {
         int Value = 0;
@@ -1379,7 +1377,7 @@ static bool LoadFaceGroups(FMeshArchetype* Arch, IFileSystem* Fs)
                         {
                             FFileSystemDesc FaceDesc;
                             FillFileDesc(&FaceDesc, "Face_indices");
-                            const int FaceHandle = Child->OpenByDesc(&FaceDesc);
+                            const intptr_t FaceHandle = Child->OpenByDesc(&FaceDesc);
                             if (FaceHandle != -1)
                             {
                                 const unsigned long FaceBytes =
@@ -1429,7 +1427,7 @@ static bool LoadGeometry(FMeshArchetype* Arch, IFileSystem* Fs)
 
     FFileSystemDesc Desc;
     FillFileDesc(&Desc, "Point_indices");
-    const int IndexHandle = Fs->OpenByDesc(&Desc);
+    const intptr_t IndexHandle = Fs->OpenByDesc(&Desc);
     if (IndexHandle != -1)
     {
         const unsigned long IndexBytes = Fs->GetSize((unsigned long)IndexHandle, 0);
@@ -1485,7 +1483,7 @@ static bool LoadGeometry(FMeshArchetype* Arch, IFileSystem* Fs)
     DropFileSystem(&PointNode.Fs);
 
     FillFileDesc(&Desc, "UV0_indices");
-    const int UvIndexHandle = Fs->OpenByDesc(&Desc);
+    const intptr_t UvIndexHandle = Fs->OpenByDesc(&Desc);
     if (UvIndexHandle != -1)
     {
         const unsigned long UvIndexBytes =
@@ -1501,7 +1499,7 @@ static bool LoadGeometry(FMeshArchetype* Arch, IFileSystem* Fs)
     }
 
     FillFileDesc(&Desc, "UV0");
-    const int UvHandle = Fs->OpenByDesc(&Desc);
+    const intptr_t UvHandle = Fs->OpenByDesc(&Desc);
     if (UvHandle != -1)
     {
         const unsigned long UvBytes = Fs->GetSize((unsigned long)UvHandle, 0);
@@ -1908,7 +1906,7 @@ static bool LoadSkeleton(FSkeleton* Skel, const char* Name, IFileSystem* Fs)
                 FFileSystemDesc BoneDesc;
                 FillFileDesc(&BoneDesc, "Bone to root");
                 bool bRead = false;
-                const int Handle = Child->OpenByDesc(&BoneDesc);
+                const intptr_t Handle = Child->OpenByDesc(&BoneDesc);
                 if (Handle != -1)
                 {
                     unsigned long Got = 0;
@@ -4985,9 +4983,16 @@ static bool ConnectInstanceParts(FDeformInstance* Instance, int* Parts, void* Ar
     Instance->UserAt18 = (IChannelSink*)Arg3;
     Instance->UserAt1C = Arg4;
     Instance->PartCount = Parts[0];
+#ifdef FL_PORT
+    const size_t HeaderBytes = sizeof(void*);
+    unsigned char* Block = new unsigned char[(size_t)Instance->PartCount * sizeof(FDeformPart) + HeaderBytes];
+    *reinterpret_cast<int*>(Block) = Instance->PartCount;
+    FDeformPart* Array = reinterpret_cast<FDeformPart*>(Block + HeaderBytes);
+#else
     int* Block = (int*)new unsigned char[(size_t)Instance->PartCount * sizeof(FDeformPart) + 4];
     *Block = Instance->PartCount;
     FDeformPart* Array = (FDeformPart*)(Block + 1);
+#endif
     int Index = 0;
     while (Index < Instance->PartCount)
     {
@@ -4996,7 +5001,12 @@ static bool ConnectInstanceParts(FDeformInstance* Instance, int* Parts, void* Ar
     }
     Instance->PartArray = Array;
 
+#ifdef FL_PORT
+    FDeformPartDesc* Descs = *reinterpret_cast<FDeformPartDesc**>(
+        reinterpret_cast<unsigned char*>(Parts) + sizeof(void*));
+#else
     FDeformPartDesc* Descs = *(FDeformPartDesc**)(Parts + 1);
+#endif
     int PartIndex = 0;
     while (PartIndex < Instance->PartCount)
     {
@@ -5030,10 +5040,18 @@ static bool ConnectInstanceParts(FDeformInstance* Instance, int* Parts, void* Ar
         }
 
         char BaseName[0x104];
-        std::strncpy(BaseName, std::strrchr(Path, '\\') + 1, 0x104);
+        const char* LastBack = std::strrchr(Path, '\\');
+        const char* LastFwd = std::strrchr(Path, '/');
+        const char* Slash = (LastBack && LastFwd) ? ((LastBack > LastFwd) ? LastBack : LastFwd)
+                                                  : (LastBack ? LastBack : LastFwd);
+        std::strncpy(BaseName, Slash ? (Slash + 1) : Path, sizeof(BaseName) - 1);
+        BaseName[sizeof(BaseName) - 1] = '\0';
         char* Dot = std::strchr(BaseName, '.');
-        Dot[0] = '\0';
-        Dot[1] = '\0';
+        if (Dot != nullptr)
+        {
+            Dot[0] = '\0';
+            Dot[1] = '\0';
+        }
         char SkelName[0x100];
         _snprintf(SkelName, 0x100, "skel_%s", BaseName);
 
@@ -5064,7 +5082,7 @@ static bool ConnectInstanceParts(FDeformInstance* Instance, int* Parts, void* Ar
                     unsigned int Wanted = 8;
                     FFileSystemDesc FractionDesc;
                     FillFileDesc(&FractionDesc, "Fractions");
-                    const int Handle = RootFs->OpenByDesc(&FractionDesc);
+                    const intptr_t Handle = RootFs->OpenByDesc(&FractionDesc);
                     if (Handle != -1)
                     {
                         const unsigned int Available =
@@ -5228,7 +5246,12 @@ static void TeardownInstance(FDeformInstance* Instance)
         void* Root = Instance->PartArray[0].Lod->BoneSlots[0].Instance;
         if (Root != G_InvalidEngineHandle)
             G_Engine->DestroyInstance(Root);
+#ifdef FL_PORT
+        int* Header = reinterpret_cast<int*>(
+            reinterpret_cast<unsigned char*>(Instance->PartArray) - sizeof(void*));
+#else
         int* Header = (int*)Instance->PartArray - 1;
+#endif
         int Index = *Header;
         while (Index > 0)
         {

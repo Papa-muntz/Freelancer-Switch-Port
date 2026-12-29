@@ -271,15 +271,27 @@ IVP_OV_Element::~IVP_OV_Element()
         hull_manager = nullptr;
     }
 
-    IVP_Environment* Env = real_object->environment; // :0635c0d0-:0635c0d3
+    if (real_object != nullptr)
+    {
+        IVP_Environment* Env = real_object->environment; // :0635c0d0-:0635c0d3
+        if (Env != nullptr)
+        {
+            // :0635c0d6-:0635c0d7 -- FUN_0634caf0(this=Env, param_1=real_object): every
+            // collision delegator's object_is_removed_from_collision_detection.
+            IVP_Environment_Notify_Vector12c_Slot4(Env, real_object);
 
-    // :0635c0d6-:0635c0d7 -- FUN_0634caf0(this=Env, param_1=real_object): every
-    // collision delegator's object_is_removed_from_collision_detection.
-    IVP_Environment_Notify_Vector12c_Slot4(Env, real_object);
-
-    // :0635c0dc-:0635c0e8 -- unlink from the spatial subdivision.
-    IVP_OV_Tree_Manager* Tree = Env->ov_tree_manager;
-    Tree->remove_ov_element(this);
+            // :0635c0dc-:0635c0e8 -- unlink from the spatial subdivision.
+            IVP_OV_Tree_Manager* Tree = Env->ov_tree_manager;
+            if (Tree != nullptr)
+            {
+                Tree->remove_ov_element(this);
+            }
+        }
+        if (real_object->ov_element == this)
+        {
+            real_object->ov_element = nullptr;
+        }
+    }
 
     // :0635c0ed-:0635c117 -- the collision vector's own inlined destructor,
     // byte-for-byte what IVP_U_Vector<T>::Clear() does.

@@ -101,8 +101,10 @@ void LeaveCriticalSection(CRITICAL_SECTION* lpCriticalSection) {
     static_cast<NativeCriticalSection*>(lpCriticalSection->native_mutex)->mutex.unlock();
 }
 
-// TODO(T-018): Move g_StartTime into timeGetTime() (Construct-On-First-Use) and unify epoch with GetTickCount() (see docs/ROADMAP.md).
-static const auto g_StartTime = std::chrono::steady_clock::now();
+static std::chrono::steady_clock::time_point& StartTimeEpoch() {
+    static std::chrono::steady_clock::time_point s_start = std::chrono::steady_clock::now();
+    return s_start;
+}
 
 BOOL QueryPerformanceCounter(LARGE_INTEGER* lpPerformanceCount) {
     if (!lpPerformanceCount) return FALSE;
@@ -120,7 +122,7 @@ BOOL QueryPerformanceFrequency(LARGE_INTEGER* lpFrequency) {
 
 DWORD timeGetTime(void) {
     auto now = std::chrono::steady_clock::now();
-    auto millis = std::chrono::duration_cast<std::chrono::milliseconds>(now - g_StartTime).count();
+    auto millis = std::chrono::duration_cast<std::chrono::milliseconds>(now - StartTimeEpoch()).count();
     return static_cast<DWORD>(millis);
 }
 

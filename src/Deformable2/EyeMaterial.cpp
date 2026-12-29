@@ -143,7 +143,7 @@ static GENRESULT MaterialFsReadDword(IFileSystem* Fs, const char* Key, unsigned 
     FFileSystemDesc Desc;
     FillFileDesc(&Desc, Key);
     bool bOk = false;
-    const int Handle = Fs->OpenByDesc(&Desc);
+    const intptr_t Handle = Fs->OpenByDesc(&Desc);
     if (Handle != -1)
     {
         unsigned long Data;
@@ -164,7 +164,7 @@ static GENRESULT MaterialFsReadFloat(IFileSystem* Fs, const char* Key, float* Ou
     FFileSystemDesc Desc;
     FillFileDesc(&Desc, Key);
     bool bOk = false;
-    const int Handle = Fs->OpenByDesc(&Desc);
+    const intptr_t Handle = Fs->OpenByDesc(&Desc);
     if (Handle != -1)
     {
         float Data;
@@ -187,7 +187,7 @@ static GENRESULT MaterialFsReadFloats(IFileSystem* Fs, const char* Key, unsigned
     FFileSystemDesc Desc;
     FillFileDesc(&Desc, Key);
     bool bOk = false;
-    const int Handle = Fs->OpenByDesc(&Desc);
+    const intptr_t Handle = Fs->OpenByDesc(&Desc);
     if (Handle != -1)
     {
         if (OutCount != nullptr)
@@ -211,7 +211,7 @@ static GENRESULT MaterialFsReadBlock(IFileSystem* Fs, const char* Key, unsigned 
     FFileSystemDesc Desc;
     FillFileDesc(&Desc, Key);
     bool bOk = false;
-    const int Handle = Fs->OpenByDesc(&Desc);
+    const intptr_t Handle = Fs->OpenByDesc(&Desc);
     if (Handle != -1)
     {
         if (Size == 0)
@@ -230,7 +230,7 @@ static GENRESULT MaterialFsReadBlock(IFileSystem* Fs, const char* Key, unsigned 
 }
 
 // IFileSystem::Write +0x18: (h, Src, Size, &Done, 0).
-static bool MaterialFsWrite(IFileSystem* Fs, int Handle, const void* Src, unsigned long Size)
+static bool MaterialFsWrite(IFileSystem* Fs, intptr_t Handle, const void* Src, unsigned long Size)
 {
     unsigned long Done;
     return Fs->Write((unsigned long)(Handle), Src, Size, &Done, nullptr) != 0 &&
@@ -243,7 +243,7 @@ static GENRESULT MaterialFsWriteDword(IFileSystem* Fs, const char* Key, const vo
     FFileSystemDesc Desc;
     FillMaterialWriteDesc(&Desc, Key);
     bool bOk = false;
-    const int Handle = Fs->OpenByDesc(&Desc);
+    const intptr_t Handle = Fs->OpenByDesc(&Desc);
     if (Handle != -1)
     {
         bOk = MaterialFsWrite(Fs, Handle, Src, 4);
@@ -259,7 +259,7 @@ static GENRESULT MaterialFsWriteFloats(IFileSystem* Fs, const char* Key, unsigne
     FFileSystemDesc Desc;
     FillMaterialWriteDesc(&Desc, Key);
     bool bOk = false;
-    const int Handle = Fs->OpenByDesc(&Desc);
+    const intptr_t Handle = Fs->OpenByDesc(&Desc);
     if (Handle != -1)
     {
         bOk = MaterialFsWrite(Fs, Handle, Src, Count * 4);
@@ -275,7 +275,7 @@ static GENRESULT MaterialFsWriteBlock(IFileSystem* Fs, const char* Key, unsigned
     FFileSystemDesc Desc;
     FillMaterialWriteDesc(&Desc, Key);
     bool bOk = false;
-    const int Handle = Fs->OpenByDesc(&Desc);
+    const intptr_t Handle = Fs->OpenByDesc(&Desc);
     if (Handle != -1)
     {
         bOk = MaterialFsWrite(Fs, Handle, Src, Size);

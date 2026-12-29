@@ -1967,7 +1967,7 @@ IVP_Environment* IVP_Environment_Construct(IVP_Environment* env,
     // ---- controller_manager (+0x90): 4 bytes holding `this` ----------------
     {
         IVP_Controller_Manager* const ControllerManager =
-            static_cast<IVP_Controller_Manager*>(::operator new(4)); // 0634c285
+            static_cast<IVP_Controller_Manager*>(::operator new(sizeof(IVP_Controller_Manager))); // 0634c285
         ControllerManager->environment = env;                         // 0634c291
         env->controller_manager = ControllerManager;                  // 0634c29e
     }

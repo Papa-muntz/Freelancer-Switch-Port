@@ -331,7 +331,7 @@ void UpdateMouseFlightDirection()
 
     // 0x004c7d33/0x004c7d47: the cinematic letterbox, or riding a tradelane, forces the reset path
     // below regardless of the byte above.
-    if (IsLetterboxVisible() ||
+    if (IsLetterboxVisible() || (GetLetterboxTarget() > 0.0f) ||
         (ShipEqObj != nullptr && static_cast<CShip*>(ShipEqObj)->is_using_tradelane()))
     {
         bSuppressMouseFlight = true;

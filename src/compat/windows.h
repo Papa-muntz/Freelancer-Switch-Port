@@ -1210,7 +1210,6 @@ inline BOOL GetUserNameA(LPSTR lpBuffer, LPDWORD pcbBuffer) {
     }
     return FALSE;
 }
-// TODO(T-018): Back Reg* stubs and fix GetTempPathA/MultiByteToWideChar/_swprintf (see docs/ROADMAP.md).
 inline LONG RegOpenKeyExA(HKEY, LPCSTR, DWORD, DWORD, HKEY* phkResult) {
     if (phkResult) *phkResult = nullptr;
     return 2; // ERROR_FILE_NOT_FOUND

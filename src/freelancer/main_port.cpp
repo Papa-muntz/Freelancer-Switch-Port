@@ -17,8 +17,16 @@
 #include <SDL.h>
 #endif
 
-static std::string g_switchAppDir = "sdmc:/switch/freelancer";
-static std::string g_switchLogPath = "sdmc:/switch/freelancer/fl_switch.log";
+static std::string& SwitchAppDir() {
+    static std::string s_dir = "sdmc:/switch/freelancer";
+    return s_dir;
+}
+static std::string& SwitchLogPath() {
+    static std::string s_path = "sdmc:/switch/freelancer/fl_switch.log";
+    return s_path;
+}
+#define g_switchAppDir (SwitchAppDir())
+#define g_switchLogPath (SwitchLogPath())
 static bool g_switchCleanExit = false;
 static int g_switchOrigStdoutFd = -1;
 static int g_switchOrigStderrFd = -1;

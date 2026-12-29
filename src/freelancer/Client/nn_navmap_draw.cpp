@@ -234,17 +234,19 @@ namespace
         float X;
         float Y;
         float Z;
-        unsigned long Diffuse;
+        unsigned int Diffuse;
     };
+    static_assert(sizeof(FNavMapColorVertex) == 16, "FNavMapColorVertex must be 16 bytes (FVF 0x42)");
     struct FNavMapTexVertex
     {
         float X;
         float Y;
         float Z;
-        unsigned long Diffuse;
+        unsigned int Diffuse;
         float U;
         float V;
     };
+    static_assert(sizeof(FNavMapTexVertex) == 24, "FNavMapTexVertex must be 24 bytes (FVF 0x142)");
 
     // The source descriptors (all dwords zeroed, then Flags 2, the streams and the FVF).
     FRpVertexSrcDesc MakeColorDesc(unsigned char const* Vertices, int Count)

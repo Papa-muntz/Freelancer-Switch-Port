@@ -15,15 +15,19 @@
 
 // VMeshData.cpp / VMeshLibrary.cpp of retail rendcomp.dll (06c2d330..06c2f4d3).
 
-// Mesh data indexed by CRC.
-static std::map<unsigned long, FVmeshData*> G_VmeshDataMap;
+// Mesh data indexed by CRC (Construct-On-First-Use).
+static std::map<unsigned long, FVmeshData*>& GetVmeshDataMap()
+{
+    static std::map<unsigned long, FVmeshData*> s_map;
+    return s_map;
+}
 
 // FUN_06c2e780: map[data->Crc] = data (an existing node keeps its key and gets the new value).
 static bool VMeshDataMapInsert(FVmeshData* Data)
 {
     if (Data == nullptr)
         return false;
-    G_VmeshDataMap[Data->Crc] = Data;
+    GetVmeshDataMap()[Data->Crc] = Data;
     return true;
 }
 
@@ -32,13 +36,14 @@ static void VMeshDataMapErase(FVmeshData* Data)
 {
     if (Data == nullptr)
         return;
-    G_VmeshDataMap.erase(Data->Crc);
+    GetVmeshDataMap().erase(Data->Crc);
 }
 
 FVmeshData* VMeshDataFind(const FVmeshKey* Key)
 {
-    std::map<unsigned long, FVmeshData*>::iterator It = G_VmeshDataMap.find(Key->Crc);
-    if (It == G_VmeshDataMap.end())
+    auto& map = GetVmeshDataMap();
+    std::map<unsigned long, FVmeshData*>::iterator It = map.find(Key->Crc);
+    if (It == map.end())
         return nullptr;
     return It->second;
 }

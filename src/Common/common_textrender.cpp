@@ -644,7 +644,12 @@ void __cdecl DeviceTRC::static_set_font(int Index, const FontDesc& Desc, float S
     RebuildRichTextStyleFonts(&mFont[Index * GSubEntriesPerFont], Desc, Scale);
 }
 
-static std::string GImageRoot;
+static std::string& GetImageRoot()
+{
+    static std::string s_root;
+    return s_root;
+}
+#define GImageRoot (GetImageRoot())
 
 void __cdecl DeviceTRC::set_image_root(const char* Path)
 {

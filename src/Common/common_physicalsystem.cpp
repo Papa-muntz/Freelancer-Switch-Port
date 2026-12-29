@@ -144,6 +144,11 @@ void PhysicalSystem::event_object_deleted(IVP_Environment_Object_Notify_Event* E
     if (Object == nullptr)
         return;
     MovingObjects.erase(Object);
+    if (Object->BodyPtr == Event->Object)
+    {
+        Object->BodyPtr = nullptr;
+        Object->PhysicsSystemId = 0;
+    }
 }
 
 // LAB_0628c5b0 (.text:0628c5b0..0628c65b): a null client is skipped, otherwise a unique

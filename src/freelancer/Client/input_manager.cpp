@@ -1098,20 +1098,21 @@ void MouseFrameUpdate()
         int const StartZ = G_CursorZ;
 
 #ifdef FL_PORT
-        bool bTouchMoved = false;
+        bool bDirectCursorMoved = false;
         {
             auto& sw = flinput::SwitchInput::Instance();
-            if (sw.GetLastSource() == flinput::InputSource::Touch)
+            const auto src = sw.GetLastSource();
+            if (src == flinput::InputSource::Touch || src == flinput::InputSource::Gamepad)
             {
                 (void)sw.ConsumeMouseDeltaX();
                 (void)sw.ConsumeMouseDeltaY();
-                int const TouchX = sw.GetCursorX();
-                int const TouchY = sw.GetCursorY();
-                if (TouchX != G_CursorX || TouchY != G_CursorY)
+                int const DirectX = sw.GetCursorX();
+                int const DirectY = sw.GetCursorY();
+                if (DirectX != G_CursorX || DirectY != G_CursorY)
                 {
-                    G_CursorX = TouchX;
-                    G_CursorY = TouchY;
-                    bTouchMoved = true;
+                    G_CursorX = DirectX;
+                    G_CursorY = DirectY;
+                    bDirectCursorMoved = true;
                     G_Mouse.bMoved = true;
                     QueueMoveEvent();
                     StartX = G_CursorX;
@@ -1154,7 +1155,7 @@ void MouseFrameUpdate()
 #endif
         {
 #ifdef FL_PORT
-            if (!bTouchMoved)
+            if (!bDirectCursorMoved)
                 G_Mouse.bMoved = false;
 #else
             G_Mouse.bMoved = false;

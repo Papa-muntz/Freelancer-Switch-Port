@@ -19,11 +19,12 @@ struct IRPDraw;
 // One vertex of the immediate batchers: position and diffuse, FVF 0x42, 0x10 bytes.
 struct FImmedVertex
 {
-    float X;             // +0x00
-    float Y;             // +0x04
-    float Z;             // +0x08
-    unsigned long Color; // +0x0c
+    float X;            // +0x00
+    float Y;            // +0x04
+    float Z;            // +0x08
+    unsigned int Color; // +0x0c
 };
+static_assert(sizeof(FImmedVertex) == 16, "FImmedVertex must be 16 bytes (FVF 0x42)");
 
 // The immediate line batchers DAT_0067dd90 (A, the wire controls' lines, drawn through the
 // Win3D camera's perspective) and DAT_0067dd68 (B, the HUD's 2D lines -- FUN_005a2970 sets its

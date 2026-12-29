@@ -178,7 +178,11 @@ RenderDisplayList G_ChatPrefixLostAffiliation;
 
 // std::string DAT_0066d8e4 -- assigned first thing in FUN_004690c0; ChatTextInputDisplay's
 // Draw (0x0045f521) builds "chat.txm" under it.
-std::string G_ChatImageRoot;
+std::string& GetChatImageRoot()
+{
+    static std::string s_root;
+    return s_root;
+}
 
 namespace
 {

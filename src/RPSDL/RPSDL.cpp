@@ -402,22 +402,38 @@ bool FRPSDL::InitGlResources() {
         "layout(location=1) in vec4 aColor;\n"
         "layout(location=2) in vec2 aUv;\n"
         "uniform mat4 uMVP;\n"
+        "uniform mat4 uTexTransform;\n"
         "out vec4 vColor;\n"
         "out vec2 vUv;\n"
+        "out float vFogDepth;\n"
         "void main() {\n"
         "    gl_Position = uMVP * vec4(aPos, 1.0);\n"
         "    vColor = aColor.bgra;\n"
-        "    vUv = aUv;\n"
+        "    vUv = (uTexTransform * vec4(aUv, 0.0, 1.0)).xy;\n"
+        "    vFogDepth = gl_Position.w;\n"
         "}\n";
     const char* fsSrc =
         "#version 330 core\n"
         "in vec4 vColor;\n"
         "in vec2 vUv;\n"
+        "in float vFogDepth;\n"
         "uniform sampler2D uTex;\n"
         "uniform vec4 uDiffuse;\n"
+        "uniform float uAlphaTest;\n"
+        "uniform float uAlphaRef;\n"
+        "uniform float uFogEnable;\n"
+        "uniform vec3 uFogColor;\n"
+        "uniform float uFogStart;\n"
+        "uniform float uFogEnd;\n"
         "out vec4 FragColor;\n"
         "void main() {\n"
-        "    FragColor = texture(uTex, vUv) * vColor * uDiffuse;\n"
+        "    vec4 col = texture(uTex, vUv) * vColor * uDiffuse;\n"
+        "    if (uAlphaTest > 0.5 && col.a < uAlphaRef) discard;\n"
+        "    if (uFogEnable > 0.5) {\n"
+        "        float f = clamp((uFogEnd - vFogDepth) / max(uFogEnd - uFogStart, 0.001), 0.0, 1.0);\n"
+        "        col.rgb = mix(uFogColor, col.rgb, f);\n"
+        "    }\n"
+        "    FragColor = col;\n"
         "}\n";
 #else
     const char* vsSrc =
@@ -425,21 +441,37 @@ bool FRPSDL::InitGlResources() {
         "attribute vec4 aColor;\n"
         "attribute vec2 aUv;\n"
         "uniform mat4 uMVP;\n"
+        "uniform mat4 uTexTransform;\n"
         "varying vec4 vColor;\n"
         "varying vec2 vUv;\n"
+        "varying float vFogDepth;\n"
         "void main() {\n"
         "    gl_Position = uMVP * vec4(aPos, 1.0);\n"
         "    vColor = aColor.bgra;\n"
-        "    vUv = aUv;\n"
+        "    vUv = (uTexTransform * vec4(aUv, 0.0, 1.0)).xy;\n"
+        "    vFogDepth = gl_Position.w;\n"
         "}\n";
     const char* fsSrc =
         "precision mediump float;\n"
         "varying vec4 vColor;\n"
         "varying vec2 vUv;\n"
+        "varying float vFogDepth;\n"
         "uniform sampler2D uTex;\n"
         "uniform vec4 uDiffuse;\n"
+        "uniform float uAlphaTest;\n"
+        "uniform float uAlphaRef;\n"
+        "uniform float uFogEnable;\n"
+        "uniform vec3 uFogColor;\n"
+        "uniform float uFogStart;\n"
+        "uniform float uFogEnd;\n"
         "void main() {\n"
-        "    gl_FragColor = texture2D(uTex, vUv) * vColor * uDiffuse;\n"
+        "    vec4 col = texture2D(uTex, vUv) * vColor * uDiffuse;\n"
+        "    if (uAlphaTest > 0.5 && col.a < uAlphaRef) discard;\n"
+        "    if (uFogEnable > 0.5) {\n"
+        "        float f = clamp((uFogEnd - vFogDepth) / max(uFogEnd - uFogStart, 0.001), 0.0, 1.0);\n"
+        "        col.rgb = mix(uFogColor, col.rgb, f);\n"
+        "    }\n"
+        "    gl_FragColor = col;\n"
         "}\n";
 #endif
 
@@ -471,6 +503,21 @@ bool FRPSDL::InitGlResources() {
     uMvpLoc_ = glGetUniformLocation(prog, "uMVP");
     uTexLoc_ = glGetUniformLocation(prog, "uTex");
     uDiffuseLoc_ = glGetUniformLocation(prog, "uDiffuse");
+    uAlphaTestLoc_ = glGetUniformLocation(prog, "uAlphaTest");
+    uAlphaRefLoc_ = glGetUniformLocation(prog, "uAlphaRef");
+    uFogEnableLoc_ = glGetUniformLocation(prog, "uFogEnable");
+    uFogColorLoc_ = glGetUniformLocation(prog, "uFogColor");
+    uFogStartLoc_ = glGetUniformLocation(prog, "uFogStart");
+    uFogEndLoc_ = glGetUniformLocation(prog, "uFogEnd");
+    uTexTransformLoc_ = glGetUniformLocation(prog, "uTexTransform");
+
+    const char* exts = reinterpret_cast<const char*>(glGetString(GL_EXTENSIONS));
+    hasS3tc_ = (exts != nullptr) &&
+               (std::strstr(exts, "GL_EXT_texture_compression_s3tc") != nullptr ||
+                std::strstr(exts, "GL_EXT_texture_compression_dxt1") != nullptr);
+    dynamicVboCapacity_ = 0;
+    dynamicIboCapacity_ = 0;
+    renderStateDirty_ = true;
 
 #if defined(__APPLE__)
     glGenVertexArrays(1, &vao_);
@@ -1093,8 +1140,11 @@ GENRESULT DACOM_API FRPSDL::ResetRenderStatesToDefaults() {
     renderStates_[D3DRS_ZENABLE] = 1;
     renderStates_[D3DRS_ZFUNC] = 4; // D3DCMP_LESSEQUAL
     renderStates_[D3DRS_ZWRITEENABLE] = 1;
-    renderStates_[D3DRS_CULLMODE] = 2; // CCW
+    renderStates_[D3DRS_CULLMODE] = 3; // D3DCULL_CCW
     renderStates_[D3DRS_ALPHABLENDENABLE] = 0;
+    renderStates_[D3DRS_ALPHATESTENABLE] = 0;
+    renderStates_[D3DRS_ALPHAREF] = 0;
+    renderStates_[D3DRS_FOGENABLE] = 0;
     renderStates_[D3DRS_SRCBLEND] = 5; // SRCALPHA
     renderStates_[D3DRS_DESTBLEND] = 6; // INVSRCALPHA
     renderStates_[D3DRS_LIGHTING] = 1;
@@ -1103,7 +1153,9 @@ GENRESULT DACOM_API FRPSDL::ResetRenderStatesToDefaults() {
     for (int i = 0; i < 8; ++i) {
         texStageStates_[i].clear();
         stageTextures_[i] = nullptr;
+        SetIdentity4x4(texTransform_[i]);
     }
+    renderStateDirty_ = true;
     ApplyGlRenderStates();
     return GR_OK;
 }
@@ -1160,12 +1212,32 @@ void FRPSDL::ApplyGlRenderStates() {
     } else {
         glDisable(GL_BLEND);
     }
+
+    switch (getRs(D3DRS_CULLMODE, 3)) {
+    case 1: // D3DCULL_NONE
+        glDisable(GL_CULL_FACE);
+        break;
+    case 2: // D3DCULL_CW (back-facing under GL's default CCW front face)
+        glEnable(GL_CULL_FACE);
+        glCullFace(GL_BACK);
+        break;
+    case 3: // D3DCULL_CCW (front-facing under GL's default CCW front face)
+    default:
+        glEnable(GL_CULL_FACE);
+        glCullFace(GL_FRONT);
+        break;
+    }
+    renderStateDirty_ = false;
 #endif
 }
 
 GENRESULT DACOM_API FRPSDL::SetRenderState(D3DRENDERSTATETYPE State, int Value) {
-    renderStates_[State] = static_cast<unsigned int>(Value);
-    ApplyGlRenderStates();
+    auto it = renderStates_.find(State);
+    const unsigned int uv = static_cast<unsigned int>(Value);
+    if (it == renderStates_.end() || it->second != uv) {
+        renderStates_[State] = uv;
+        renderStateDirty_ = true;
+    }
     return GR_OK;
 }
 
@@ -1240,7 +1312,9 @@ void FRPSDL::DrawGl(D3DPRIMITIVETYPE type,
 
 #if defined(RPSDL_HAVE_OPENGL)
     if (!glContext_ || !shaderProg_) return;
-    ApplyGlRenderStates();
+    if (renderStateDirty_) {
+        ApplyGlRenderStates();
+    }
     glUseProgram(shaderProg_);
 
     float mvp[16]{};
@@ -1278,6 +1352,45 @@ void FRPSDL::DrawGl(D3DPRIMITIVETYPE type,
                         material_.Diffuse.b, material_.Diffuse.a);
         }
     }
+    auto getRsDraw = [this](unsigned int key, unsigned int defVal) -> unsigned int {
+        auto it = renderStates_.find(key);
+        return (it != renderStates_.end()) ? it->second : defVal;
+    };
+    if (uAlphaTestLoc_ >= 0) {
+        const bool alphaTest = (getRsDraw(D3DRS_ALPHATESTENABLE, 0) != 0);
+        glUniform1f(uAlphaTestLoc_, alphaTest ? 1.0f : 0.0f);
+        if (uAlphaRefLoc_ >= 0) {
+            const float ref = static_cast<float>(getRsDraw(D3DRS_ALPHAREF, 0) & 0xFFu) / 255.0f;
+            glUniform1f(uAlphaRefLoc_, ref);
+        }
+    }
+    if (uFogEnableLoc_ >= 0) {
+        const bool fogOn = (getRsDraw(D3DRS_FOGENABLE, 0) != 0);
+        glUniform1f(uFogEnableLoc_, fogOn ? 1.0f : 0.0f);
+        if (fogOn) {
+            const uint32_t fc = getRsDraw(D3DRS_FOGCOLOR, 0);
+            if (uFogColorLoc_ >= 0) {
+                glUniform3f(uFogColorLoc_,
+                            static_cast<float>((fc >> 16) & 0xFFu) / 255.0f,
+                            static_cast<float>((fc >> 8) & 0xFFu) / 255.0f,
+                            static_cast<float>(fc & 0xFFu) / 255.0f);
+            }
+            const uint32_t fsBits = getRsDraw(D3DRS_FOGSTART, 0);
+            const uint32_t feBits = getRsDraw(D3DRS_FOGEND, 0x3f800000u);
+            float fStart = 0.0f, fEnd = 1.0f;
+            std::memcpy(&fStart, &fsBits, sizeof(float));
+            std::memcpy(&fEnd, &feBits, sizeof(float));
+            if (uFogStartLoc_ >= 0) glUniform1f(uFogStartLoc_, fStart);
+            if (uFogEndLoc_ >= 0) glUniform1f(uFogEndLoc_, fEnd);
+        }
+    }
+    if (uTexTransformLoc_ >= 0) {
+        float tt[16]{};
+        for (int r = 0; r < 4; ++r)
+            for (int c = 0; c < 4; ++c)
+                tt[c * 4 + r] = texTransform_[0][r * 4 + c];
+        glUniformMatrix4fv(uTexTransformLoc_, 1, GL_FALSE, tt);
+    }
 
     GLuint texId = whiteTex_;
     auto tss0Op = texStageStates_[0].find(1u); // D3DTSS_COLOROP (1 == D3DTOP_DISABLE)
@@ -1297,14 +1410,23 @@ void FRPSDL::DrawGl(D3DPRIMITIVETYPE type,
             const GLint wrapT = (isNpot || (addrV != texStageStates_[0].end() && addrV->second == 3u))
                                     ? GL_CLAMP_TO_EDGE
                                     : GL_REPEAT;
-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, wrapS);
-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, wrapT);
-            // TODO(T-017): Upload S3TC/16-bit formats natively via GL_EXT_texture_compression_s3tc, free t->rgba after upload, and cache GL states/wrap params (see docs/ROADMAP.md).
+            if (t->cachedWrapS != wrapS) {
+                glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, wrapS);
+                t->cachedWrapS = wrapS;
+            }
+            if (t->cachedWrapT != wrapT) {
+                glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, wrapT);
+                t->cachedWrapT = wrapT;
+            }
             if (t->dirty && !t->rgba.empty()) {
-                glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-                glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+                if (!t->filterSet) {
+                    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+                    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+                    t->filterSet = true;
+                }
                 glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, t->width, t->height, 0,
                              GL_RGBA, GL_UNSIGNED_BYTE, t->rgba.data());
+                std::vector<uint8_t>().swap(t->rgba);
                 t->dirty = false;
             }
             texId = t->glTex;
@@ -1318,8 +1440,8 @@ void FRPSDL::DrawGl(D3DPRIMITIVETYPE type,
     GLuint vboToBind = vbGlHandle ? vbGlHandle : dynamicVbo_;
     glBindBuffer(GL_ARRAY_BUFFER, vboToBind);
     if (!vbGlHandle && vbPtr && vbCount > 0) {
-        glBufferData(GL_ARRAY_BUFFER, static_cast<GLsizeiptr>((startVertex + vbCount) * stride),
-                     vbPtr, GL_STREAM_DRAW);
+        const size_t needBytes = static_cast<size_t>(startVertex + vbCount) * stride;
+        glBufferData(GL_ARRAY_BUFFER, static_cast<GLsizeiptr>(needBytes), vbPtr, GL_STREAM_DRAW);
     }
 
     size_t baseOffset = static_cast<size_t>(startVertex) * stride;
@@ -1353,9 +1475,8 @@ void FRPSDL::DrawGl(D3DPRIMITIVETYPE type,
         GLuint iboToBind = ibGlHandle ? ibGlHandle : dynamicIbo_;
         glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, iboToBind);
         if (!ibGlHandle && ibPtr && indexCount > 0) {
-            glBufferData(GL_ELEMENT_ARRAY_BUFFER,
-                         static_cast<GLsizeiptr>((startIndex + indexCount) * sizeof(uint16_t)),
-                         ibPtr, GL_STREAM_DRAW);
+            const size_t needBytes = static_cast<size_t>(startIndex + indexCount) * sizeof(uint16_t);
+            glBufferData(GL_ELEMENT_ARRAY_BUFFER, static_cast<GLsizeiptr>(needBytes), ibPtr, GL_STREAM_DRAW);
         }
         glDrawElements(mode, static_cast<GLsizei>(indexCount), GL_UNSIGNED_SHORT,
                        reinterpret_cast<const void*>(static_cast<size_t>(startIndex) * sizeof(uint16_t)));

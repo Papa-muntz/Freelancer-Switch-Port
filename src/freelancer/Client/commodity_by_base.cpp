@@ -39,9 +39,24 @@
 #include <wchar.h>
 #include <windows.h>
 
-std::vector<FCommodityByBaseRow> G_CommodityByBaseRows;
-std::map<unsigned, std::wstring> G_CommodityByBaseBaseNames;
-std::map<unsigned, std::wstring> G_CommodityByBaseSystemNames;
+static std::vector<FCommodityByBaseRow>& GetCommodityByBaseRows()
+{
+    static std::vector<FCommodityByBaseRow> s_rows;
+    return s_rows;
+}
+static std::map<unsigned, std::wstring>& GetCommodityByBaseBaseNames()
+{
+    static std::map<unsigned, std::wstring> s_names;
+    return s_names;
+}
+static std::map<unsigned, std::wstring>& GetCommodityByBaseSystemNames()
+{
+    static std::map<unsigned, std::wstring> s_names;
+    return s_names;
+}
+#define G_CommodityByBaseRows (GetCommodityByBaseRows())
+#define G_CommodityByBaseBaseNames (GetCommodityByBaseBaseNames())
+#define G_CommodityByBaseSystemNames (GetCommodityByBaseSystemNames())
 
 // Retail DAT_0066dacc -- WINFACTORY<NN_CommodityByBase> static (LAB_0046ed70 -> FUN_00470720;
 // Create FUN_00470790; atexit LAB_0046ed90 -> FUN_00579380).
