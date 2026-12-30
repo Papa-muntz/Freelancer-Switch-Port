@@ -1378,6 +1378,29 @@ CCharacterSet::CharacterInfo* CLoginMgr::FindAutoSaveCharacter()
     return nullptr;
 }
 
+CCharacterSet::CharacterInfo* CLoginMgr::FindLatestSaveCharacter()
+{
+    CCharacterSet::CharacterInfo* Best = nullptr;
+    unsigned long long BestTs = 0;
+    MetaNode<CCharacterSet::CharacterInfo>* Node = nullptr;
+    while (Characters.traverse(Node, true))
+    {
+        CCharacterSet::CharacterInfo* const Info = Node->Data;
+        if (Info == nullptr || Info->bIsRestart != 0)
+            continue;
+        unsigned long long const Ts =
+            (static_cast<unsigned long long>(Info->TimestampHigh) << 32) |
+            static_cast<unsigned long long>(Info->TimestampLow);
+        if (Best == nullptr || Ts > BestTs ||
+            (Ts == BestTs && Info->bIsAutoSave != 0 && Best->bIsAutoSave == 0))
+        {
+            Best = Info;
+            BestTs = Ts;
+        }
+    }
+    return Best;
+}
+
 // .text:005aade0.
 bool CLoginMgr::ReloadFactions()
 {

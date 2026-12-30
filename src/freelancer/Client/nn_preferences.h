@@ -221,6 +221,11 @@ public:
     int ModeCount;                                  // +0x950
     int CycleIndex[kPrefVideoModeCount];            // +0x954
     unsigned char bBigVram;         // +0x97c
+#ifdef FL_PORT
+    NnTextControl* SwitchBadgeTexts[15];   // "1".."15" callout badge labels
+    NnTextControl* SwitchButtonLabels[6];  // "A", "B", "X", "Y", "+", "-" on Joy-Con
+    NnTextControl* SwitchLegendTexts[15];  // 15 Russian control descriptions (2 columns)
+#endif
 
 private:
     // FUN_004abdf0 (RET 4) -- hide / show the current page's row widgets.
@@ -293,6 +298,9 @@ private:
     // The "+0x848 = 1, cancel enabled, reload keylist, refill" block inlined at 0x004ac6e7 /
     // 0x004ac801 / 0x004acc1d / 0x004ad7ac.
     void MarkKeyMapDirtyAndReload();
+#ifdef FL_PORT
+    void DrawSwitchControlsDiagram() const;
+#endif
 };
 
 #ifndef FL_PORT

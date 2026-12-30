@@ -5,8 +5,12 @@
 
 ---
 
-## Текущий прогресс (`v0.5.38`)
+## Текущий прогресс (`v0.5.116`)
 
+- **Улучшения запуска и меню (`v0.5.116`):**
+  - `loading_screen.cpp` + `engine_init.cpp` + `dataconfig_progress.cpp` + `client_state.cpp`: отключён `D3DRS_CULLMODE` (а также `D3DRS_ALPHATESTENABLE`, `D3DRS_FOGENABLE` и `D3DTSS_TEXTURETRANSFORMFLAGS`) в `DrawPortLoadingOverlay()` — исправлено отсечение панели/полосы загрузки под `Win3DSetOrtho2D()`; поправлен `SplashPath` под `DALib::Data` (без `../Data/`) и локализованы все подписи загрузки на русский (`StepCount` выровнен по `95` записям `[Data]` в `bin/freelancer.ini`).
+  - `bin/icon.jpg` + `src/freelancer/CMakeLists.txt`: сгенерирована квадратная иконка `256×256` baseline JPEG с логотипом **Freelancer** из `startupscreen_1280.tga` и вшита в `freelancer.nro` через `elf2nro --icon=...`; `FL_SWITCH_VERSION` поднята до `0.5.116`.
+  - `login_mgr.*` + `menu_enter_state.cpp` + `type_select.cpp`: добавлен `FindLatestSaveCharacter()` (по 64-битной метке `FILETIME`, исключая `Restart.fl`) и 5-я кнопка **«Продолжить»** (`0x1a`) в главном меню Switch — загружает самое свежее сохранение или отображается неактивной (`bUsePalette = 0`), если сохранений нет.
 - **LP64-фиксы для New Game (до `v0.5.38`):**
   - Исправлены 21 баг переполнения кучи/inline-буфера в `IVP` (включая `IVP_OV_Element`), `star_sphere`, `cli_nebula`, `scroll_control`, `engine_light`, `common_sysmgr_timertable`, `nn_mission_vendor`, `nn_news`, `nn_navmap_panels`; расширены `ConnectionIndex`/`EngineIndex`/`AnimIndex` до `long`; добавлены `CliObjBaseTailOffset()` / `CliEQThrusterHpOffset()`. Временный трекер `--wrap=malloc` удалён.
   - В `v0.5.24`–`v0.5.38`:
@@ -22,7 +26,10 @@
   - `menu_enter_state.cpp` + `type_select.cpp`: 3 кнопки в главном меню Switch (**Новая игра**, **Загрузить игру**, **Настройки**) и вывод версии `v0.5.24` в правом нижнем углу.
   - `common_rdlio.cpp`: добавлен лёгкий RDLX XML-парсер в `XMLReader::read_buffer` под `#ifdef FL_PORT` (фикс сырого `loc="center"/>` на кнопке «Главное меню»).
   - `SwitchInput.*` + `input_manager.cpp`: скрытие стрелки курсора при касании сенсора и появление только от стика; перенос синхронизации тач-координат до `ReadBuffered()` и удаление двойного прибавления дельты (`accumDeltaX_/Y_`).
-- **Следующие шаги:** проверить `v0.5.24` на Switch (Hor+, `v0.5.24` в углу, кнопка «Главное меню», нажатие с первого раза и вход в «Новую игру» / космос), решить состав пунктов «Настроек», затем перейти к оставшимся задачам этапа 4 (`T-017`, `T-018`, `T-019`).
+- **Следующие шаги:** проверить `v0.5.116` на Switch (переработанные «Настройки»: вкладки **ОБЩИЕ**, **УПРАВЛЕНИЕ** со схемой Joy-Con, **АУДИО**, **ГЛАВНОЕ МЕНЮ**; сложность `0..3` и чувствительность стика), затем перейти к оставшимся задачам этапа 4.
+- **Переработка экрана настроек (`v0.5.116`):**
+  - `nn_preferences.h` / `nn_preferences.cpp`: под `#ifdef FL_PORT` скрыты вкладки **Производительность** (графика всегда 100% через `SeedGraphicsDefaults()`) и **Авторы**; вкладка **Управление** заменена на векторную голографическую схему Nintendo Switch Joy-Con (`ImmedBatchAddLine` в стиле NeuroNet) с номерами `1..15` и двухколоночной русской легендой; на вкладке **Общие** оставлены `Чувствительность`, вынесенная `Сложность` (`1407`, 0..3), `Подсказки`, `Всплывающие подсказки`, `Скрипты переходов`, `Кокпит`; на вкладке **Аудио** оставлены 3 ползунка громкости (без legacy `3D-ЗВУК`); кнопка «По умолчанию» не трогает графический пресет и не запускает смену видеорежима.
+  - `SwitchInput.h` / `SwitchInput.cpp` / `input_manager.cpp`: ползунок `mouse_speed` подключён через `SwitchInput::SetSensitivity()` к скорости курсора в меню/HUD и радиусу отклонения стика в полёте.
 
 ---
 

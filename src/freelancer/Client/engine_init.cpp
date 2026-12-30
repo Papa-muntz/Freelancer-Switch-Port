@@ -132,13 +132,13 @@ namespace
         {
 #ifdef FL_PORT
             ++StepCount;
-            float const Ratio = StepCount < 96 ? (static_cast<float>(StepCount) / 96.0f) : 1.0f;
+            float const Ratio = StepCount < 95 ? (static_cast<float>(StepCount) / 95.0f) : 1.0f;
             float const Progress = 0.06f + Ratio * 0.58f; // 6% -> 64%
             char StatusBuf[160];
             if (ValueString != nullptr && ValueString[0] != '\0')
-                std::snprintf(StatusBuf, sizeof(StatusBuf), "Loading data: %s", ValueString);
+                std::snprintf(StatusBuf, sizeof(StatusBuf), "Загрузка данных: %s", ValueString);
             else
-                std::snprintf(StatusBuf, sizeof(StatusBuf), "Loading game data (%d)...", StepCount);
+                std::snprintf(StatusBuf, sizeof(StatusBuf), "Загрузка данных (%d)...", StepCount);
             LoadingScreenSetStatus(StatusBuf, Progress, false);
 #else
             (void)ValueString;
@@ -876,7 +876,7 @@ bool InitializeEngine(const FClientCommandLine* CommandLine)
     BootLogFlush();
     LoadingScreenRegister();
     LoadingScreenSetClear(1);
-    LoadingScreenSetStatus("Initializing graphics & display...", 0.02f, true);
+    LoadingScreenSetStatus("Инициализация графики и экрана...", 0.02f, true);
 #endif
 
     if (!bPerfOptionsCurrent)
@@ -911,6 +911,12 @@ bool InitializeEngine(const FClientCommandLine* CommandLine)
     // 0x005b19c8..0x005b1a06: the startup picture -- CMP [DAT_00679bc8],0x500 / JC (width,
     // unsigned) and CMP [DAT_00679bd0],0x20 (colour bits) pick one of four .rdata strings.
     char const* SplashPath = nullptr;
+#ifdef FL_PORT
+    if (static_cast<unsigned>(g_display.width) >= 0x500u)
+        SplashPath = "Interface/Intro/images/startupscreen_1280.tga";
+    else
+        SplashPath = "Interface/Intro/images/startupscreen.tga";
+#else
     if (static_cast<unsigned>(g_display.width) >= 0x500u)
     {
         if (g_display.color_bpp == 0x20)
@@ -926,6 +932,7 @@ bool InitializeEngine(const FClientCommandLine* CommandLine)
     {
         SplashPath = "../Data/Interface/Intro/images/startupscreen_16.bmp"; // 0x005e6aec
     }
+#endif
 
     // 0x005b1a06..0x005b1a11: the loading screen DAT_0067c3b8 is registered with Common.dll,
     // gets the same picture as its Image, and runs once.
@@ -934,10 +941,14 @@ bool InitializeEngine(const FClientCommandLine* CommandLine)
     BootLogFlush();
 #endif
     LoadingScreenRegister();              // FUN_00579180
-    LoadingScreenSetImage(SplashPath);    // FUN_00579220
 #ifdef FL_PORT
-    LoadingScreenSetStatus("Loading Freelancer engine...", 0.05f, true);
+    bool const bSplashOk = LoadingScreenSetImage(SplashPath); // FUN_00579220
+    std::fprintf(stderr, "[Boot] InitializeEngine: LoadingScreenSetImage(%s) -> %d\n",
+                 SplashPath, bSplashOk ? 1 : 0);
+    BootLogFlush();
+    LoadingScreenSetStatus("Запуск движка Freelancer...", 0.05f, true);
 #else
+    LoadingScreenSetImage(SplashPath);    // FUN_00579220
     LoadingScreenStart();                 // FUN_00579290
 #endif
 
@@ -954,7 +965,7 @@ bool InitializeEngine(const FClientCommandLine* CommandLine)
 #ifdef FL_PORT
     std::fprintf(stderr, "[Boot] InitializeEngine: Splash.Load(%s)...\n", SplashPath);
     BootLogFlush();
-    LoadingScreenSetStatus("Preparing game databases...", 0.06f, true);
+    LoadingScreenSetStatus("Подготовка баз данных...", 0.06f, true);
 #else
     if (Splash.Load(SplashPath))                        // FUN_00565430
     {
@@ -1018,13 +1029,13 @@ bool InitializeEngine(const FClientCommandLine* CommandLine)
 #ifdef FL_PORT
     std::fprintf(stderr, "[Boot] InitializeEngine: LoadClientIniData...\n");
     BootLogFlush();
-    LoadingScreenSetStatus("Loading client configuration...", 0.65f, true);
+    LoadingScreenSetStatus("Загрузка конфигурации клиента...", 0.65f, true);
 #endif
     LoadClientIniData(g_display.ini_path.c_str());
 #ifdef FL_PORT
     std::fprintf(stderr, "[Boot] InitializeEngine: LoadClientIniData OK, Win3DStartupManager...\n");
     BootLogFlush();
-    LoadingScreenSetStatus("Initializing 3D UI & audio tables...", 0.86f, true);
+    LoadingScreenSetStatus("Инициализация 3D-интерфейса и звука...", 0.86f, true);
 #endif
     if (!PumpInitMessages())
         return false;
@@ -1043,7 +1054,7 @@ bool InitializeEngine(const FClientCommandLine* CommandLine)
 #ifdef FL_PORT
     std::fprintf(stderr, "[Boot] InitializeEngine: PreInit states...\n");
     BootLogFlush();
-    LoadingScreenSetStatus("Initializing menu & space environments...", 0.89f, true);
+    LoadingScreenSetStatus("Подготовка меню и космоса...", 0.89f, true);
 #endif
     // Slot 8 (+0x20, PreInit) of the four client state singletons, a message pump after the
     // first two. IntroFocus's and SpaceApp's are 0x00401e90, a bare RET.
@@ -1059,20 +1070,20 @@ bool InitializeEngine(const FClientCommandLine* CommandLine)
 #ifdef FL_PORT
     std::fprintf(stderr, "[Boot] InitializeEngine: GetGameflowState()->PreInit...\n");
     BootLogFlush();
-    LoadingScreenSetStatus("Preloading base locations & character scripts...", 0.92f, true);
+    LoadingScreenSetStatus("Предзагрузка баз и персонажей...", 0.92f, true);
 #endif
     GetGameflowState()->PreInit();
 #ifdef FL_PORT
     std::fprintf(stderr, "[Boot] InitializeEngine: GetMissionBriefingState()->PreInit...\n");
     BootLogFlush();
-    LoadingScreenSetStatus("Initializing mission briefing system...", 0.94f, true);
+    LoadingScreenSetStatus("Инициализация системы миссий...", 0.94f, true);
 #endif
     GetMissionBriefingState()->PreInit(); // 0x005b1f53..0x005b1f5c: FUN_0043d560 slot 8 -> LAB_0043d170
 
     std::fprintf(stderr, "[Boot] InitializeEngine: RichText/Chat/WarmUp...\n");
     BootLogFlush();
 #ifdef FL_PORT
-    LoadingScreenSetStatus("Initializing rich text & fonts...", 0.95f, false);
+    LoadingScreenSetStatus("Инициализация шрифтов и текста...", 0.95f, false);
 #endif
     EnsureClientIMEFocus();                                   // FUN_00564060
     InitializeRichText(static_cast<int>(G_RenderSurfaceHeight)); // 0x005b1f6a, DAT_00610854
@@ -1081,7 +1092,7 @@ bool InitializeEngine(const FClientCommandLine* CommandLine)
     std::fprintf(stderr, "[Boot] InitializeEngine: ChatInit...\n");
     BootLogFlush();
 #ifdef FL_PORT
-    LoadingScreenSetStatus("Initializing chat & UI widgets...", 0.96f, false);
+    LoadingScreenSetStatus("Инициализация чата и виджетов...", 0.96f, false);
 #endif
     ChatInit();                                               // FUN_004690c0
     std::fprintf(stderr, "[Boot] InitializeEngine: MenuUiInitToolTipAndRollover...\n");
@@ -1091,13 +1102,13 @@ bool InitializeEngine(const FClientCommandLine* CommandLine)
     std::fprintf(stderr, "[Boot] InitializeEngine: WarmUpEffectShapes...\n");
     BootLogFlush();
 #ifdef FL_PORT
-    LoadingScreenSetStatus("Warming up visual effect shapes...", 0.98f, true);
+    LoadingScreenSetStatus("Прогрев визуальных эффектов...", 0.98f, true);
 #endif
     WarmUpEffectShapes(); // FUN_004f70d0
     std::fprintf(stderr, "[Boot] InitializeEngine: WarmUpEffectShapes OK!\n");
     BootLogFlush();
 #ifdef FL_PORT
-    LoadingScreenSetStatus("Loading complete! Entering main menu...", 1.00f, true);
+    LoadingScreenSetStatus("Загрузка завершена! Вход в меню...", 1.00f, true);
 #endif
     RefreshLoadingProgress();
 

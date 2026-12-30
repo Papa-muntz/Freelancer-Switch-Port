@@ -1299,6 +1299,9 @@ void ApplyMouseSpeedOption(float Value)
     else if (Value > 1.0f)
         Clamped = 1.0f;
     G_MouseSpeed = static_cast<float>(static_cast<double>(Clamped) * 1.75 + 0.25);
+#ifdef FL_PORT
+    flinput::SwitchInput::Instance().SetSensitivity(G_MouseSpeed);
+#endif
 }
 
 float GetClientMouseSpeed()

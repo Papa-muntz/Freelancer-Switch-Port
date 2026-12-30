@@ -211,7 +211,7 @@ namespace
                 unsigned const BaseId = Universe::get_base_id(BaseNickname);
 #ifdef FL_PORT
                 char IntroMsg[128];
-                snprintf(IntroMsg, sizeof(IntroMsg), "Loading intro scene (%s)...", BaseNickname);
+                snprintf(IntroMsg, sizeof(IntroMsg), "Загрузка сцены меню (%s)...", BaseNickname);
                 LoadingScreenSetStatus(IntroMsg, 1.0f, true);
 #endif
 
@@ -330,7 +330,7 @@ namespace
         // the previous state's slot 13 (0x005b2b38..0x005b2b40).
         LoadingScreenSetClear(1);
 #ifdef FL_PORT
-        LoadingScreenSetStatus("Launching into space...", -1.0f, true);
+        LoadingScreenSetStatus("Выход в космос...", -1.0f, true);
 #else
         LoadingScreenStart();
 #endif
@@ -359,7 +359,7 @@ namespace
         // (DAT_0067c3b8).
         LoadingScreenSetClear(1);
 #ifdef FL_PORT
-        LoadingScreenSetStatus("Docking / loading base...", -1.0f, true);
+        LoadingScreenSetStatus("Загрузка базы...", -1.0f, true);
 #else
         LoadingScreenStart();
 #endif
@@ -396,7 +396,7 @@ namespace
         // 0x005b2b08..0x005b2b12: FUN_00579280(1), FUN_00579290 -- the loading screen.
         LoadingScreenSetClear(1);
 #ifdef FL_PORT
-        LoadingScreenSetStatus("Loading mission briefing...", -1.0f, true);
+        LoadingScreenSetStatus("Загрузка брифинга...", -1.0f, true);
 #else
         LoadingScreenStart();
 #endif
@@ -419,7 +419,7 @@ namespace
         // 0x005b2a53..0x005b2a5d: FUN_00579280(1), FUN_00579290 -- the loading screen.
         LoadingScreenSetClear(1);
 #ifdef FL_PORT
-        LoadingScreenSetStatus("Loading saved character...", -1.0f, true);
+        LoadingScreenSetStatus("Загрузка сохранения...", -1.0f, true);
 #else
         LoadingScreenStart();
 #endif

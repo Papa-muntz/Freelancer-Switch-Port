@@ -102,12 +102,13 @@ namespace
     };
 
 #ifdef __SWITCH__
-    int const kMainColumnCount = 4;
+    int const kMainColumnCount = 5;
     FMainColumnSlot const kMainColumnSlots[kMainColumnCount] = {
-        {0x4f4u, 0x10},
-        {0u,     0x19},
-        {0x4f5u, 0x03},
-        {0x4f8u, 0x0a},
+        {0u,     0x1a}, // Продолжить
+        {0x4f4u, 0x10}, // Новая игра
+        {0x4f5u, 0x03}, // Загрузить игру
+        {0u,     0x19}, // Полигон
+        {0x4f8u, 0x0a}, // Настройки
     };
 #else
     int const kMainColumnCount = 5;
@@ -318,7 +319,12 @@ namespace
             wchar_t Caption[0x40];
 #ifdef __SWITCH__
             if (kMainColumnSlots[Index].LabelIds == 0u)
-                wcscpy(Caption, L"\x041f\x043e\x043b\x0438\x0433\x043e\x043d"); // Полигон
+            {
+                if (kMainColumnSlots[Index].Command == 0x1a)
+                    wcscpy(Caption, L"\x041f\x0440\x043e\x0434\x043e\x043b\x0436\x0438\x0442\x044c"); // Продолжить
+                else
+                    wcscpy(Caption, L"\x041f\x043e\x043b\x0438\x0433\x043e\x043d"); // Полигон
+            }
             else
 #endif
                 GetIdsStringWWithRawFallback(kMainColumnSlots[Index].LabelIds, Caption, 0x40);
@@ -331,6 +337,12 @@ namespace
             Column.Buttons[Index].FieldE8 = 1;
             Column.Buttons[Index].SetFlagsE4E5(1, 1);
         }
+#ifdef __SWITCH__
+        {
+            bool const bHasSave = (G_LoginMgr.FindLatestSaveCharacter() != nullptr);
+            Column.Buttons[0].bUsePalette = bHasSave ? 1 : 0;
+        }
+#endif
         Column.AnimTime = -2.0; // DAT_0067bce0/e4 = 0 / 0xc0000000
 
         // 0x0057480a..0x005748dc: the "Version" TextControl.
@@ -653,6 +665,27 @@ void EnterMenuState(FMenuNavState* Nav, int State)
             else
             {
                 Nav->CharacterId = Restart->Id;
+                Nav->Flag20c = 1;
+                Nav->CurrentState = 0xc;
+            }
+        }
+        break;
+
+    case 26:
+        // Continue (0x1a): load the most recent non-restart save.
+        {
+#ifdef FL_PORT
+            FL_SetTestFlightMode(0);
+#endif
+            CCharacterSet::CharacterInfo const* const Latest =
+                G_LoginMgr.FindLatestSaveCharacter();
+            if (Latest == nullptr)
+            {
+                Nav->CurrentState = 1;
+            }
+            else
+            {
+                Nav->CharacterId = Latest->Id;
                 Nav->Flag20c = 1;
                 Nav->CurrentState = 0xc;
             }

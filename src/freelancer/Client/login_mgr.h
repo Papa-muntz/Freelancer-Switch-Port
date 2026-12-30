@@ -211,6 +211,8 @@ public:
     CCharacterSet::CharacterInfo* FindCharacterById(CHARACTER_ID const& CharId); // .text:005aace0
     CCharacterSet::CharacterInfo* FindRestartCharacter();                   // .text:005aad80
     CCharacterSet::CharacterInfo* FindAutoSaveCharacter();                  // .text:005aadb0
+    // Returns the most recently saved non-restart character (or nullptr if none exist).
+    CCharacterSet::CharacterInfo* FindLatestSaveCharacter();
     // .text:005aade0 -- Factions (+0x1d8) emptied, then refilled with a copy of every NewChar
     // [Faction] record (NewChar::TheDB slot 4 ForEachFaction, callback LAB_005aaee0). Always
     // true. Callers: PageCharacterSelect Create (0x0056829e) / delete failure (0x00569e33),

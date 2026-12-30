@@ -129,9 +129,9 @@ namespace
             float const Ratio = s_clientDataStep < 40 ? (static_cast<float>(s_clientDataStep) / 40.0f) : 1.0f;
             char StatusBuf[160];
             if (ValStr != nullptr && ValStr[0] != '\0')
-                std::snprintf(StatusBuf, sizeof(StatusBuf), "Loading client asset: %s", ValStr);
+                std::snprintf(StatusBuf, sizeof(StatusBuf), "Загрузка ресурсов: %s", ValStr);
             else
-                std::snprintf(StatusBuf, sizeof(StatusBuf), "Loading client assets...");
+                std::snprintf(StatusBuf, sizeof(StatusBuf), "Загрузка ресурсов...");
             LoadingScreenSetStatus(StatusBuf, 0.65f + Ratio * 0.14f, false);
         }
 #endif
@@ -255,7 +255,7 @@ bool LoadClientIniData(char const* IniPath)
                             float const Ratio = s_resDllStep < 8 ? (static_cast<float>(s_resDllStep) / 8.0f) : 1.0f;
                             char const* const DllVal = Reader.get_value_string();
                             char StatusBuf[160];
-                            std::snprintf(StatusBuf, sizeof(StatusBuf), "Loading string table: %s",
+                            std::snprintf(StatusBuf, sizeof(StatusBuf), "Загрузка строк: %s",
                                           DllVal != nullptr ? DllVal : "DLL");
                             LoadingScreenSetStatus(StatusBuf, 0.79f + Ratio * 0.05f, false);
 #endif
@@ -281,7 +281,7 @@ bool LoadClientIniData(char const* IniPath)
         std::fprintf(stderr, "[Boot] LoadClientIniData: SoundCFG...\n");
         std::fflush(stderr);
         fsync(fileno(stderr));
-        LoadingScreenSetStatus("Loading audio configuration: audio/SoundCFG.ini", 0.85f, true);
+        LoadingScreenSetStatus("Загрузка аудио: audio/SoundCFG.ini", 0.85f, true);
 #endif
         char SoundCfgPath[MAX_PATH];
         GetFileSysPath(SoundCfgPath, "audio\\SoundCFG.ini", nullptr);

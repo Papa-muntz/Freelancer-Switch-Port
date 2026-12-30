@@ -87,6 +87,8 @@ public:
     void SetWindowSize(int width, int height);
     void SetMode(InputMode mode);
     InputMode GetMode() const { return mode_; }
+    void SetSensitivity(float scale);
+    float GetSensitivity() const { return sensitivity_; }
     void SetCutsceneLock(bool locked);
     bool IsCutsceneLocked() const { return cutsceneLocked_; }
     InputSource GetLastSource() const { return lastSource_; }
@@ -181,6 +183,7 @@ private:
     float deadzone_ = 0.15f;
     float menuCursorSpeed_ = 900.0f;
     float flightSteerSpeed_ = 900.0f;
+    float sensitivity_ = 1.0f;
 };
 
 } // namespace flinput

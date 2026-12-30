@@ -140,6 +140,10 @@ void SwitchInput::SetCutsceneLock(bool locked) {
     std::fprintf(stderr, "[SwitchInput] CutsceneLock -> %d\n", locked ? 1 : 0);
 }
 
+void SwitchInput::SetSensitivity(float scale) {
+    sensitivity_ = std::clamp(scale, 0.25f, 2.0f);
+}
+
 float SwitchInput::ApplyDeadzone(int16_t rawAxis) const {
     float v = static_cast<float>(rawAxis) / 32767.0f;
     v = std::clamp(v, -1.0f, 1.0f);
@@ -610,9 +614,10 @@ void SwitchInput::UpdateFrame(float dtSeconds) {
     if (mode_ == InputMode::Menu || flightFreeCursor_) {
         if (std::fabs(rawLeftX_) > 0.0f || std::fabs(rawLeftY_) > 0.0f) {
             const float resScale = static_cast<float>(winW_) / 1280.0f;
-            cursorFracX_ = std::clamp(cursorFracX_ + rawLeftX_ * menuCursorSpeed_ * resScale * dtSeconds,
+            const float effectiveSpeed = 800.0f * sensitivity_;
+            cursorFracX_ = std::clamp(cursorFracX_ + rawLeftX_ * effectiveSpeed * resScale * dtSeconds,
                                       0.0f, static_cast<float>(winW_ - 1));
-            cursorFracY_ = std::clamp(cursorFracY_ + rawLeftY_ * menuCursorSpeed_ * resScale * dtSeconds,
+            cursorFracY_ = std::clamp(cursorFracY_ + rawLeftY_ * effectiveSpeed * resScale * dtSeconds,
                                       0.0f, static_cast<float>(winH_ - 1));
             cursorX_ = static_cast<int32_t>(std::lround(cursorFracX_));
             cursorY_ = static_cast<int32_t>(std::lround(cursorFracY_));
@@ -624,8 +629,9 @@ void SwitchInput::UpdateFrame(float dtSeconds) {
         const bool stickActive = (std::fabs(rawLeftX_) > 0.0f || std::fabs(rawLeftY_) > 0.0f);
         if (stickActive) {
             flightStickWasActive_ = true;
-            int32_t tx = winW_ / 2 + static_cast<int32_t>(rawLeftX_ * (winW_ * 0.35f));
-            int32_t ty = winH_ / 2 + static_cast<int32_t>(rawLeftY_ * (winH_ * 0.35f));
+            const float flightRadius = 0.35f * (0.5f + 0.5f * sensitivity_);
+            int32_t tx = winW_ / 2 + static_cast<int32_t>(rawLeftX_ * (winW_ * flightRadius));
+            int32_t ty = winH_ / 2 + static_cast<int32_t>(rawLeftY_ * (winH_ * flightRadius));
             SetCursorPos(tx, ty);
             lastSource_ = InputSource::Gamepad;
         } else if (flightStickWasActive_) {

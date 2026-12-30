@@ -83,7 +83,7 @@ namespace
     LoadingScreen G_LoadingScreen;
 
 #ifdef FL_PORT
-    char G_LoadingStageText[160] = "Initializing...";
+    char G_LoadingStageText[160] = "Инициализация...";
     float G_LoadingProgress = 0.0f;
     bool G_LoadingIndeterminate = false;
     float G_LoadingPulsePhase = 0.0f;
@@ -294,7 +294,7 @@ namespace
             MaxLeftTextX = PctX - 12.0f * UiScale;
         }
 
-        char const* const Stage = (G_LoadingStageText[0] != '\0') ? G_LoadingStageText : "Loading...";
+        char const* const Stage = (G_LoadingStageText[0] != '\0') ? G_LoadingStageText : "Загрузка...";
         AppendOverlayText(Verts, Stage, BarX0 + 1.0f, TextY + 1.0f, UiScale, 0xAA000000u, MaxLeftTextX);
         AppendOverlayText(Verts, Stage, BarX0, TextY, UiScale, 0xFFEAF6FFu, MaxLeftTextX);
 
@@ -304,20 +304,28 @@ namespace
         int SavedZEnable = 1;
         int SavedZWrite = 1;
         int SavedLighting = 1;
+        int SavedCullMode = 3;
+        int SavedAlphaTest = 0;
+        int SavedFog = 0;
         int SavedBlend = 0;
         int SavedSrcBlend = 5;
         int SavedDstBlend = 6;
         void* SavedTex0 = nullptr;
         int SavedColorOp0 = 4;
+        int SavedTexXform0 = 0;
 
         Pipe->GetRenderState(D3DRS_ZENABLE, &SavedZEnable);
         Pipe->GetRenderState(D3DRS_ZWRITEENABLE, &SavedZWrite);
         Pipe->GetRenderState(D3DRS_LIGHTING, &SavedLighting);
+        Pipe->GetRenderState(D3DRS_CULLMODE, &SavedCullMode);
+        Pipe->GetRenderState(D3DRS_ALPHATESTENABLE, &SavedAlphaTest);
+        Pipe->GetRenderState(D3DRS_FOGENABLE, &SavedFog);
         Pipe->GetRenderState(D3DRS_ALPHABLENDENABLE, &SavedBlend);
         Pipe->GetRenderState(D3DRS_SRCBLEND, &SavedSrcBlend);
         Pipe->GetRenderState(D3DRS_DESTBLEND, &SavedDstBlend);
         Pipe->GetTextureStageTexture(0, &SavedTex0);
         Pipe->GetTextureStageState(0, 1, &SavedColorOp0);
+        Pipe->GetTextureStageState(0, 24, &SavedTexXform0);
 
         float const Identity12[12] = {1.0f, 0.0f, 0.0f, 0.0f,
                                       0.0f, 1.0f, 0.0f, 0.0f,
@@ -328,20 +336,28 @@ namespace
         Pipe->SetRenderState(D3DRS_ZENABLE, 0);
         Pipe->SetRenderState(D3DRS_ZWRITEENABLE, 0);
         Pipe->SetRenderState(D3DRS_LIGHTING, 0);
+        Pipe->SetRenderState(D3DRS_CULLMODE, 1); // D3DCULL_NONE
+        Pipe->SetRenderState(D3DRS_ALPHATESTENABLE, 0);
+        Pipe->SetRenderState(D3DRS_FOGENABLE, 0);
         Pipe->SetRenderState(D3DRS_ALPHABLENDENABLE, 1);
         Pipe->SetRenderState(D3DRS_SRCBLEND, 5);
         Pipe->SetRenderState(D3DRS_DESTBLEND, 6);
         Pipe->SetTextureStageTexture(0, nullptr);
         Pipe->SetTextureStageState(0, 1, 1);
+        Pipe->SetTextureStageState(0, 24, 0);
 
         Pipe->DrawPrimitive(D3DPT_TRIANGLELIST, kLoadingOverlayFvf, Verts.data(),
                             static_cast<unsigned int>(Verts.size()), nullptr);
 
         Pipe->SetTextureStageTexture(0, SavedTex0);
         Pipe->SetTextureStageState(0, 1, SavedColorOp0);
+        Pipe->SetTextureStageState(0, 24, SavedTexXform0);
         Pipe->SetRenderState(D3DRS_SRCBLEND, SavedSrcBlend);
         Pipe->SetRenderState(D3DRS_DESTBLEND, SavedDstBlend);
         Pipe->SetRenderState(D3DRS_ALPHABLENDENABLE, SavedBlend);
+        Pipe->SetRenderState(D3DRS_FOGENABLE, SavedFog);
+        Pipe->SetRenderState(D3DRS_ALPHATESTENABLE, SavedAlphaTest);
+        Pipe->SetRenderState(D3DRS_CULLMODE, SavedCullMode);
         Pipe->SetRenderState(D3DRS_LIGHTING, SavedLighting);
         Pipe->SetRenderState(D3DRS_ZWRITEENABLE, SavedZWrite);
         Pipe->SetRenderState(D3DRS_ZENABLE, SavedZEnable);

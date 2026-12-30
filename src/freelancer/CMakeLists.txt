@@ -1,4 +1,4 @@
-set(FL_SWITCH_VERSION "0.5.115")
+set(FL_SWITCH_VERSION "0.5.116")
 
 add_library(freelancer_client STATIC
     Client/client_state.cpp
@@ -306,7 +306,7 @@ if(BUILD_SWITCH)
 
     set(_NACP_FILE "${CMAKE_CURRENT_BINARY_DIR}/freelancer.nacp")
     set(_NRO_FILE "${CMAKE_BINARY_DIR}/freelancer.nro")
-    set(_ICON_FILE "${_DKP}/libnx/default_icon.jpg")
+    set(_ICON_FILE "${CMAKE_SOURCE_DIR}/bin/icon.jpg")
     set(_ROMFS_DIR "${CMAKE_CURRENT_BINARY_DIR}/romfs")
 
     add_custom_command(
@@ -333,7 +333,7 @@ if(BUILD_SWITCH)
             "--icon=${_ICON_FILE}"
             "--nacp=${_NACP_FILE}"
             "--romfsdir=${_ROMFS_DIR}"
-        DEPENDS freelancer "${_NACP_FILE}"
+        DEPENDS freelancer "${_NACP_FILE}" "${_ICON_FILE}"
             "${CMAKE_SOURCE_DIR}/bin/DACOM.INI"
             "${CMAKE_SOURCE_DIR}/bin/freelancer.ini"
             "${CMAKE_SOURCE_DIR}/bin/flconfigdatabase.txt"

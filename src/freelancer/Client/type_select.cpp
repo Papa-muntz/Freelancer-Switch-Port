@@ -52,7 +52,7 @@ namespace
     float const kColumnZ = -1.0f;           // DAT_005c7500
 
 #ifdef __SWITCH__
-    unsigned const kMainColumnCount = 4;
+    unsigned const kMainColumnCount = 5;
 #else
     unsigned const kMainColumnCount = 5;
 #endif
@@ -437,6 +437,7 @@ bool TypeSelect::Slot23(unsigned Msg, uintptr_t A, uintptr_t /*B*/)
     case 0xa:  // Options
     case 0x10: // New Game
     case 0x19: // Полигон (SW_TEST sandbox)
+    case 0x1a: // Продолжить (Continue)
         // 0x00566efb: start the slide-out unless one is running.
         if (bAnimating != 0)
             return false;

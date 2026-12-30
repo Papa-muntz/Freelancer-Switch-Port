@@ -37,6 +37,7 @@
 #include "ui_scroll.h"
 #include "widescreen.h"            // port-only (FREELANCER_WIDESCREEN_SUPPORT)
 #include "win3d.h"
+#include "win3d_immediate.h"       // Win3DBegin / Win3DEnd / Win3DVertex3f / Win3DColor4ub
 #include "win3d_renderables.h"     // Win3DFlushBeforeOverlayDraw (FUN_0045a9f0)
 #include "win_factory.h"
 #include "wire_controls.h"
@@ -145,6 +146,15 @@ NnPreferences::NnPreferences()
         bModeAvail[Index] = 0; CycleIndex[Index] = 0;
     }
     ModeCount = 0; bBigVram = 0;
+#ifdef FL_PORT
+    for (int Index = 0; Index < 15; ++Index)
+    {
+        SwitchBadgeTexts[Index] = nullptr;
+        SwitchLegendTexts[Index] = nullptr;
+    }
+    for (int Index = 0; Index < 6; ++Index)
+        SwitchButtonLabels[Index] = nullptr;
+#endif
 }
 
 NnPreferences::~NnPreferences()
@@ -160,6 +170,252 @@ bool NnPreferences::Slot23(unsigned, uintptr_t, uintptr_t)
     return false;
 }
 
+#ifdef FL_PORT
+namespace
+{
+    struct FSwitchCalloutPos
+    {
+        float X;
+        float Y;
+    };
+
+    // Callout badge centers (1..15) symmetric around BigBox center X = +0.150f (Z = -1.0f).
+    constexpr FSwitchCalloutPos kSwitchBadges[15] = {
+        { 0.280f,  0.118f}, // 1:  A
+        { 0.280f,  0.082f}, // 2:  B
+        { 0.280f,  0.154f}, // 3:  X
+        { 0.150f,  0.118f}, // 4:  Y (center between Joy-Cons)
+        { 0.076f,  0.196f}, // 5:  L
+        { 0.224f,  0.196f}, // 6:  R
+        {-0.044f,  0.130f}, // 7:  ZL
+        { 0.344f,  0.130f}, // 8:  ZR
+        { 0.018f,  0.118f}, // 9:  L-Stick
+        { 0.280f,  0.048f}, // 10: R-Stick
+        { 0.018f,  0.084f}, // 11: L3
+        { 0.280f,  0.014f}, // 12: R3
+        { 0.186f,  0.196f}, // 13: +
+        { 0.114f,  0.196f}, // 14: -
+        { 0.018f,  0.048f}, // 15: D-Pad
+    };
+
+    struct FDiagColor { unsigned char R, G, B, A; };
+
+    void DiagAddLine(float X1, float Y1, float X2, float Y2, FDiagColor C, float HalfW)
+    {
+        float Dx = X2 - X1;
+        float Dy = Y2 - Y1;
+        float Len = sqrtf(Dx * Dx + Dy * Dy);
+        if (Len < 1e-6f)
+            return;
+        float Nx = (-Dy / Len) * HalfW;
+        float Ny = (Dx / Len) * HalfW;
+        Win3DBegin(kWin3DQuads);
+        Win3DColor4ub(C.R, C.G, C.B, C.A);
+        Win3DVertex3f(X1 - Nx, Y1 - Ny, -1.0f);
+        Win3DVertex3f(X1 + Nx, Y1 + Ny, -1.0f);
+        Win3DVertex3f(X2 + Nx, Y2 + Ny, -1.0f);
+        Win3DVertex3f(X2 - Nx, Y2 - Ny, -1.0f);
+        Win3DEnd();
+    }
+
+    void DiagFillRect(float X0, float Y0, float X1, float Y1, FDiagColor C)
+    {
+        Win3DBegin(kWin3DQuads);
+        Win3DColor4ub(C.R, C.G, C.B, C.A);
+        Win3DVertex3f(X0, Y0, -1.0f);
+        Win3DVertex3f(X1, Y0, -1.0f);
+        Win3DVertex3f(X1, Y1, -1.0f);
+        Win3DVertex3f(X0, Y1, -1.0f);
+        Win3DEnd();
+    }
+
+    void DiagFillCircle(float Cx, float Cy, float R, int Segs, FDiagColor C)
+    {
+        Win3DBegin(kWin3DTriangleFan);
+        Win3DColor4ub(C.R, C.G, C.B, C.A);
+        Win3DVertex3f(Cx, Cy, -1.0f);
+        for (int i = 0; i <= Segs; ++i)
+        {
+            float const A = 6.2831853f * static_cast<float>(i) / static_cast<float>(Segs);
+            Win3DVertex3f(Cx + R * cosf(A), Cy + R * sinf(A), -1.0f);
+        }
+        Win3DEnd();
+    }
+
+    void DiagFillRoundedRect(float X0, float Y0, float X1, float Y1, float RL, float RR, FDiagColor C)
+    {
+        constexpr float kPi = 3.14159265f;
+        // Central body (overlapping bands avoid any seam)
+        DiagFillRect(X0 + RL, Y0, X1 - RR, Y1, C);
+        if (RL > 0.0f)
+        {
+            DiagFillRect(X0, Y0 + RL, X0 + RL, Y1 - RL, C);
+            DiagFillCircle(X0 + RL, Y1 - RL, RL, 8, C);
+            DiagFillCircle(X0 + RL, Y0 + RL, RL, 8, C);
+        }
+        if (RR > 0.0f)
+        {
+            DiagFillRect(X1 - RR, Y0 + RR, X1, Y1 - RR, C);
+            DiagFillCircle(X1 - RR, Y1 - RR, RR, 8, C);
+            DiagFillCircle(X1 - RR, Y0 + RR, RR, 8, C);
+        }
+        (void)kPi;
+    }
+
+    void DiagAddArc(float Cx, float Cy, float R, float A0, float A1, int Segs,
+                    FDiagColor C, float HalfW)
+    {
+        float Px = Cx + R * cosf(A0);
+        float Py = Cy + R * sinf(A0);
+        for (int i = 1; i <= Segs; ++i)
+        {
+            float const T = static_cast<float>(i) / static_cast<float>(Segs);
+            float const A = A0 + (A1 - A0) * T;
+            float const Nx = Cx + R * cosf(A);
+            float const Ny = Cy + R * sinf(A);
+            DiagAddLine(Px, Py, Nx, Ny, C, HalfW);
+            Px = Nx;
+            Py = Ny;
+        }
+    }
+
+    void DiagAddCircle(float Cx, float Cy, float R, int Segs, FDiagColor C, float HalfW)
+    {
+        DiagAddArc(Cx, Cy, R, 0.0f, 6.2831853f, Segs, C, HalfW);
+    }
+
+    void DiagAddRoundedRect(float X0, float Y0, float X1, float Y1, float RL, float RR,
+                            FDiagColor C, float HalfW)
+    {
+        constexpr float kPi = 3.14159265f;
+        DiagAddLine(X0 + RL, Y1, X1 - RR, Y1, C, HalfW);
+        DiagAddLine(X1, Y1 - RR, X1, Y0 + RR, C, HalfW);
+        DiagAddLine(X1 - RR, Y0, X0 + RL, Y0, C, HalfW);
+        DiagAddLine(X0, Y0 + RL, X0, Y1 - RL, C, HalfW);
+        if (RR > 0.0f)
+        {
+            DiagAddArc(X1 - RR, Y1 - RR, RR, 0.0f, kPi * 0.5f, 6, C, HalfW);
+            DiagAddArc(X1 - RR, Y0 + RR, RR, -kPi * 0.5f, 0.0f, 6, C, HalfW);
+        }
+        if (RL > 0.0f)
+        {
+            DiagAddArc(X0 + RL, Y1 - RL, RL, kPi * 0.5f, kPi, 6, C, HalfW);
+            DiagAddArc(X0 + RL, Y0 + RL, RL, kPi, kPi * 1.5f, 6, C, HalfW);
+        }
+    }
+}
+
+void NnPreferences::DrawSwitchControlsDiagram() const
+{
+    Win3DApplyCameraPerspective(reinterpret_cast<ICamera*>(Win3DGetCamera()));
+    float const Identity[12] = {1.f,0.f,0.f, 0.f,1.f,0.f, 0.f,0.f,1.f, 0.f,0.f,0.f};
+    memcpy(GWin3DModelview, Identity, sizeof(Identity));
+    Win3DDisable(kWin3DLightingCap);
+    Win3DDisable(kWin3DDepthTest);
+    Win3DDisable(kWin3DCullFace);
+    Win3DDisable(kWin3DTexture2D);
+    Win3DEnable(kWin3DBlend);
+    Win3DSetBlendFunc(kWin3DBlendSrcAlpha, kWin3DBlendInvSrcAlpha);
+
+    FDiagColor const kBodyFill  = { 16,  44,  72, 185};
+    FDiagColor const kStickFill = { 10,  26,  44, 215};
+    FDiagColor const kBadgeFill = { 10,  24,  42, 225};
+    FDiagColor const kCyan      = {135, 195, 224, 255};
+    FDiagColor const kDimCyan   = {100, 168, 204, 210};
+    FDiagColor const kAmberLine = {245, 234,  82, 230};
+    FDiagColor const kAmber     = {245, 234,  82, 255};
+    float const kWMain = 0.0012f;
+    float const kWThin = 0.0008f;
+
+    // 1. Left Joy-Con (X: 0.052 .. 0.128, center 0.090, Y: -0.018 .. 0.166)
+    DiagFillRoundedRect(0.052f, -0.018f, 0.128f, 0.166f, 0.022f, 0.004f, kBodyFill);
+    DiagAddRoundedRect(0.052f, -0.018f, 0.128f, 0.166f, 0.022f, 0.004f, kCyan, kWMain);
+    DiagAddLine(0.132f, 0.002f, 0.132f, 0.155f, kDimCyan, kWThin); // inner rail
+    DiagAddArc(0.074f, 0.146f, 0.024f, 1.57f, 2.95f, 6, kDimCyan, kWMain); // L bumper
+    DiagAddLine(0.108f, 0.148f, 0.120f, 0.148f, kCyan, kWMain); // minus button
+    // Left stick
+    DiagFillCircle(0.090f, 0.118f, 0.015f, 14, kStickFill);
+    DiagAddCircle(0.090f, 0.118f, 0.015f, 14, kCyan, kWMain);
+    DiagAddCircle(0.090f, 0.118f, 0.009f, 12, kDimCyan, kWThin);
+    // D-Pad
+    DiagAddCircle(0.090f, 0.048f, 0.023f, 16, kDimCyan, kWThin);
+    DiagFillCircle(0.090f, 0.062f, 0.0055f, 8, kStickFill);
+    DiagFillCircle(0.090f, 0.034f, 0.0055f, 8, kStickFill);
+    DiagFillCircle(0.076f, 0.048f, 0.0055f, 8, kStickFill);
+    DiagFillCircle(0.104f, 0.048f, 0.0055f, 8, kStickFill);
+    DiagAddCircle(0.090f, 0.062f, 0.0055f, 8, kCyan, kWThin);
+    DiagAddCircle(0.090f, 0.034f, 0.0055f, 8, kCyan, kWThin);
+    DiagAddCircle(0.076f, 0.048f, 0.0055f, 8, kCyan, kWThin);
+    DiagAddCircle(0.104f, 0.048f, 0.0055f, 8, kCyan, kWThin);
+    // Capture square
+    DiagAddRoundedRect(0.096f, 0.006f, 0.109f, 0.019f, 0.002f, 0.002f, kDimCyan, kWThin);
+
+    // 2. Right Joy-Con (X: 0.172 .. 0.248, center 0.210, Y: -0.018 .. 0.166)
+    DiagFillRoundedRect(0.172f, -0.018f, 0.248f, 0.166f, 0.004f, 0.022f, kBodyFill);
+    DiagAddRoundedRect(0.172f, -0.018f, 0.248f, 0.166f, 0.004f, 0.022f, kCyan, kWMain);
+    DiagAddLine(0.168f, 0.002f, 0.168f, 0.155f, kDimCyan, kWThin); // inner rail
+    DiagAddArc(0.226f, 0.146f, 0.024f, 0.19f, 1.57f, 6, kDimCyan, kWMain); // R bumper
+    // Plus button
+    DiagAddLine(0.180f, 0.148f, 0.192f, 0.148f, kCyan, kWMain);
+    DiagAddLine(0.186f, 0.142f, 0.186f, 0.154f, kCyan, kWMain);
+    // X / Y / A / B buttons (radius 0.0105f, centered around 0.210f, 0.118f)
+    DiagFillCircle(0.210f, 0.138f, 0.0105f, 14, kStickFill); // X
+    DiagFillCircle(0.190f, 0.118f, 0.0105f, 14, kStickFill); // Y
+    DiagFillCircle(0.230f, 0.118f, 0.0105f, 14, kStickFill); // A
+    DiagFillCircle(0.210f, 0.098f, 0.0105f, 14, kStickFill); // B
+    DiagAddCircle(0.210f, 0.138f, 0.0105f, 14, kCyan, kWThin);
+    DiagAddCircle(0.190f, 0.118f, 0.0105f, 14, kCyan, kWThin);
+    DiagAddCircle(0.230f, 0.118f, 0.0105f, 14, kCyan, kWThin);
+    DiagAddCircle(0.210f, 0.098f, 0.0105f, 14, kCyan, kWThin);
+    // Right stick
+    DiagFillCircle(0.210f, 0.048f, 0.015f, 14, kStickFill);
+    DiagAddCircle(0.210f, 0.048f, 0.015f, 14, kCyan, kWMain);
+    DiagAddCircle(0.210f, 0.048f, 0.009f, 12, kDimCyan, kWThin);
+    // Home button
+    DiagAddCircle(0.196f, 0.012f, 0.007f, 10, kDimCyan, kWThin);
+
+    // 3. Side profiles (ZL on left, ZR on right, symmetric around X = +0.150f)
+    DiagFillRoundedRect(-0.058f, 0.015f, -0.030f, 0.098f, 0.003f, 0.012f, kBodyFill);
+    DiagAddRoundedRect(-0.058f, 0.015f, -0.030f, 0.098f, 0.003f, 0.012f, kDimCyan, kWThin);
+    DiagAddArc(-0.044f, 0.096f, 0.012f, 0.0f, 3.14f, 6, kCyan, kWMain); // ZL trigger
+    DiagFillRoundedRect(0.330f, 0.015f, 0.358f, 0.098f, 0.012f, 0.003f, kBodyFill);
+    DiagAddRoundedRect(0.330f, 0.015f, 0.358f, 0.098f, 0.012f, 0.003f, kDimCyan, kWThin);
+    DiagAddArc(0.344f, 0.096f, 0.012f, 0.0f, 3.14f, 6, kCyan, kWMain); // ZR trigger
+
+    // 4. Amber leader lines (stopping at badge outer rim r = 0.0145f)
+    float const kR = 0.0145f;
+    float const kBtnR = 0.0105f;
+    DiagAddLine(-0.044f, 0.108f, -0.044f, 0.130f - kR, kAmberLine, kWThin);      // 7 ZL
+    DiagAddLine( 0.076f, 0.170f,  0.076f, 0.196f - kR, kAmberLine, kWThin);      // 5 L
+    DiagAddLine( 0.114f, 0.153f,  0.114f, 0.196f - kR, kAmberLine, kWThin);      // 14 -
+    DiagAddLine( 0.075f, 0.118f,  0.018f + kR, 0.118f, kAmberLine, kWThin);      // 9 L-Stick
+    DiagAddLine( 0.090f, 0.103f,  0.090f, 0.084f, kAmberLine, kWThin);           // 11 L3 stem
+    DiagAddLine( 0.090f, 0.084f,  0.018f + kR, 0.084f, kAmberLine, kWThin);      // 11 L3
+    DiagAddLine( 0.067f, 0.048f,  0.018f + kR, 0.048f, kAmberLine, kWThin);      // 15 D-Pad
+
+    DiagAddLine( 0.186f, 0.155f,  0.186f, 0.196f - kR, kAmberLine, kWThin);      // 13 +
+    DiagAddLine( 0.224f, 0.170f,  0.224f, 0.196f - kR, kAmberLine, kWThin);      // 6 R
+    DiagAddLine( 0.210f + kBtnR, 0.138f, 0.280f - kR, 0.154f, kAmberLine, kWThin); // 3 X
+    DiagAddLine( 0.190f - kBtnR, 0.118f, 0.150f + kR, 0.118f, kAmberLine, kWThin); // 4 Y
+    DiagAddLine( 0.230f + kBtnR, 0.118f, 0.280f - kR, 0.118f, kAmberLine, kWThin); // 1 A
+    DiagAddLine( 0.210f + kBtnR, 0.098f, 0.280f - kR, 0.082f, kAmberLine, kWThin); // 2 B
+    DiagAddLine( 0.225f, 0.048f,  0.280f - kR, 0.048f, kAmberLine, kWThin);      // 10 R-Stick
+    DiagAddLine( 0.210f, 0.033f,  0.210f, 0.014f, kAmberLine, kWThin);           // 12 R3 stem
+    DiagAddLine( 0.210f, 0.014f,  0.280f - kR, 0.014f, kAmberLine, kWThin);      // 12 R3
+    DiagAddLine( 0.344f, 0.108f,  0.344f, 0.130f - kR, kAmberLine, kWThin);      // 8 ZR
+
+    // 5. Dark-filled badge circles with amber rings (1..15, r = 0.0145f)
+    for (int i = 0; i < 15; ++i)
+    {
+        DiagFillCircle(kSwitchBadges[i].X, kSwitchBadges[i].Y, kR, 14, kBadgeFill);
+        DiagAddCircle(kSwitchBadges[i].X, kSwitchBadges[i].Y, kR, 14, kAmber, kWThin);
+    }
+
+    // 6. Horizontal divider symmetric around BigBox center X = +0.150f
+    DiagAddLine(-0.085f, -0.048f, 0.385f, -0.048f, kCyan, kWThin);
+}
+#endif
+
 void NnPreferences::Draw()
 {
     // FUN_004abdb0: flush, then every visible child (Flags bit 1) draws; the set-key frame
@@ -170,6 +426,14 @@ void NnPreferences::Draw()
     {
         if ((Child->Flags & 2) == 0)
             continue;
+#ifdef FL_PORT
+        if (Child->AsWinControl() == SwitchBadgeTexts[0] &&
+            CurPage == 0 && bFlipping == 0 && bClosingAnim == 0 && (Anim >= 1.0 || bInGame != 0))
+        {
+            Win3DFlushBeforeOverlayDraw();
+            DrawSwitchControlsDiagram();
+        }
+#endif
         if (Child->AsWinControl() == SetKeyFrame)
             Win3DFlushBeforeOverlayDraw();
         Child->Draw();
@@ -205,6 +469,10 @@ void NnPreferences::Update()
             Anim += Dt * 1.5;
             for (int Step = 6, Index = 0; Step > 0; --Step, ++Index)
             {
+#ifdef FL_PORT
+                if (Index == 2 || Index == 4)
+                    continue;
+#endif
                 double const Offset = Step * 0.1;
                 double const X = Offset + Anim;
                 if (X > 0.0)
@@ -251,6 +519,10 @@ void NnPreferences::Update()
         Anim -= Dt * 1.5;
         for (int Step = 6, Index = 0; Step > 0; --Step, ++Index)
         {
+#ifdef FL_PORT
+            if (Index == 2 || Index == 4)
+                continue;
+#endif
             double const Offset = Step * 0.1;
             double const X = Offset + Anim;
             if (X > 0.0)
@@ -270,6 +542,10 @@ void NnPreferences::Update()
         {
             for (int Index = 0; Index < 6; ++Index)
             {
+#ifdef FL_PORT
+                if (Index == 2 || Index == 4)
+                    continue;
+#endif
                 HideControl(Buttons[Index]);
                 HideControl(Texts[Index]);
             }
@@ -360,6 +636,21 @@ void NnPreferences::SetRowsHidden(bool bHide)
     // FUN_004abdf0
     if (CurPage == 0)
     {
+#ifdef FL_PORT
+        for (int Index = 0; Index < 15; ++Index)
+        {
+            if (SwitchBadgeTexts[Index] != nullptr)
+                bHide ? HideControl(SwitchBadgeTexts[Index]) : ShowControl(SwitchBadgeTexts[Index]);
+            if (SwitchLegendTexts[Index] != nullptr)
+                bHide ? HideControl(SwitchLegendTexts[Index]) : ShowControl(SwitchLegendTexts[Index]);
+        }
+        for (int Index = 0; Index < 6; ++Index)
+        {
+            if (SwitchButtonLabels[Index] != nullptr)
+                bHide ? HideControl(SwitchButtonLabels[Index]) : ShowControl(SwitchButtonLabels[Index]);
+        }
+        return;
+#else
         for (int Index = 0; Index < 13; ++Index)
         {
             if (bHide)
@@ -393,6 +684,7 @@ void NnPreferences::SetRowsHidden(bool bHide)
         }
         HideControl(KeyScroll);
         HideControl(StaticRows[13]);
+#endif
     }
     else if (CurPage == 1 || CurPage == 2 || CurPage == 3)
     {
@@ -483,6 +775,9 @@ intptr_t NnPreferences::SetProperty(int Msg, uintptr_t A, uintptr_t B)
         // 0x004ac0df: row tooltips.
         if (CurPage == 0)
         {
+#ifdef FL_PORT
+            return 0;
+#else
             for (int Index = 0; Index < 13; ++Index)
             {
                 if (Source == KeyRows[Index] || Source == KeyAltRows[Index])
@@ -490,6 +785,7 @@ intptr_t NnPreferences::SetProperty(int Msg, uintptr_t A, uintptr_t B)
                 else if (Source == CommandRows[Index])
                     ShowRowTip(Index);
             }
+#endif
         }
         else if (CurPage == 1 && (Source == VideoModeCycle || Source == VideoModeText))
         {
@@ -695,6 +991,9 @@ intptr_t NnPreferences::SetProperty(int Msg, uintptr_t A, uintptr_t B)
     {
     case 0:
     {
+#ifdef FL_PORT
+        break;
+#else
         for (int Index = 0; Index < 3; ++Index)
         {
             if (Source == GroupButtons[Index])
@@ -728,6 +1027,7 @@ intptr_t NnPreferences::SetProperty(int Msg, uintptr_t A, uintptr_t B)
                     BeginKeyCapture(static_cast<int>(KeyScroll->SetProperty(0x3b, 0, 0)) + Index, true);
             }
         }
+#endif
         break;
     }
     case 1:
@@ -757,6 +1057,10 @@ intptr_t NnPreferences::SetProperty(int Msg, uintptr_t A, uintptr_t B)
             }
             // 0x004ace35 / 0x004ad1eb: FLD float +0x14, FMUL float 100.0f on the x87 stack, ftol --
             // an exact product (24 x 7 bits), so double, not a rounded float, reaches ftol.
+#ifdef FL_PORT
+            // Do not overwrite hidden graphics preset or trigger a video mode change on Switch.
+            RefreshRows(-1);
+#else
             FPerfOption* const Graphics = FindPerfOption("default_graphics");
             SetSliderOption(0x767, static_cast<int>(static_cast<double>(Graphics->Applied) * 100.0), -1);
             if (CurPage == 1)
@@ -806,6 +1110,7 @@ intptr_t NnPreferences::SetProperty(int Msg, uintptr_t A, uintptr_t B)
             {
                 RefreshRows(-1);
             }
+#endif
             UpdateDirty(-1, -1.0f);
         }
         else
@@ -838,6 +1143,10 @@ intptr_t NnPreferences::SetProperty(int Msg, uintptr_t A, uintptr_t B)
     int const PageOfButton[5] = {0, 1, 2, 3, 4};
     for (int Button = 0; Button < 5; ++Button)
     {
+#ifdef FL_PORT
+        if (Button != 0 && Button != 1 && Button != 3)
+            continue;
+#endif
         if (Source != PageButtons[Button])
             continue;
         int const Page = PageOfButton[Button];
@@ -1089,6 +1398,13 @@ void NnPreferences::EnterKeyMapPage()
         PageTexts[0]->TextColour = G_NnPaletteArgb_679ba4;
         return;
     }
+#ifdef FL_PORT
+    ShowControl(Title);
+    SetTextIds(Title, 0x691);
+    SetRowsHidden(false);
+    HideControl(CreditsText);
+    return;
+#endif
     SelectGroup(0);
     for (int Index = 0; Index < 13; ++Index)
     {
@@ -1230,6 +1546,23 @@ void NnPreferences::EnterCreditsPage()
 void NnPreferences::LeaveKeyMapPage()
 {
     // FUN_004aeab0
+#ifdef FL_PORT
+    for (int Index = 0; Index < 15; ++Index)
+    {
+        if (SwitchBadgeTexts[Index] != nullptr)
+            HideControl(SwitchBadgeTexts[Index]);
+        if (SwitchLegendTexts[Index] != nullptr)
+            HideControl(SwitchLegendTexts[Index]);
+    }
+    for (int Index = 0; Index < 6; ++Index)
+    {
+        if (SwitchButtonLabels[Index] != nullptr)
+            HideControl(SwitchButtonLabels[Index]);
+    }
+    HideControl(Title);
+    PageTexts[0]->TextColour = G_NnPaletteArgb_679bb0;
+    return;
+#endif
     if (bDirty != 0)
     {
         ShowConfirmDialog(true);
@@ -1916,6 +2249,60 @@ bool NnPreferences::LoadOptList(char const* Path)
             ReadOptSection(Reader, OptionsC, bSeedMode != 0);
     }
     Reader.close();
+#ifdef FL_PORT
+    if (bSeedMode == 0)
+    {
+        auto FindParsed = [&](int TargetId) -> FPrefOption
+        {
+            if (TargetId == -1)
+                return BlankOption();
+            for (FPrefOption const& Opt : OptionsA)
+                if (Opt.Id == TargetId)
+                    return Opt;
+            for (FPrefOption const& Opt : OptionsB)
+                if (Opt.Id == TargetId)
+                    return Opt;
+            for (FPrefOption const& Opt : OptionsC)
+                if (Opt.Id == TargetId)
+                    return Opt;
+            FPrefOption Header = BlankOption();
+            Header.Id = TargetId;
+            Header.bHeader = 1;
+            return Header;
+        };
+
+        std::vector<FPrefOption> FilteredA;
+        int const kKeepA[] = {
+            1896, // УПРАВЛЕНИЕ (header)
+            1501, // ЧУВСТВИТЕЛЬНОСТЬ МЫШИ
+            -1,   // spacer
+            1897, // ПРОЧЕЕ (header)
+            1407, // СЛОЖНОСТЬ (from OptionsC)
+            1400, // ПОДСКАЗКИ
+            1401, // ВСПЛЫВАЮЩИЕ ПОДСКАЗКИ
+            1495, // СКРИПТЫ ПЕРЕХОДОВ
+            1498, // КОКПИТ
+        };
+        for (int Id : kKeepA)
+            FilteredA.push_back(FindParsed(Id));
+        while (FilteredA.size() < 15)
+            FilteredA.push_back(BlankOption());
+        OptionsA.swap(FilteredA);
+
+        std::vector<FPrefOption> FilteredB;
+        int const kKeepB[] = {
+            -1,   // top spacer
+            1409, // ГРОМКОСТЬ ДИАЛОГОВ
+            1336, // ГРОМКОСТЬ ЗВУКА
+            1337, // ГРОМКОСТЬ МУЗЫКИ
+        };
+        for (int Id : kKeepB)
+            FilteredB.push_back(FindParsed(Id));
+        while (FilteredB.size() < 15)
+            FilteredB.push_back(BlankOption());
+        OptionsB.swap(FilteredB);
+    }
+#endif
 #ifdef FL_PORT
     std::fprintf(stderr, "[Seed] LoadOptList parsed A=%zu B=%zu C=%zu bSeed=%d\n",
                  OptionsA.size(), OptionsB.size(), OptionsC.size(), bSeedMode);
@@ -3138,7 +3525,11 @@ bool NnPreferences::Create(Win3D* NewParent, void* Data)
                                 Position, nullptr, ButtonExtents, 0, 0, 0, 0, 0, 0, 0));
         PageButtons[2]->SetMontageMode(1);
 
+#ifdef FL_PORT
+        Position[1] = static_cast<float>(static_cast<double>(ColumnY) - static_cast<double>(Step2));
+#else
         Position[1] = static_cast<float>(static_cast<double>(ColumnY) - static_cast<double>(Step3));
+#endif
         PageButtons[3] = static_cast<NnButtonControl*>(
             CreateButtonControl("AudioButton", kButtonMesh, nullptr, "ui_select_item", nullptr,
                                 Position, nullptr, ButtonExtents, 0, 0, 0, 0, 0, 0, 0));
@@ -3189,7 +3580,11 @@ bool NnPreferences::Create(Win3D* NewParent, void* Data)
                               TextScale, 0x5e2, 1, 0, 1));
         PageTexts[2]->SetProperty(0x24, 1, 0);
 
+#ifdef FL_PORT
+        Position[1] = static_cast<float>(TextBase - static_cast<double>(Step2));
+#else
         Position[1] = static_cast<float>(TextBase - static_cast<double>(Step3));
+#endif
         PageTexts[3] = static_cast<NnTextControl*>(
             CreateTextControl("AudioText", "ButtonText", Position, nullptr, TextWidth, TextHeight,
                               TextScale, 0x5e3, 1, 0, 1));
@@ -3523,6 +3918,109 @@ bool NnPreferences::Create(Win3D* NewParent, void* Data)
     // 0x004ab07d..0x004ab09e: the last separator's +0x35d |= 1, FUN_004af900(0), FUN_004aeab0.
     StaticRows[13]->WireState2 = static_cast<unsigned char>(StaticRows[13]->WireState2 | 1);
     FillKeyRows(0);
+#ifdef FL_PORT
+    // Explicitly hide all PC KeyMap widgets (since LeaveKeyMapPage returns early on Switch).
+    for (int Index = 0; Index < 13; ++Index)
+    {
+        HideControl(CommandRows[Index]);
+        HideControl(KeyRows[Index]);
+        HideControl(KeyAltRows[Index]);
+        HideControl(KeyBtnRows[Index]);
+        HideControl(KeyAltBtnRows[Index]);
+    }
+    for (int Index = 0; Index < 14; ++Index)
+        HideControl(StaticRows[Index]);
+    for (int Index = 0; Index < 3; ++Index)
+    {
+        HideControl(GroupTexts[Index]);
+        HideControl(GroupButtons[Index]);
+    }
+    HideControl(KeyColumn1);
+    HideControl(KeyColumn2);
+    HideControl(KeyScroll);
+    HideControl(CancelButton);
+    HideControl(CancelText);
+    HideControl(DefaultsButton);
+    HideControl(DefaultsText);
+
+    // Hide unused PC tabs (Video/Performance and Credits); keep widgets alive for safety.
+    HideControl(PageButtons[2]);
+    HideControl(PageTexts[2]);
+    if (PageButtons[4] != nullptr)
+        HideControl(PageButtons[4]);
+    if (PageTexts[4] != nullptr)
+        HideControl(PageTexts[4]);
+
+    // Build Nintendo Switch Joy-Con diagram text overlays (badges 1..15, glyphs, 2-col legend).
+    for (int Index = 0; Index < 15; ++Index)
+    {
+        sprintf(Name, "sw_badge_%d", Index + 1);
+        float const BadgePos[3] = {kSwitchBadges[Index].X, kSwitchBadges[Index].Y + 0.0025f, 0.0f};
+        SwitchBadgeTexts[Index] = static_cast<NnTextControl*>(
+            CreateTextControl(Name, "HudSmall", BadgePos, nullptr, 0.028f, 0.020f, 0.80f,
+                              0, 1, 0, 0));
+        wchar_t NumText[8];
+        swprintf(NumText, 8, L"%d", Index + 1);
+        SwitchBadgeTexts[Index]->SetProperty(0x1d, reinterpret_cast<uintptr_t>(NumText), 0);
+        SwitchBadgeTexts[Index]->TextColour = G_NnPaletteArgb_679ba4;
+        HideControl(SwitchBadgeTexts[Index]);
+    }
+    struct FJoyGlyph { float X; float Y; wchar_t const* Text; };
+    FJoyGlyph const kGlyphs[4] = {
+        {0.230f, 0.1205f, L"A"},
+        {0.210f, 0.1005f, L"B"},
+        {0.210f, 0.1405f, L"X"},
+        {0.190f, 0.1205f, L"Y"},
+    };
+    for (int Index = 0; Index < 4; ++Index)
+    {
+        sprintf(Name, "sw_glyph_%d", Index);
+        float const GlyphPos[3] = {kGlyphs[Index].X, kGlyphs[Index].Y, 0.0f};
+        SwitchButtonLabels[Index] = static_cast<NnTextControl*>(
+            CreateTextControl(Name, "ToolTip", GlyphPos, nullptr, 0.020f, 0.018f, 0.72f,
+                              0, 1, 0, 0));
+        SwitchButtonLabels[Index]->SetProperty(0x1d, reinterpret_cast<uintptr_t>(kGlyphs[Index].Text), 0);
+        SwitchButtonLabels[Index]->TextColour = G_NnPaletteArgb_679bb0;
+        HideControl(SwitchButtonLabels[Index]);
+    }
+    SwitchButtonLabels[4] = nullptr;
+    SwitchButtonLabels[5] = nullptr;
+    wchar_t const* const kLegend[15] = {
+        L"1 (A) \x0424\x043e\x0440\x0441\x0430\x0436 / \x0412\x044b\x0431\x043e\x0440",
+        L"2 (B) \x0422\x043e\x0440\x043c\x043e\x0437 / \x041d\x0430\x0437\x0430\x0434",
+        L"3 (X) \x041a\x0440\x0443\x0438\x0437 / \x041f\x041a\x041c",
+        L"4 (Y) \x0417\x0430\x0445\x0432\x0430\x0442 / \x0414\x043e\x043a",
+        L"5 (L) \x0429\x0438\x0442 / \x0412\x0432\x0435\x0440\x0445",
+        L"6 (R) \x041d\x0430\x043d\x043e\x0431\x043e\x0442\x044b / \x0412\x043d\x0438\x0437",
+        L"7 (ZL) \x0420\x0430\x043a\x0435\x0442\x044b",
+        L"8 (ZR) \x041e\x0433\x043e\x043d\x044c",
+        L"9 (L) \x041a\x0443\x0440\x0441 / \x041a\x0443\x0440\x0441\x043e\x0440",
+        L"10 (R) \x0413\x0430\x0437 \x0438 \x0421\x0442\x0440\x0435\x0439\x0444",
+        L"11 (L3) \x0421\x0432\x043e\x0431. \x043a\x0443\x0440\x0441\x043e\x0440",
+        L"12 (R3) \x0411\x043b\x0438\x0436. \x0432\x0440\x0430\x0433",
+        L"13 (+) \x041c\x0435\x043d\x044e \x043f\x0430\x0443\x0437\x044b",
+        L"14 (-) \x041a\x0430\x0440\x0442\x0430",
+        L"15 (D-Pad) \x0413\x0430\x0437 / \x0426\x0435\x043b\x044c",
+    };
+    for (int Index = 0; Index < 15; ++Index)
+    {
+        bool const bRight = (Index >= 8);
+        int const Row = bRight ? (Index - 8) : Index;
+        float const LegendPos[3] = {
+            bRight ? 0.215f : -0.020f,
+            -0.062f - static_cast<float>(Row) * 0.028f,
+            0.0f
+        };
+        float const LegendW = bRight ? 0.220f : 0.230f;
+        sprintf(Name, "sw_legend_%d", Index + 1);
+        SwitchLegendTexts[Index] = static_cast<NnTextControl*>(
+            CreateTextControl(Name, "HudSmall", LegendPos, nullptr, LegendW, 0.022f, 0.72f,
+                              0, 0, 0, 0));
+        SwitchLegendTexts[Index]->SetProperty(0x1d, reinterpret_cast<uintptr_t>(kLegend[Index]), 0);
+        SwitchLegendTexts[Index]->TextColour = G_NnPaletteArgb_679bb0;
+        HideControl(SwitchLegendTexts[Index]);
+    }
+#endif
     LeaveKeyMapPage();
 
     // 0x004ab0a3..0x004ab1f9: the credits. FUN_005a10e0("CreditsMessageText", 0.5, 0.44,
