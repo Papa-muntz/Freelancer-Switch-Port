@@ -264,6 +264,18 @@ private:
     int uFogStartLoc_ = -1;
     int uFogEndLoc_ = -1;
     int uTexTransformLoc_ = -1;
+    int uMvLoc_ = -1;
+    int uLightingEnableLoc_ = -1;
+    int uUseVertexDiffuseLoc_ = -1;
+    int uMatDiffuseLoc_ = -1;
+    int uMatAmbientLoc_ = -1;
+    int uMatEmissiveLoc_ = -1;
+    int uGlobalAmbientLoc_ = -1;
+    int uLightPosTypeLoc_ = -1;
+    int uLightDirRangeLoc_ = -1;
+    int uLightDiffuseLoc_ = -1;
+    int uLightAmbientLoc_ = -1;
+    int uLightAttenLoc_ = -1;
     bool hasS3tc_ = false;
     bool renderStateDirty_ = true;
 
@@ -281,10 +293,13 @@ private:
     float maxZ_ = 1.0f;
 
     // Matrices (4x4 row-major)
+    static constexpr int kMaxWorldPalette = 64;
     float world_[16]{};
     float view_[16]{};
     float proj_[16]{};
     float texTransform_[8][16]{};
+    float worldPalette_[kMaxWorldPalette][16]{};
+    std::vector<uint8_t> skinnedScratch_;
 
     // States
     std::unordered_map<int, int> pipelineStates_;

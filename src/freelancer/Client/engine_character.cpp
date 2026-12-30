@@ -388,16 +388,16 @@ void FEngineCharacterBody::Reset()
 long FEngineCharacterBody::GetRootBone() const
 {
     // FUN_004ca480.
-    int Bone = -1;
+    intptr_t Bone = -1;
     if (Deformable != nullptr)
         DALib::Deform->GetFirstBone(Deformable, &Bone);
-    return Bone;
+    return static_cast<long>(Bone);
 }
 
 FTransform* FEngineCharacterBody::GetRootTransform(FTransform* Out) const
 {
     // FUN_004cba10. The bone lookup is inlined (the same body as FUN_004ca480).
-    int Bone = -1;
+    intptr_t Bone = -1;
     if (Deformable != nullptr)
         DALib::Deform->GetFirstBone(Deformable, &Bone);
     float const* const Source = DALib::Engine->GetInstanceTransform(reinterpret_cast<void*>(Bone));
@@ -412,13 +412,13 @@ void FEngineCharacterBody::Advance(float Dt)
         return;
     float const Scaled = Dt * AnimRate;
 
-    int Bone = -1;
+    intptr_t Bone = -1;
     DALib::Deform->GetFirstBone(Deformable, &Bone);
     DALib::Anim->MixerWalk(static_cast<unsigned long>(Bone), Scaled);
 
     // 0x004cbaaf..0x004cbadf: the bone read again (the same test on +0 as FUN_004ca480), then
     // IEngine slot 27 with the scaled time as its third argument.
-    int Root = -1;
+    intptr_t Root = -1;
     if (Deformable != nullptr)
         DALib::Deform->GetFirstBone(Deformable, &Root);
     void* TimeArg = nullptr;

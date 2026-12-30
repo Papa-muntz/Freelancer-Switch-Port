@@ -406,11 +406,15 @@ namespace
         Entry->State->Characters.bComplete = 0;
         Entry->State->ScriptBehaviors.bComplete = 0;
         Entry->State->AmbientScripts.bComplete = 0;
+        // FL_PORT: CreateRoomRuntime MUST run before LocationInfoRequest because our synchronous
+        // single-player loopback delivers SendServerGFUpdateChar immediately inside
+        // LocationInfoRequest; UpsertClientLocationRoomCharacter checks Entry->Runtime != nullptr
+        // before spawning characters into Runtime->Slot518.
+        Entry->Runtime = CreateRoomRuntime(Entry->Room);
         // 0x00439eb5..0x00439edd: IServer slot 40 LocationInfoRequest(Location, session, true).
         IServer* const Server = GetLocationServer();
         if (Server != nullptr)
             Server->LocationInfoRequest(LocationId, GetPlayerConnectionId(), true);
-        Entry->Runtime = CreateRoomRuntime(Entry->Room);
         // 0x00439f1f..0x0043a014: with +0x5a clear, the three buckets of the room state are
         // synchronized in turn (+0x14, +0x2c, +0x44): FUN_005a89b0(&flag, 5.0f, 60.0f); a result
         // other than 1 FDUMPs "Synchronization failed" (line 0x108) and clears the flag. A flag

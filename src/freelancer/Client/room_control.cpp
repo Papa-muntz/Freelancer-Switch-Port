@@ -1553,6 +1553,10 @@ static void RoomControlRunStartScript(FRoomRuntime* Runtime, int CharacterKey, i
             break;
         }
     }
+#ifdef FL_PORT
+    std::fprintf(stderr, "[Room] RunStartScript room=%u char=%d beh=%d found=%d\n",
+                 Runtime->RoomId, CharacterKey, BehaviorKey, Character != nullptr ? 1 : 0);
+#endif
     if (Character == nullptr)
     {
         return;

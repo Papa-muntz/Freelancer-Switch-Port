@@ -68,7 +68,7 @@ namespace
         case 2:
         case 3:
             if (bAlsoD3dType)
-                Light->D3d.Type = static_cast<unsigned long>(LightType);
+                Light->D3d.Type = static_cast<uint32_t>(LightType);
             Light->Type = LightType;
             break;
         case -2:

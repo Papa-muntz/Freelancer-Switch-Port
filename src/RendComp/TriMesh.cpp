@@ -47,9 +47,9 @@ void TriMeshStreamCopy(const FRpVertexStream* Source, FRpVertexStream* Dest, uns
         Dest->Base = nullptr;
     if (Source->IndexArray != nullptr)
     {
-        void* Indices = new unsigned char[IndexCount * sizeof(unsigned long)];
-        Dest->IndexArray = (unsigned long*)Indices;
-        std::memcpy(Indices, Source->IndexArray, IndexCount * sizeof(unsigned long));
+        void* Indices = new unsigned char[IndexCount * sizeof(unsigned int)];
+        Dest->IndexArray = (unsigned int*)Indices;
+        std::memcpy(Indices, Source->IndexArray, IndexCount * sizeof(unsigned int));
     }
     else
         Dest->IndexArray = nullptr;
@@ -1300,7 +1300,7 @@ int DACOM_API FTriMeshArch::AddFaceGroupChannels(unsigned long Flags)
         Result = 0;
         if (Desc->Position.IndexArray == nullptr)
         {
-            Desc->Position.IndexArray = (unsigned long*)new unsigned char[Desc->SrcCount * sizeof(unsigned long)];
+            Desc->Position.IndexArray = (unsigned int*)new unsigned char[Desc->SrcCount * sizeof(unsigned int)];
             Desc->SrcFvf |= 0x2;
         }
     }
@@ -1309,7 +1309,7 @@ int DACOM_API FTriMeshArch::AddFaceGroupChannels(unsigned long Flags)
         Result = 0;
         if (Desc->Normal.IndexArray == nullptr)
         {
-            Desc->Normal.IndexArray = (unsigned long*)new unsigned char[Desc->SrcCount * sizeof(unsigned long)];
+            Desc->Normal.IndexArray = (unsigned int*)new unsigned char[Desc->SrcCount * sizeof(unsigned int)];
             Desc->SrcFvf |= 0x10;
         }
     }
@@ -1318,7 +1318,7 @@ int DACOM_API FTriMeshArch::AddFaceGroupChannels(unsigned long Flags)
         Result = 0;
         if (Desc->Tex[0].IndexArray == nullptr)
         {
-            Desc->Tex[0].IndexArray = (unsigned long*)new unsigned char[Desc->SrcCount * sizeof(unsigned long)];
+            Desc->Tex[0].IndexArray = (unsigned int*)new unsigned char[Desc->SrcCount * sizeof(unsigned int)];
             Desc->SrcFvf = (Desc->SrcFvf & 0xFFFFF1FF) | 0x100;
         }
     }
@@ -1327,7 +1327,7 @@ int DACOM_API FTriMeshArch::AddFaceGroupChannels(unsigned long Flags)
         Result = 0;
         if (Desc->Tex[1].IndexArray == nullptr)
         {
-            Desc->Tex[1].IndexArray = (unsigned long*)new unsigned char[Desc->SrcCount * sizeof(unsigned long)];
+            Desc->Tex[1].IndexArray = (unsigned int*)new unsigned char[Desc->SrcCount * sizeof(unsigned int)];
             Desc->SrcFvf = (Desc->SrcFvf & 0xFFFFF2FF) | 0x200;
         }
     }
@@ -1336,7 +1336,7 @@ int DACOM_API FTriMeshArch::AddFaceGroupChannels(unsigned long Flags)
         Result = 0;
         if (Desc->Diffuse.IndexArray == nullptr)
         {
-            Desc->Diffuse.IndexArray = (unsigned long*)new unsigned char[Desc->SrcCount * sizeof(unsigned long)];
+            Desc->Diffuse.IndexArray = (unsigned int*)new unsigned char[Desc->SrcCount * sizeof(unsigned int)];
             Desc->SrcFvf |= 0x40;
         }
     }
@@ -1351,7 +1351,7 @@ int DACOM_API FTriMeshArch::AddFaceGroupChannels(unsigned long Flags)
         if (Group->ExtraStreams[Extra].IndexArray == nullptr)
         {
             Group->ExtraStreams[Extra].IndexArray =
-                (unsigned long*)new unsigned char[Desc->SrcCount * sizeof(unsigned long)];
+                (unsigned int*)new unsigned char[Desc->SrcCount * sizeof(unsigned int)];
             Group->ExtraIndexCounts[Extra] = Desc->SrcCount;
         }
     }
@@ -1481,7 +1481,7 @@ static void TriMeshReadCornerIndices(IFileSystem* File, const char* Name, FRpVer
         return;
     if (bRead)
     {
-        unsigned long* Buffer = (unsigned long*)new unsigned char[Count * sizeof(unsigned long)];
+        unsigned int* Buffer = (unsigned int*)new unsigned char[Count * sizeof(unsigned int)];
         for (unsigned long Index = 0; Index < Count; ++Index)
             Buffer[Index] = DiskBuffer[Index];
         delete[] (const unsigned char*)DiskBuffer;
@@ -1725,7 +1725,7 @@ int FTriMeshArch::Clone(FTriMeshArch** Out)
 
 // The per-vertex index array a channel locks (FUN_06c25e30 / FUN_06c26000): 1 position, 8 normal,
 // 2 tex0, 4 tex1, 0x10 diffuse; 0x4000..0x20000 extra stream 0..3. Null for anything else.
-static const unsigned long** TriMeshChannelIndexArray(FTriMeshGroup* Group, unsigned long Channel)
+static const unsigned int** TriMeshChannelIndexArray(FTriMeshGroup* Group, unsigned long Channel)
 {
     FRpVertexSrcDesc* Desc = Group->Vertices;
     switch (Channel)
@@ -1753,16 +1753,16 @@ int FTriMeshArch::LockChannel(unsigned long Channel)
     }
     // TriMeshChannelIndexArray is non-null exactly for the nine channels 06c25e3e..06c25f34
     // map, and for those TriMeshLockedSlot gives the slot the LEA EBX picks (never 5).
-    const unsigned long** IndexArray = TriMeshChannelIndexArray(Group, Channel);
+    const unsigned int** IndexArray = TriMeshChannelIndexArray(Group, Channel);
     if (IndexArray == nullptr)
         return -1;
     const int Slot = TriMeshLockedSlot(Channel);
-    const unsigned long* Source = *IndexArray;
+    const unsigned int* Source = *IndexArray;
     if (Source == nullptr)
         return -1;
     unsigned short* Copy = (unsigned short*)new unsigned char[Group->IndexCount * 2];
     Locked[Slot] = Copy;
-    const unsigned long* Base = Source + Group->MinIndex;
+    const unsigned int* Base = Source + Group->MinIndex;
     for (unsigned long Index = 0; Index < Group->IndexCount; ++Index)
         Copy[Index] = (unsigned short)(Base[Group->Indices[Index]]);
     return 0;
@@ -1771,16 +1771,16 @@ int FTriMeshArch::LockChannel(unsigned long Channel)
 int FTriMeshArch::UnlockChannel(unsigned long Channel)
 {
     FTriMeshGroup* Group = Groups[Cursor];
-    unsigned long* Dest = nullptr;
+    unsigned int* Dest = nullptr;
     unsigned short** Slot = nullptr;
     const bool bExtra = (Channel == 0x4000 || Channel == 0x8000 || Channel == 0x10000 || Channel == 0x20000);
     if (!bExtra || Group->ExtraStreams != nullptr)
     {
         // Non-null exactly for the nine mapped channels (see LockChannel).
-        const unsigned long** IndexArray = TriMeshChannelIndexArray(Group, Channel);
+        const unsigned int** IndexArray = TriMeshChannelIndexArray(Group, Channel);
         if (IndexArray != nullptr)
         {
-            Dest = (unsigned long*)*IndexArray;
+            Dest = (unsigned int*)*IndexArray;
             Slot = &Locked[TriMeshLockedSlot(Channel)];
         }
     }
@@ -2086,16 +2086,16 @@ static void TriMeshCompactStream(const FRpVertexStream* Source, long SourceVerte
 {
     Dest->ByteSize = Source->ByteSize;
     Dest->Stride = Source->ByteSize;
-    Dest->IndexArray = (unsigned long*)new unsigned char[DestVertexCount * sizeof(unsigned long)];
+    Dest->IndexArray = (unsigned int*)new unsigned char[DestVertexCount * sizeof(unsigned int)];
     Dest->Count = DestElementCount;
     Dest->Base = new unsigned char[Dest->Stride * DestElementCount];
-    const unsigned long* SourceIndices = Source->IndexArray;
-    unsigned long* DestIndices = (unsigned long*)Dest->IndexArray;
+    const unsigned int* SourceIndices = Source->IndexArray;
+    unsigned int* DestIndices = (unsigned int*)Dest->IndexArray;
     for (long Vertex = 0; Vertex < SourceVertexCount; ++Vertex)
     {
         const long NewVertex = VertexMap[Vertex];
         if (NewVertex >= 0)
-            DestIndices[NewVertex] = (unsigned long)(ElementMap[SourceIndices[Vertex]]);
+            DestIndices[NewVertex] = (unsigned int)(ElementMap[SourceIndices[Vertex]]);
     }
     for (unsigned long Element = 0; Element < Source->Count; ++Element)
     {
@@ -2132,11 +2132,11 @@ static int TriMeshCompactInto(FTriMeshGroup** List, int GroupCount, const FRpVer
     unsigned long Tex0Used = 0;
     unsigned long Tex1Used = 0;
     unsigned long ColorsUsed = 0;
-    const unsigned long* PositionIndices = Source->Position.IndexArray;
-    const unsigned long* NormalIndices = Source->Normal.IndexArray;
-    const unsigned long* Tex0Indices = Source->Tex[0].IndexArray;
-    const unsigned long* Tex1Indices = Source->Tex[1].IndexArray;
-    const unsigned long* ColorIndices = Source->Diffuse.IndexArray;
+    const unsigned int* PositionIndices = Source->Position.IndexArray;
+    const unsigned int* NormalIndices = Source->Normal.IndexArray;
+    const unsigned int* Tex0Indices = Source->Tex[0].IndexArray;
+    const unsigned int* Tex1Indices = Source->Tex[1].IndexArray;
+    const unsigned int* ColorIndices = Source->Diffuse.IndexArray;
     for (int GroupIndex = 0; GroupIndex < GroupCount; ++GroupIndex)
     {
         FTriMeshGroup* Group = List[GroupIndex];
@@ -2295,13 +2295,13 @@ static void TriMeshAppendElements(unsigned char* Dest, unsigned long DestStride,
 }
 
 // The index loops of FUN_06c25140: Dest[VertexOffset + v] = Source[v] + ElementOffset.
-static void TriMeshAppendIndices(unsigned long* Dest, unsigned long VertexOffset, const unsigned long* Source,
+static void TriMeshAppendIndices(unsigned int* Dest, unsigned long VertexOffset, const unsigned int* Source,
                                  unsigned long VertexCount, unsigned long ElementOffset)
 {
-    unsigned long* Out = Dest + VertexOffset;
-    const unsigned long* In = Source;
+    unsigned int* Out = Dest + VertexOffset;
+    const unsigned int* In = Source;
     for (unsigned long Vertex = 0; Vertex < VertexCount; ++Vertex)
-        Out[Vertex] = In[Vertex] + ElementOffset;
+        Out[Vertex] = In[Vertex] + (unsigned int)ElementOffset;
 }
 
 int FTriMeshArch::CompactVertices()
@@ -2357,14 +2357,14 @@ int FTriMeshArch::CompactVertices()
     Vertices.Position.Count = SumPositions;
     Vertices.Position.ByteSize = FirstDesc->Position.ByteSize;
     Vertices.Position.Stride = FirstDesc->Position.Stride;
-    Vertices.Position.IndexArray = (unsigned long*)new unsigned char[SumVertices * sizeof(unsigned long)];
+    Vertices.Position.IndexArray = (unsigned int*)new unsigned char[SumVertices * sizeof(unsigned int)];
     Vertices.Position.Base = new unsigned char[FirstDesc->Position.Stride * SumPositions];
     if (SumNormals != 0)
     {
         Vertices.Normal.Count = SumNormals;
         Vertices.Normal.ByteSize = FirstDesc->Normal.ByteSize;
         Vertices.Normal.Stride = FirstDesc->Normal.Stride;
-        Vertices.Normal.IndexArray = (unsigned long*)new unsigned char[SumVertices * sizeof(unsigned long)];
+        Vertices.Normal.IndexArray = (unsigned int*)new unsigned char[SumVertices * sizeof(unsigned int)];
         Vertices.Normal.Base = new unsigned char[FirstDesc->Normal.Stride * SumNormals];
     }
     if (SumTex0 != 0)
@@ -2372,7 +2372,7 @@ int FTriMeshArch::CompactVertices()
         Vertices.Tex[0].Count = SumTex0;
         Vertices.Tex[0].ByteSize = FirstDesc->Tex[0].ByteSize;
         Vertices.Tex[0].Stride = FirstDesc->Tex[0].Stride;
-        Vertices.Tex[0].IndexArray = (unsigned long*)new unsigned char[SumVertices * sizeof(unsigned long)];
+        Vertices.Tex[0].IndexArray = (unsigned int*)new unsigned char[SumVertices * sizeof(unsigned int)];
         Vertices.Tex[0].Base = new unsigned char[FirstDesc->Tex[0].Stride * SumTex0];
     }
     if (SumTex1 != 0)
@@ -2380,7 +2380,7 @@ int FTriMeshArch::CompactVertices()
         Vertices.Tex[1].Count = SumTex1;
         Vertices.Tex[1].ByteSize = FirstDesc->Tex[1].ByteSize;
         Vertices.Tex[1].Stride = FirstDesc->Tex[1].Stride;
-        Vertices.Tex[1].IndexArray = (unsigned long*)new unsigned char[SumVertices * sizeof(unsigned long)];
+        Vertices.Tex[1].IndexArray = (unsigned int*)new unsigned char[SumVertices * sizeof(unsigned int)];
         Vertices.Tex[1].Base = new unsigned char[FirstDesc->Tex[1].Stride * SumTex1];
     }
     if (SumColors != 0)
@@ -2388,7 +2388,7 @@ int FTriMeshArch::CompactVertices()
         Vertices.Diffuse.Count = SumColors;
         Vertices.Diffuse.ByteSize = FirstDesc->Diffuse.ByteSize;
         Vertices.Diffuse.Stride = FirstDesc->Diffuse.Stride;
-        Vertices.Diffuse.IndexArray = (unsigned long*)new unsigned char[SumVertices * sizeof(unsigned long)];
+        Vertices.Diffuse.IndexArray = (unsigned int*)new unsigned char[SumVertices * sizeof(unsigned int)];
         Vertices.Diffuse.Base = new unsigned char[FirstDesc->Diffuse.Stride * SumColors];
     }
 
@@ -2406,20 +2406,20 @@ int FTriMeshArch::CompactVertices()
             Group->Indices[Corner] = (unsigned short)(
                 Group->Indices[Corner] + (unsigned short)DoneVertices);
         FRpVertexSrcDesc* Desc = Group->Vertices;
-        unsigned long* PositionOut = (unsigned long*)Vertices.Position.IndexArray;
+        unsigned int* PositionOut = (unsigned int*)Vertices.Position.IndexArray;
         TriMeshAppendIndices(PositionOut, DoneVertices, Desc->Position.IndexArray, Desc->SrcCount, DonePositions);
         TriMeshAppendElements((unsigned char*)Vertices.Position.Base, Vertices.Position.Stride,
                               DonePositions, Desc->Position.Base, Desc->Position.Stride, Desc->Position.Count, 0xC);
         if (SumNormals != 0)
         {
-            TriMeshAppendIndices((unsigned long*)Vertices.Normal.IndexArray, DoneVertices,
+            TriMeshAppendIndices((unsigned int*)Vertices.Normal.IndexArray, DoneVertices,
                                  Desc->Normal.IndexArray, Desc->SrcCount, DoneNormals);
             TriMeshAppendElements((unsigned char*)Vertices.Normal.Base, Vertices.Normal.Stride,
                                   DoneNormals, Desc->Normal.Base, Desc->Normal.Stride, Desc->Normal.Count, 0xC);
         }
         if (SumTex0 != 0)
         {
-            TriMeshAppendIndices((unsigned long*)Vertices.Tex[0].IndexArray, DoneVertices,
+            TriMeshAppendIndices((unsigned int*)Vertices.Tex[0].IndexArray, DoneVertices,
                                  Desc->Tex[0].IndexArray, Desc->SrcCount, DoneTex0);
             TriMeshAppendElements((unsigned char*)(Vertices.Tex[0].Base), Vertices.Tex[0].Stride,
                                   DoneTex0, Desc->Tex[0].Base, Desc->Tex[0].Stride, Desc->Tex[0].Count,
@@ -2427,7 +2427,7 @@ int FTriMeshArch::CompactVertices()
         }
         if (SumTex1 != 0)
         {
-            TriMeshAppendIndices((unsigned long*)Vertices.Tex[1].IndexArray, DoneVertices,
+            TriMeshAppendIndices((unsigned int*)Vertices.Tex[1].IndexArray, DoneVertices,
                                  Desc->Tex[1].IndexArray, Desc->SrcCount, DoneTex1);
             TriMeshAppendElements((unsigned char*)(Vertices.Tex[1].Base), Vertices.Tex[1].Stride,
                                   DoneTex1, Desc->Tex[1].Base, Desc->Tex[1].Stride, Desc->Tex[1].Count,
@@ -2435,7 +2435,7 @@ int FTriMeshArch::CompactVertices()
         }
         if (SumColors != 0)
         {
-            TriMeshAppendIndices((unsigned long*)Vertices.Diffuse.IndexArray, DoneVertices,
+            TriMeshAppendIndices((unsigned int*)Vertices.Diffuse.IndexArray, DoneVertices,
                                  Desc->Diffuse.IndexArray, Desc->SrcCount, DoneColors);
             TriMeshAppendElements((unsigned char*)Vertices.Diffuse.Base, Vertices.Diffuse.Stride,
                                   DoneColors, Desc->Diffuse.Base, Desc->Diffuse.Stride, Desc->Diffuse.Count,
@@ -2463,7 +2463,7 @@ int FTriMeshArch::CompactVertices()
 unsigned long FTriMeshGroup::ClassifyTriangle(int Triangle, const float* Plane, float PlaneD) const
 {
     const FRpVertexSrcDesc* Desc = this->Vertices;
-    const unsigned long* PositionIndices = Desc->Position.IndexArray;
+    const unsigned int* PositionIndices = Desc->Position.IndexArray;
     const unsigned long Stride = Desc->Position.Stride;
     const unsigned char* Base = Desc->Position.Base;
     const unsigned short* Corner = this->Indices + Triangle * 3;
@@ -2668,8 +2668,8 @@ static void TriMeshStreamGrow(FRpVertexStream* Stream, unsigned long OldCount, u
     std::memcpy(Elements, Stream->Base, Stream->Stride * Stream->Count);
     delete[] Stream->Base;
     Stream->Base = Elements;
-    unsigned long* Indices = (unsigned long*)new unsigned char[NewCount * sizeof(unsigned long)];
-    std::memcpy(Indices, Stream->IndexArray, OldCount * sizeof(unsigned long));
+    unsigned int* Indices = (unsigned int*)new unsigned char[NewCount * sizeof(unsigned int)];
+    std::memcpy(Indices, Stream->IndexArray, OldCount * sizeof(unsigned int));
     delete[] (const unsigned char*)Stream->IndexArray;
     Stream->IndexArray = Indices;
 }
@@ -2679,14 +2679,14 @@ static void TriMeshStreamGrow(FRpVertexStream* Stream, unsigned long OldCount, u
 static void TriMeshStreamAppend(FRpVertexStream* Stream, unsigned long Vertex, const unsigned char* Source)
 {
     std::memcpy((unsigned char*)Stream->Base + Stream->Stride * Stream->Count, Source, Stream->ByteSize);
-    ((unsigned long*)Stream->IndexArray)[Vertex] = Stream->Count;
+    ((unsigned int*)Stream->IndexArray)[Vertex] = Stream->Count;
     Stream->Count += 1;
 }
 
 // The element a vertex names in a stream (base + index[vertex] * stride).
 static const unsigned char* TriMeshStreamElement(const FRpVertexStream* Stream, unsigned short Vertex)
 {
-    const unsigned long* Indices = Stream->IndexArray;
+    const unsigned int* Indices = Stream->IndexArray;
     return Stream->Base + Indices[Vertex] * Stream->Stride;
 }
 

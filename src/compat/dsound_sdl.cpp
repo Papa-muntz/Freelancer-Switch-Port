@@ -601,19 +601,39 @@ void FDirectSoundBuffer::MixInto(int32_t* dstStereo, int numFrames, int dstRate,
                 wrapped = true;
             } else {
                 playing_ = false;
+                playSamplePos_ = 0.0;
                 stoppedNow = true;
                 break;
             }
         }
-        const uint8_t* ptr = data_.data() + idx * static_cast<size_t>(frameBytes);
-        int32_t sL = 0, sR = 0;
+        const double frac = playSamplePos_ - static_cast<double>(idx);
+        size_t idxNext = idx + 1;
+        if (idxNext >= totalFrames) {
+            idxNext = looping_ ? 0 : idx;
+        }
+        const uint8_t* ptr0 = data_.data() + idx * static_cast<size_t>(frameBytes);
+        const uint8_t* ptr1 = data_.data() + idxNext * static_cast<size_t>(frameBytes);
+        float sL = 0.0f, sR = 0.0f;
         if (bits == 16) {
-            const int16_t* p16 = reinterpret_cast<const int16_t*>(ptr);
-            sL = p16[0];
-            sR = (ch >= 2) ? p16[1] : sL;
+            const int16_t* p0 = reinterpret_cast<const int16_t*>(ptr0);
+            const int16_t* p1 = reinterpret_cast<const int16_t*>(ptr1);
+            const float f = static_cast<float>(frac);
+            sL = static_cast<float>(p0[0]) + (static_cast<float>(p1[0]) - static_cast<float>(p0[0])) * f;
+            sR = (ch >= 2)
+                ? (static_cast<float>(p0[1]) + (static_cast<float>(p1[1]) - static_cast<float>(p0[1])) * f)
+                : sL;
         } else if (bits == 8) {
-            sL = (static_cast<int32_t>(ptr[0]) - 128) * 256;
-            sR = (ch >= 2) ? ((static_cast<int32_t>(ptr[1]) - 128) * 256) : sL;
+            const float f = static_cast<float>(frac);
+            const float aL = static_cast<float>((static_cast<int32_t>(ptr0[0]) - 128) * 256);
+            const float bL = static_cast<float>((static_cast<int32_t>(ptr1[0]) - 128) * 256);
+            sL = aL + (bL - aL) * f;
+            if (ch >= 2) {
+                const float aR = static_cast<float>((static_cast<int32_t>(ptr0[1]) - 128) * 256);
+                const float bR = static_cast<float>((static_cast<int32_t>(ptr1[1]) - 128) * 256);
+                sR = aR + (bR - aR) * f;
+            } else {
+                sR = sL;
+            }
         }
         dstStereo[i * 2 + 0] += static_cast<int32_t>(sL * gainL);
         dstStereo[i * 2 + 1] += static_cast<int32_t>(sR * gainR);
@@ -998,9 +1018,11 @@ MMRESULT acmStreamConvert(HACMSTREAM has, LPACMSTREAMHEADER pash, DWORD fdwConve
             }
         }
 
-        // On whole-file decode (ACM_STREAMCONVERTF_END), consume trailing padding so WavLib
-        // does not report "did not decode entire sound".
-        if (isEnd && pash->cbSrcLengthUsed < pash->cbSrcLength && dstRem > 0) {
+        // On whole-file decode (ACM_STREAMCONVERTF_END without BLOCKALIGN), consume trailing
+        // padding so WavLib does not report "did not decode entire sound". Streaming chunks pass
+        // BLOCKALIGN | END (0x24) and MUST keep unconsumed trailing partial MP3 frames.
+        if (isEnd && !(fdwConvert & ACM_STREAMCONVERTF_BLOCKALIGN) &&
+            pash->cbSrcLengthUsed < pash->cbSrcLength && dstRem > 0) {
             pash->cbSrcLengthUsed = pash->cbSrcLength;
         }
         pash->cbDstLengthUsed = pash->cbDstLength - dstRem;

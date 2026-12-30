@@ -28,17 +28,50 @@ namespace rpsdl {
 
 namespace {
 
-constexpr unsigned int kFvfXyz     = 0x002;
-constexpr unsigned int kFvfXyzRhw  = 0x004;
-constexpr unsigned int kFvfNormal  = 0x010;
-constexpr unsigned int kFvfDiffuse = 0x040;
-constexpr unsigned int kFvfSpecular= 0x080;
-constexpr unsigned int kFvfTexMask = 0xF00;
+constexpr unsigned int kFvfPositionMask   = 0x00E;
+constexpr unsigned int kFvfXyz            = 0x002;
+constexpr unsigned int kFvfXyzRhw         = 0x004;
+constexpr unsigned int kFvfXyzB1          = 0x006;
+constexpr unsigned int kFvfXyzB2          = 0x008;
+constexpr unsigned int kFvfXyzB3          = 0x00A;
+constexpr unsigned int kFvfXyzB4          = 0x00C;
+constexpr unsigned int kFvfXyzB5          = 0x00E;
+constexpr unsigned int kFvfLastBetaUbyte4 = 0x1000;
+constexpr unsigned int kFvfNormal         = 0x010;
+constexpr unsigned int kFvfDiffuse        = 0x040;
+constexpr unsigned int kFvfSpecular       = 0x080;
+constexpr unsigned int kFvfTexMask        = 0xF00;
+
+inline bool IsFvfXyzRhw(unsigned int fvf) {
+    return (fvf & kFvfPositionMask) == kFvfXyzRhw;
+}
+
+inline unsigned int FvfPositionBytes(unsigned int fvf) {
+    switch (fvf & kFvfPositionMask) {
+    case kFvfXyz:    return 12;
+    case kFvfXyzRhw: return 16;
+    case kFvfXyzB1:  return 16;
+    case kFvfXyzB2:  return 20;
+    case kFvfXyzB3:  return 24;
+    case kFvfXyzB4:  return 28;
+    case kFvfXyzB5:  return 32;
+    default:         return 0;
+    }
+}
+
+inline unsigned int FvfBetaCount(unsigned int fvf) {
+    switch (fvf & kFvfPositionMask) {
+    case kFvfXyzB1: return 1;
+    case kFvfXyzB2: return 2;
+    case kFvfXyzB3: return 3;
+    case kFvfXyzB4: return 4;
+    case kFvfXyzB5: return 5;
+    default:        return 0;
+    }
+}
 
 unsigned int ComputeFvfStride(unsigned int fvf) {
-    unsigned int stride = 0;
-    if (fvf & kFvfXyzRhw) stride += 16;
-    else if (fvf & kFvfXyz) stride += 12;
+    unsigned int stride = FvfPositionBytes(fvf);
     if (fvf & kFvfNormal) stride += 12;
     if (fvf & kFvfDiffuse) stride += 4;
     if (fvf & kFvfSpecular) stride += 4;
@@ -131,12 +164,10 @@ bool CopyVertexDescToBuffer(uint8_t* dstBase,
         uint8_t* v = dstBase + static_cast<size_t>(dstBaseVertex + i) * dstStride;
         unsigned int sIdx = srcStart + i;
         unsigned int off = 0;
-        if (dstFvf & kFvfXyzRhw) {
-            CopyStreamElement(v + off, src->Position, sIdx, 16);
-            off += 16;
-        } else if (dstFvf & kFvfXyz) {
-            CopyStreamElement(v + off, src->Position, sIdx, 12);
-            off += 12;
+        unsigned int posBytes = FvfPositionBytes(dstFvf);
+        if (posBytes > 0) {
+            CopyStreamElement(v + off, src->Position, sIdx, posBytes);
+            off += posBytes;
         }
         if (dstFvf & kFvfNormal) {
             CopyStreamElement(v + off, src->Normal, sIdx, 12);
@@ -188,6 +219,10 @@ GLuint CompileShader(GLenum type, const char* src) {
     GLint ok = 0;
     glGetShaderiv(s, GL_COMPILE_STATUS, &ok);
     if (!ok) {
+        char logBuf[1024]{};
+        glGetShaderInfoLog(s, sizeof(logBuf), nullptr, logBuf);
+        std::fprintf(stderr, "[RPSDL] Shader compile error (%s): %s\n",
+                     type == GL_VERTEX_SHADER ? "VS" : "FS", logBuf);
         glDeleteShader(s);
         return 0;
     }
@@ -201,6 +236,9 @@ FRPSDL::FRPSDL() {
     SetIdentity4x4(world_);
     SetIdentity4x4(view_);
     SetIdentity4x4(proj_);
+    for (int i = 0; i < kMaxWorldPalette; ++i) {
+        SetIdentity4x4(worldPalette_[i]);
+    }
     for (int i = 0; i < 8; ++i) {
         SetIdentity4x4(texTransform_[i]);
         stageTextures_[i] = nullptr;
@@ -320,7 +358,14 @@ GENRESULT DACOM_API FRPSDL::SetPipelineState(int Id, int Value) {
 GENRESULT DACOM_API FRPSDL::GetPipelineState(int Id, int* Out) {
     if (!Out) return GR_INVALID_PARMS;
     auto it = pipelineStates_.find(Id);
-    *Out = (it != pipelineStates_.end()) ? it->second : 0;
+    if (it != pipelineStates_.end()) {
+        *Out = it->second;
+    } else if (Id == 7) {
+        // VIEWSPACE_LIGHTS defaults to 1 in retail RP8
+        *Out = 1;
+    } else {
+        *Out = 0;
+    }
     return GR_OK;
 }
 
@@ -401,14 +446,64 @@ bool FRPSDL::InitGlResources() {
         "layout(location=0) in vec3 aPos;\n"
         "layout(location=1) in vec4 aColor;\n"
         "layout(location=2) in vec2 aUv;\n"
+        "layout(location=3) in vec3 aNormal;\n"
         "uniform mat4 uMVP;\n"
+        "uniform mat4 uMV;\n"
         "uniform mat4 uTexTransform;\n"
+        "uniform vec4 uDiffuse;\n"
+        "uniform float uLightingEnable;\n"
+        "uniform float uUseVertexDiffuse;\n"
+        "uniform vec4 uMatDiffuse;\n"
+        "uniform vec3 uMatAmbient;\n"
+        "uniform vec3 uMatEmissive;\n"
+        "uniform vec3 uGlobalAmbient;\n"
+        "uniform vec4 uLightPosType[8];\n"
+        "uniform vec4 uLightDirRange[8];\n"
+        "uniform vec3 uLightDiffuse[8];\n"
+        "uniform vec3 uLightAmbient[8];\n"
+        "uniform vec3 uLightAtten[8];\n"
         "out vec4 vColor;\n"
         "out vec2 vUv;\n"
         "out float vFogDepth;\n"
         "void main() {\n"
         "    gl_Position = uMVP * vec4(aPos, 1.0);\n"
-        "    vColor = aColor.bgra;\n"
+        "    if (uLightingEnable > 0.5) {\n"
+        "        vec3 matDiff = (uUseVertexDiffuse > 0.5) ? aColor.bgr : uMatDiffuse.rgb;\n"
+        "        float matAlpha = (uUseVertexDiffuse > 0.5) ? aColor.a : uMatDiffuse.a;\n"
+        "        vec3 posCam = (uMV * vec4(aPos, 1.0)).xyz;\n"
+        "        vec3 nCam = (uMV * vec4(aNormal, 0.0)).xyz;\n"
+        "        float nLen = length(nCam);\n"
+        "        if (nLen > 0.0001) nCam /= nLen;\n"
+        "        vec3 lit = uMatEmissive + uGlobalAmbient * uMatAmbient;\n"
+        "        for (int i = 0; i < 8; ++i) {\n"
+        "            float lType = uLightPosType[i].w;\n"
+        "            if (lType > 0.5) {\n"
+        "                vec3 L = vec3(0.0, 0.0, 1.0);\n"
+        "                float atten = 1.0;\n"
+        "                if (lType > 2.5) {\n"
+        "                    L = -uLightDirRange[i].xyz;\n"
+        "                    float lLen = length(L);\n"
+        "                    if (lLen > 0.0001) L /= lLen;\n"
+        "                } else {\n"
+        "                    vec3 toLight = uLightPosType[i].xyz - posCam;\n"
+        "                    float dist = length(toLight);\n"
+        "                    float range = uLightDirRange[i].w;\n"
+        "                    if (range > 0.0 && dist > range) {\n"
+        "                        atten = 0.0;\n"
+        "                    } else {\n"
+        "                        L = (dist > 0.0001) ? (toLight / dist) : vec3(0.0, 0.0, 1.0);\n"
+        "                        float denom = uLightAtten[i].x + uLightAtten[i].y * dist + uLightAtten[i].z * dist * dist;\n"
+        "                        atten = (denom > 0.0001) ? clamp(1.0 / denom, 0.0, 1.0) : 1.0;\n"
+        "                    }\n"
+        "                }\n"
+        "                float ndotl = max(dot(nCam, L), 0.0);\n"
+        "                lit += atten * (uLightAmbient[i] * uMatAmbient + uLightDiffuse[i] * matDiff * ndotl);\n"
+        "            }\n"
+        "        }\n"
+        "        vColor = vec4(clamp(lit, 0.0, 1.0), matAlpha);\n"
+        "    } else {\n"
+        "        vColor = aColor.bgra * uDiffuse;\n"
+        "    }\n"
         "    vUv = (uTexTransform * vec4(aUv, 0.0, 1.0)).xy;\n"
         "    vFogDepth = gl_Position.w;\n"
         "}\n";
@@ -418,7 +513,6 @@ bool FRPSDL::InitGlResources() {
         "in vec2 vUv;\n"
         "in float vFogDepth;\n"
         "uniform sampler2D uTex;\n"
-        "uniform vec4 uDiffuse;\n"
         "uniform float uAlphaTest;\n"
         "uniform float uAlphaRef;\n"
         "uniform float uFogEnable;\n"
@@ -427,7 +521,7 @@ bool FRPSDL::InitGlResources() {
         "uniform float uFogEnd;\n"
         "out vec4 FragColor;\n"
         "void main() {\n"
-        "    vec4 col = texture(uTex, vUv) * vColor * uDiffuse;\n"
+        "    vec4 col = texture(uTex, vUv) * vColor;\n"
         "    if (uAlphaTest > 0.5 && col.a < uAlphaRef) discard;\n"
         "    if (uFogEnable > 0.5) {\n"
         "        float f = clamp((uFogEnd - vFogDepth) / max(uFogEnd - uFogStart, 0.001), 0.0, 1.0);\n"
@@ -440,14 +534,64 @@ bool FRPSDL::InitGlResources() {
         "attribute vec3 aPos;\n"
         "attribute vec4 aColor;\n"
         "attribute vec2 aUv;\n"
+        "attribute vec3 aNormal;\n"
         "uniform mat4 uMVP;\n"
+        "uniform mat4 uMV;\n"
         "uniform mat4 uTexTransform;\n"
+        "uniform vec4 uDiffuse;\n"
+        "uniform float uLightingEnable;\n"
+        "uniform float uUseVertexDiffuse;\n"
+        "uniform vec4 uMatDiffuse;\n"
+        "uniform vec3 uMatAmbient;\n"
+        "uniform vec3 uMatEmissive;\n"
+        "uniform vec3 uGlobalAmbient;\n"
+        "uniform vec4 uLightPosType[8];\n"
+        "uniform vec4 uLightDirRange[8];\n"
+        "uniform vec3 uLightDiffuse[8];\n"
+        "uniform vec3 uLightAmbient[8];\n"
+        "uniform vec3 uLightAtten[8];\n"
         "varying vec4 vColor;\n"
         "varying vec2 vUv;\n"
         "varying float vFogDepth;\n"
         "void main() {\n"
         "    gl_Position = uMVP * vec4(aPos, 1.0);\n"
-        "    vColor = aColor.bgra;\n"
+        "    if (uLightingEnable > 0.5) {\n"
+        "        vec3 matDiff = (uUseVertexDiffuse > 0.5) ? aColor.bgr : uMatDiffuse.rgb;\n"
+        "        float matAlpha = (uUseVertexDiffuse > 0.5) ? aColor.a : uMatDiffuse.a;\n"
+        "        vec3 posCam = (uMV * vec4(aPos, 1.0)).xyz;\n"
+        "        vec3 nCam = (uMV * vec4(aNormal, 0.0)).xyz;\n"
+        "        float nLen = length(nCam);\n"
+        "        if (nLen > 0.0001) nCam /= nLen;\n"
+        "        vec3 lit = uMatEmissive + uGlobalAmbient * uMatAmbient;\n"
+        "        for (int i = 0; i < 8; ++i) {\n"
+        "            float lType = uLightPosType[i].w;\n"
+        "            if (lType > 0.5) {\n"
+        "                vec3 L = vec3(0.0, 0.0, 1.0);\n"
+        "                float atten = 1.0;\n"
+        "                if (lType > 2.5) {\n"
+        "                    L = -uLightDirRange[i].xyz;\n"
+        "                    float lLen = length(L);\n"
+        "                    if (lLen > 0.0001) L /= lLen;\n"
+        "                } else {\n"
+        "                    vec3 toLight = uLightPosType[i].xyz - posCam;\n"
+        "                    float dist = length(toLight);\n"
+        "                    float range = uLightDirRange[i].w;\n"
+        "                    if (range > 0.0 && dist > range) {\n"
+        "                        atten = 0.0;\n"
+        "                    } else {\n"
+        "                        L = (dist > 0.0001) ? (toLight / dist) : vec3(0.0, 0.0, 1.0);\n"
+        "                        float denom = uLightAtten[i].x + uLightAtten[i].y * dist + uLightAtten[i].z * dist * dist;\n"
+        "                        atten = (denom > 0.0001) ? clamp(1.0 / denom, 0.0, 1.0) : 1.0;\n"
+        "                    }\n"
+        "                }\n"
+        "                float ndotl = max(dot(nCam, L), 0.0);\n"
+        "                lit += atten * (uLightAmbient[i] * uMatAmbient + uLightDiffuse[i] * matDiff * ndotl);\n"
+        "            }\n"
+        "        }\n"
+        "        vColor = vec4(clamp(lit, 0.0, 1.0), matAlpha);\n"
+        "    } else {\n"
+        "        vColor = aColor.bgra * uDiffuse;\n"
+        "    }\n"
         "    vUv = (uTexTransform * vec4(aUv, 0.0, 1.0)).xy;\n"
         "    vFogDepth = gl_Position.w;\n"
         "}\n";
@@ -457,7 +601,6 @@ bool FRPSDL::InitGlResources() {
         "varying vec2 vUv;\n"
         "varying float vFogDepth;\n"
         "uniform sampler2D uTex;\n"
-        "uniform vec4 uDiffuse;\n"
         "uniform float uAlphaTest;\n"
         "uniform float uAlphaRef;\n"
         "uniform float uFogEnable;\n"
@@ -465,7 +608,7 @@ bool FRPSDL::InitGlResources() {
         "uniform float uFogStart;\n"
         "uniform float uFogEnd;\n"
         "void main() {\n"
-        "    vec4 col = texture2D(uTex, vUv) * vColor * uDiffuse;\n"
+        "    vec4 col = texture2D(uTex, vUv) * vColor;\n"
         "    if (uAlphaTest > 0.5 && col.a < uAlphaRef) discard;\n"
         "    if (uFogEnable > 0.5) {\n"
         "        float f = clamp((uFogEnd - vFogDepth) / max(uFogEnd - uFogStart, 0.001), 0.0, 1.0);\n"
@@ -489,6 +632,7 @@ bool FRPSDL::InitGlResources() {
     glBindAttribLocation(prog, 0, "aPos");
     glBindAttribLocation(prog, 1, "aColor");
     glBindAttribLocation(prog, 2, "aUv");
+    glBindAttribLocation(prog, 3, "aNormal");
     glLinkProgram(prog);
     glDeleteShader(vs);
     glDeleteShader(fs);
@@ -496,11 +640,15 @@ bool FRPSDL::InitGlResources() {
     GLint linked = 0;
     glGetProgramiv(prog, GL_LINK_STATUS, &linked);
     if (!linked) {
+        char logBuf[1024]{};
+        glGetProgramInfoLog(prog, sizeof(logBuf), nullptr, logBuf);
+        std::fprintf(stderr, "[RPSDL] Program link error: %s\n", logBuf);
         glDeleteProgram(prog);
         return false;
     }
     shaderProg_ = prog;
     uMvpLoc_ = glGetUniformLocation(prog, "uMVP");
+    uMvLoc_ = glGetUniformLocation(prog, "uMV");
     uTexLoc_ = glGetUniformLocation(prog, "uTex");
     uDiffuseLoc_ = glGetUniformLocation(prog, "uDiffuse");
     uAlphaTestLoc_ = glGetUniformLocation(prog, "uAlphaTest");
@@ -510,6 +658,17 @@ bool FRPSDL::InitGlResources() {
     uFogStartLoc_ = glGetUniformLocation(prog, "uFogStart");
     uFogEndLoc_ = glGetUniformLocation(prog, "uFogEnd");
     uTexTransformLoc_ = glGetUniformLocation(prog, "uTexTransform");
+    uLightingEnableLoc_ = glGetUniformLocation(prog, "uLightingEnable");
+    uUseVertexDiffuseLoc_ = glGetUniformLocation(prog, "uUseVertexDiffuse");
+    uMatDiffuseLoc_ = glGetUniformLocation(prog, "uMatDiffuse");
+    uMatAmbientLoc_ = glGetUniformLocation(prog, "uMatAmbient");
+    uMatEmissiveLoc_ = glGetUniformLocation(prog, "uMatEmissive");
+    uGlobalAmbientLoc_ = glGetUniformLocation(prog, "uGlobalAmbient");
+    uLightPosTypeLoc_ = glGetUniformLocation(prog, "uLightPosType");
+    uLightDirRangeLoc_ = glGetUniformLocation(prog, "uLightDirRange");
+    uLightDiffuseLoc_ = glGetUniformLocation(prog, "uLightDiffuse");
+    uLightAmbientLoc_ = glGetUniformLocation(prog, "uLightAmbient");
+    uLightAttenLoc_ = glGetUniformLocation(prog, "uLightAtten");
 
     const char* exts = reinterpret_cast<const char*>(glGetString(GL_EXTENSIONS));
     hasS3tc_ = (exts != nullptr) &&
@@ -838,6 +997,7 @@ GENRESULT DACOM_API FRPSDL::GetWindow(HWND* OutHwnd, int* OutLeft, int* OutRight
 
 GENRESULT DACOM_API FRPSDL::SetWorld(const float* M12) {
     M12ToM16(M12, world_);
+    std::memcpy(worldPalette_[0], world_, sizeof(world_));
     return GR_OK;
 }
 
@@ -858,6 +1018,7 @@ GENRESULT DACOM_API FRPSDL::GetView(float* Out12) {
 
 GENRESULT DACOM_API FRPSDL::SetModelview(const float* M12) {
     M12ToM16(M12, world_);
+    std::memcpy(worldPalette_[0], world_, sizeof(world_));
     SetIdentity4x4(view_);
     return GR_OK;
 }
@@ -1148,6 +1309,7 @@ GENRESULT DACOM_API FRPSDL::ResetRenderStatesToDefaults() {
     renderStates_[D3DRS_SRCBLEND] = 5; // SRCALPHA
     renderStates_[D3DRS_DESTBLEND] = 6; // INVSRCALPHA
     renderStates_[D3DRS_LIGHTING] = 1;
+    renderStates_[D3DRS_AMBIENT] = 0;
     renderStates_[D3DRS_COLORVERTEX] = 1;
     renderStates_[D3DRS_DIFFUSEMATERIALSOURCE] = 1;
     for (int i = 0; i < 8; ++i) {
@@ -1317,8 +1479,20 @@ void FRPSDL::DrawGl(D3DPRIMITIVETYPE type,
     }
     glUseProgram(shaderProg_);
 
+    auto getRsDraw = [this](unsigned int key, unsigned int defVal) -> unsigned int {
+        auto it = renderStates_.find(key);
+        return (it != renderStates_.end()) ? it->second : defVal;
+    };
+    const unsigned int betaCount = FvfBetaCount(fvf);
+    const unsigned int vertexBlend = getRsDraw(151u /*D3DRS_VERTEXBLEND*/, 0u);
+    const bool indexedBlend = (getRsDraw(167u /*D3DRS_INDEXEDVERTEXBLENDENABLE*/, 0u) != 0u);
+    const bool doCpuSkinning = indexedBlend && (vertexBlend > 0u) && (betaCount >= 2u) &&
+                               ((fvf & kFvfLastBetaUbyte4) != 0u) && (vbPtr != nullptr);
+
+    float mv[16]{};
+    SetIdentity4x4(mv);
     float mvp[16]{};
-    if (fvf & kFvfXyzRhw) {
+    if (IsFvfXyzRhw(fvf)) {
         const float w = (vpW_ > 0) ? static_cast<float>(vpW_) : 1.0f;
         const float h = (vpH_ > 0) ? static_cast<float>(vpH_) : 1.0f;
         const float l = static_cast<float>(vpX_);
@@ -1330,8 +1504,10 @@ void FRPSDL::DrawGl(D3DPRIMITIVETYPE type,
         mvp[10] =  2.0f;
         mvp[11] = -1.0f;
         mvp[15] =  1.0f;
+    } else if (doCpuSkinning) {
+        std::memcpy(mv, view_, sizeof(mv));
+        MulMat4(proj_, mv, mvp);
     } else {
-        float mv[16]{};
         MulMat4(view_, world_, mv);
         MulMat4(proj_, mv, mvp);
     }
@@ -1342,9 +1518,76 @@ void FRPSDL::DrawGl(D3DPRIMITIVETYPE type,
         }
     }
     if (uMvpLoc_ >= 0) glUniformMatrix4fv(uMvpLoc_, 1, GL_FALSE, mvpT);
-    if (uDiffuseLoc_ >= 0) {
-        auto litIt = renderStates_.find(D3DRS_LIGHTING);
-        const bool isLit = (litIt == renderStates_.end()) ? true : (litIt->second != 0);
+    const bool isLit = (getRsDraw(D3DRS_LIGHTING, 1) != 0);
+    const bool useLighting = isLit && !IsFvfXyzRhw(fvf) && ((fvf & kFvfNormal) != 0);
+    if (uLightingEnableLoc_ >= 0) {
+        glUniform1f(uLightingEnableLoc_, useLighting ? 1.0f : 0.0f);
+    }
+    if (useLighting) {
+        if (uMvLoc_ >= 0) {
+            float mvT[16]{};
+            for (int r = 0; r < 4; ++r)
+                for (int c = 0; c < 4; ++c)
+                    mvT[c * 4 + r] = mv[r * 4 + c];
+            glUniformMatrix4fv(uMvLoc_, 1, GL_FALSE, mvT);
+        }
+        const bool colorVertex = (getRsDraw(D3DRS_COLORVERTEX, 1) != 0);
+        const bool useVtxDiff = ((fvf & kFvfDiffuse) != 0) && colorVertex &&
+                                (getRsDraw(D3DRS_DIFFUSEMATERIALSOURCE, 1) == 1u);
+        if (uUseVertexDiffuseLoc_ >= 0) glUniform1f(uUseVertexDiffuseLoc_, useVtxDiff ? 1.0f : 0.0f);
+        if (uMatDiffuseLoc_ >= 0) {
+            glUniform4f(uMatDiffuseLoc_, material_.Diffuse.r, material_.Diffuse.g,
+                        material_.Diffuse.b, material_.Diffuse.a);
+        }
+        if (uMatAmbientLoc_ >= 0) {
+            glUniform3f(uMatAmbientLoc_, material_.Ambient.r, material_.Ambient.g, material_.Ambient.b);
+        }
+        if (uMatEmissiveLoc_ >= 0) {
+            glUniform3f(uMatEmissiveLoc_, material_.Emissive.r, material_.Emissive.g, material_.Emissive.b);
+        }
+        if (uGlobalAmbientLoc_ >= 0) {
+            const uint32_t amb = getRsDraw(D3DRS_AMBIENT, 0);
+            glUniform3f(uGlobalAmbientLoc_,
+                        static_cast<float>((amb >> 16) & 0xFFu) / 255.0f,
+                        static_cast<float>((amb >> 8) & 0xFFu) / 255.0f,
+                        static_cast<float>(amb & 0xFFu) / 255.0f);
+        }
+        float posType[8 * 4]{};
+        float dirRange[8 * 4]{};
+        float lDiff[8 * 3]{};
+        float lAmb[8 * 3]{};
+        float lAtten[8 * 3]{};
+        int activeLights = 0;
+        for (const auto& kv : lightEnabled_) {
+            if (kv.second == 0 || activeLights >= 8) continue;
+            auto litIt = lights_.find(kv.first);
+            if (litIt == lights_.end()) continue;
+            const D3DLIGHT8& L = litIt->second;
+            const int i = activeLights++;
+            posType[i * 4 + 0] = L.Position.x;
+            posType[i * 4 + 1] = L.Position.y;
+            posType[i * 4 + 2] = -L.Position.z;
+            posType[i * 4 + 3] = static_cast<float>(L.Type);
+            dirRange[i * 4 + 0] = L.Direction.x;
+            dirRange[i * 4 + 1] = L.Direction.y;
+            dirRange[i * 4 + 2] = -L.Direction.z;
+            dirRange[i * 4 + 3] = L.Range;
+            lDiff[i * 3 + 0] = L.Diffuse.r;
+            lDiff[i * 3 + 1] = L.Diffuse.g;
+            lDiff[i * 3 + 2] = L.Diffuse.b;
+            lAmb[i * 3 + 0] = L.Ambient.r;
+            lAmb[i * 3 + 1] = L.Ambient.g;
+            lAmb[i * 3 + 2] = L.Ambient.b;
+            lAtten[i * 3 + 0] = L.Attenuation0;
+            lAtten[i * 3 + 1] = L.Attenuation1;
+            lAtten[i * 3 + 2] = L.Attenuation2;
+        }
+        if (uLightPosTypeLoc_ >= 0) glUniform4fv(uLightPosTypeLoc_, 8, posType);
+        if (uLightDirRangeLoc_ >= 0) glUniform4fv(uLightDirRangeLoc_, 8, dirRange);
+        if (uLightDiffuseLoc_ >= 0) glUniform3fv(uLightDiffuseLoc_, 8, lDiff);
+        if (uLightAmbientLoc_ >= 0) glUniform3fv(uLightAmbientLoc_, 8, lAmb);
+        if (uLightAttenLoc_ >= 0) glUniform3fv(uLightAttenLoc_, 8, lAtten);
+    } else if (uDiffuseLoc_ >= 0) {
         if (!isLit || (fvf & kFvfDiffuse) != 0) {
             glUniform4f(uDiffuseLoc_, 1.0f, 1.0f, 1.0f, 1.0f);
         } else {
@@ -1352,10 +1595,6 @@ void FRPSDL::DrawGl(D3DPRIMITIVETYPE type,
                         material_.Diffuse.b, material_.Diffuse.a);
         }
     }
-    auto getRsDraw = [this](unsigned int key, unsigned int defVal) -> unsigned int {
-        auto it = renderStates_.find(key);
-        return (it != renderStates_.end()) ? it->second : defVal;
-    };
     if (uAlphaTestLoc_ >= 0) {
         const bool alphaTest = (getRsDraw(D3DRS_ALPHATESTENABLE, 0) != 0);
         glUniform1f(uAlphaTestLoc_, alphaTest ? 1.0f : 0.0f);
@@ -1385,10 +1624,16 @@ void FRPSDL::DrawGl(D3DPRIMITIVETYPE type,
         }
     }
     if (uTexTransformLoc_ >= 0) {
+        auto ttf = texStageStates_[0].find(24u /*D3DTSS_TEXTURETRANSFORMFLAGS*/);
+        const bool ttEnabled = (ttf != texStageStates_[0].end() && (ttf->second & 0xFFu) != 0u);
         float tt[16]{};
-        for (int r = 0; r < 4; ++r)
-            for (int c = 0; c < 4; ++c)
-                tt[c * 4 + r] = texTransform_[0][r * 4 + c];
+        if (ttEnabled) {
+            for (int r = 0; r < 4; ++r)
+                for (int c = 0; c < 4; ++c)
+                    tt[c * 4 + r] = texTransform_[0][r * 4 + c];
+        } else {
+            SetIdentity4x4(tt);
+        }
         glUniformMatrix4fv(uTexTransformLoc_, 1, GL_FALSE, tt);
     }
 
@@ -1437,20 +1682,113 @@ void FRPSDL::DrawGl(D3DPRIMITIVETYPE type,
     if (uTexLoc_ >= 0) glUniform1i(uTexLoc_, 0);
 
     unsigned int stride = ComputeFvfStride(fvf);
+    const unsigned int posBytes = FvfPositionBytes(fvf);
     GLuint vboToBind = vbGlHandle ? vbGlHandle : dynamicVbo_;
-    glBindBuffer(GL_ARRAY_BUFFER, vboToBind);
-    if (!vbGlHandle && vbPtr && vbCount > 0) {
-        const size_t needBytes = static_cast<size_t>(startVertex + vbCount) * stride;
-        glBufferData(GL_ARRAY_BUFFER, static_cast<GLsizeiptr>(needBytes), vbPtr, GL_STREAM_DRAW);
+    size_t baseOffset = static_cast<size_t>(startVertex) * stride;
+    if (doCpuSkinning) {
+        unsigned int minIdx = 0;
+        unsigned int maxIdx = 0;
+        bool validRange = false;
+        if (ibPtr && indexCount > 0) {
+            minIdx = ibPtr[startIndex];
+            maxIdx = minIdx;
+            for (unsigned int i = 1; i < indexCount; ++i) {
+                const unsigned int ix = ibPtr[startIndex + i];
+                if (ix < minIdx) minIdx = ix;
+                if (ix > maxIdx) maxIdx = ix;
+            }
+            validRange = true;
+        } else if (vbCount > 0) {
+            minIdx = 0;
+            maxIdx = vbCount - 1;
+            validRange = true;
+        }
+        if (validRange) {
+            const size_t outVerts = static_cast<size_t>(maxIdx) + 1;
+            const size_t needBytes = outVerts * stride;
+            if (skinnedScratch_.size() < needBytes) {
+                skinnedScratch_.resize(needBytes);
+            }
+            const unsigned int numExplicitWeights = std::min(betaCount - 1u, vertexBlend);
+            const unsigned int numWeights = std::min(numExplicitWeights + 1u, 4u);
+            const unsigned int idxOff = 12u + (betaCount - 1u) * 4u;
+            for (unsigned int v = minIdx; v <= maxIdx; ++v) {
+                const uint8_t* srcV = vbPtr + static_cast<size_t>(startVertex + v) * stride;
+                uint8_t* dstV = skinnedScratch_.data() + static_cast<size_t>(v) * stride;
+                std::memcpy(dstV, srcV, stride);
+                float p[3];
+                std::memcpy(p, srcV, sizeof(p));
+                float w[4]{0.0f, 0.0f, 0.0f, 0.0f};
+                float sumW = 0.0f;
+                for (unsigned int k = 0; k < numExplicitWeights; ++k) {
+                    std::memcpy(&w[k], srcV + 12u + k * 4u, sizeof(float));
+                    sumW += w[k];
+                }
+                w[numExplicitWeights] = 1.0f - sumW;
+                uint8_t bIdx[4]{0, 0, 0, 0};
+                std::memcpy(bIdx, srcV + idxOff, 4);
+
+                float outP[3]{0.0f, 0.0f, 0.0f};
+                for (unsigned int k = 0; k < numWeights; ++k) {
+                    const float wk = w[k];
+                    if (wk == 0.0f) continue;
+                    const int pal = (bIdx[k] < kMaxWorldPalette) ? static_cast<int>(bIdx[k]) : 0;
+                    const float* m = worldPalette_[pal];
+                    outP[0] += wk * (m[0] * p[0] + m[1] * p[1] + m[2] * p[2] + m[3]);
+                    outP[1] += wk * (m[4] * p[0] + m[5] * p[1] + m[6] * p[2] + m[7]);
+                    outP[2] += wk * (m[8] * p[0] + m[9] * p[1] + m[10] * p[2] + m[11]);
+                }
+                std::memcpy(dstV, outP, sizeof(outP));
+
+                if (fvf & kFvfNormal) {
+                    float n[3];
+                    std::memcpy(n, srcV + posBytes, sizeof(n));
+                    float outN[3]{0.0f, 0.0f, 0.0f};
+                    for (unsigned int k = 0; k < numWeights; ++k) {
+                        const float wk = w[k];
+                        if (wk == 0.0f) continue;
+                        const int pal = (bIdx[k] < kMaxWorldPalette) ? static_cast<int>(bIdx[k]) : 0;
+                        const float* m = worldPalette_[pal];
+                        outN[0] += wk * (m[0] * n[0] + m[1] * n[1] + m[2] * n[2]);
+                        outN[1] += wk * (m[4] * n[0] + m[5] * n[1] + m[6] * n[2]);
+                        outN[2] += wk * (m[8] * n[0] + m[9] * n[1] + m[10] * n[2]);
+                    }
+                    const float len = std::sqrt(outN[0] * outN[0] + outN[1] * outN[1] + outN[2] * outN[2]);
+                    if (len > 1.0e-6f) {
+                        const float inv = 1.0f / len;
+                        outN[0] *= inv; outN[1] *= inv; outN[2] *= inv;
+                    }
+                    std::memcpy(dstV + posBytes, outN, sizeof(outN));
+                }
+            }
+            glBindBuffer(GL_ARRAY_BUFFER, dynamicVbo_);
+            glBufferData(GL_ARRAY_BUFFER, static_cast<GLsizeiptr>(needBytes), skinnedScratch_.data(), GL_STREAM_DRAW);
+            baseOffset = 0;
+        } else {
+            glBindBuffer(GL_ARRAY_BUFFER, vboToBind);
+        }
+    } else {
+        glBindBuffer(GL_ARRAY_BUFFER, vboToBind);
+        if (!vbGlHandle && vbPtr && vbCount > 0) {
+            const size_t needBytes = static_cast<size_t>(startVertex + vbCount) * stride;
+            glBufferData(GL_ARRAY_BUFFER, static_cast<GLsizeiptr>(needBytes), vbPtr, GL_STREAM_DRAW);
+        }
     }
 
-    size_t baseOffset = static_cast<size_t>(startVertex) * stride;
     unsigned int off = 0;
     glEnableVertexAttribArray(0);
     glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, static_cast<GLsizei>(stride),
                           reinterpret_cast<const void*>(baseOffset + off));
-    off += (fvf & kFvfXyzRhw) ? 16 : ((fvf & kFvfXyz) ? 12 : 0);
-    if (fvf & kFvfNormal) off += 12;
+    off += posBytes;
+    if (fvf & kFvfNormal) {
+        glEnableVertexAttribArray(3);
+        glVertexAttribPointer(3, 3, GL_FLOAT, GL_FALSE, static_cast<GLsizei>(stride),
+                              reinterpret_cast<const void*>(baseOffset + off));
+        off += 12;
+    } else {
+        glDisableVertexAttribArray(3);
+        glVertexAttrib3f(3, 0.0f, 0.0f, 1.0f);
+    }
     if (fvf & kFvfDiffuse) {
         glEnableVertexAttribArray(1);
         glVertexAttribPointer(1, 4, GL_UNSIGNED_BYTE, GL_TRUE, static_cast<GLsizei>(stride),
@@ -1543,11 +1881,25 @@ GENRESULT DACOM_API FRPSDL::DrawIndexedPrimitiveVb(unsigned long Prim, void* Vb,
     return GR_OK;
 }
 
-GENRESULT DACOM_API FRPSDL::AddLight(void* Handle) { lightEnabled_[Handle] = 1; return GR_OK; }
+GENRESULT DACOM_API FRPSDL::AddLight(void* Handle) {
+    if (Handle) {
+        lights_[Handle] = *static_cast<const D3DLIGHT8*>(Handle);
+        lightEnabled_[Handle] = 1;
+    }
+    return GR_OK;
+}
 GENRESULT DACOM_API FRPSDL::RemoveLight(void* Handle) { lightEnabled_.erase(Handle); return GR_OK; }
-GENRESULT DACOM_API FRPSDL::UpdateLight(void* Handle) { (void)Handle; return GR_OK; }
+GENRESULT DACOM_API FRPSDL::UpdateLight(void* Handle) {
+    if (Handle) {
+        lights_[Handle] = *static_cast<const D3DLIGHT8*>(Handle);
+    }
+    return GR_OK;
+}
 GENRESULT DACOM_API FRPSDL::SetWorldN(int Index, const float* M12) {
     if (Index == 0) return SetWorld(M12);
+    if (Index > 0 && Index < kMaxWorldPalette && M12) {
+        M12ToM16(M12, worldPalette_[Index]);
+    }
     return GR_OK;
 }
 
@@ -1751,7 +2103,8 @@ GENRESULT DACOM_API FRPSDL::GetIbCapacity(void* Handle, unsigned int* OutCapacit
 }
 
 GENRESULT DACOM_API FRPSDL::IsIbValid(void* Handle) {
-    return ResolveIb(Handle) ? GR_OK : GR_GENERIC;
+    // Retail RP8 FDirectX8::IsIbValid returns 1 when valid, GR_OK (0) when invalid.
+    return ResolveIb(Handle) ? static_cast<GENRESULT>(1) : GR_OK;
 }
 
 // IRPVertexBuffer
@@ -1851,7 +2204,10 @@ GENRESULT DACOM_API FRPSDL::GetVbInfo(void* Handle, unsigned int* OutFvf, unsign
 }
 
 GENRESULT DACOM_API FRPSDL::IsVbValid(void* Handle) {
-    return (vertexBuffers_.find(Handle) != vertexBuffers_.end()) ? GR_OK : GR_GENERIC;
+    // Retail RP8 FDirectX8::IsVbValid returns 1 when valid, GR_OK (0) when invalid.
+    if (!Handle) return GR_OK;
+    if (Handle == reinterpret_cast<void*>(static_cast<intptr_t>(-1))) return static_cast<GENRESULT>(1);
+    return (vertexBuffers_.find(Handle) != vertexBuffers_.end()) ? static_cast<GENRESULT>(1) : GR_OK;
 }
 
 // IGammaControl

@@ -146,7 +146,7 @@ bool FEquipVisualSet::Attach(int HpIndex, Archetype::Equipment const* Equip)
     // EngBase FUN_0661ec90 copies all 0x17 dwords): 0x004580e0 writes [0] = 0, then [4..6] and
     // [7..15]. Dwords 1..3 and 16..22 are never written by retail (stack garbage); the port
     // zeroes them.
-    unsigned long Payload[G_EngineJointPayloadDwords];
+    uint32_t Payload[G_EngineJointPayloadDwords];
     memset(Payload, 0, sizeof(Payload));
     HardpointInfo const& PosInfo = Summary->get_info(HpIndex);
     memcpy(&Payload[4], &PosInfo.Position, 3 * sizeof(float));
@@ -154,7 +154,7 @@ bool FEquipVisualSet::Attach(int HpIndex, Archetype::Equipment const* Equip)
     memcpy(&Payload[7], &OrientInfo.Orient, 9 * sizeof(float));
     void* const Child = reinterpret_cast<void*>(Instances[HpIndex]);
     void* const Parent = reinterpret_cast<void*>(Summary->get_instance(HpIndex));
-    DALib::Engine->CreateJoint(Parent, Child, Payload);
+    DALib::Engine->CreateJoint(Parent, Child, reinterpret_cast<const unsigned long*>(Payload));
     return true;
 }
 

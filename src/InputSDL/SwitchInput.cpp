@@ -568,39 +568,43 @@ void SwitchInput::UpdateFrame(float dtSeconds) {
         return (gamepadButtonsMask_ & (1u << b)) != 0;
     };
 
-    // Update FlightState regardless so callers can inspect gamepad flight inputs
-    flight_.yaw = rawLeftX_;
-    flight_.pitch = -rawLeftY_; // Stick up = pitch up
-    flight_.aimX = rawRightX_;
-    flight_.aimY = -rawRightY_;
+    // Update FlightState (zeroed during cutscenes so no stale stick/button state leaks)
+    if (cutsceneLocked_) {
+        flight_ = FlightState{};
+    } else {
+        flight_.yaw = rawLeftX_;
+        flight_.pitch = -rawLeftY_; // Stick up = pitch up
+        flight_.aimX = rawRightX_;
+        flight_.aimY = -rawRightY_;
 
-    float roll = 0.0f;
-    if (hasBtn(SDL_CONTROLLER_BUTTON_LEFTSHOULDER)) roll -= 1.0f;
-    if (hasBtn(SDL_CONTROLLER_BUTTON_RIGHTSHOULDER)) roll += 1.0f;
-    flight_.roll = roll;
+        float roll = 0.0f;
+        if (hasBtn(SDL_CONTROLLER_BUTTON_LEFTSHOULDER)) roll -= 1.0f;
+        if (hasBtn(SDL_CONTROLLER_BUTTON_RIGHTSHOULDER)) roll += 1.0f;
+        flight_.roll = roll;
 
-    float throttle = 0.0f;
-    if (hasBtn(SDL_CONTROLLER_BUTTON_DPAD_UP)) throttle += 1.0f;
-    if (hasBtn(SDL_CONTROLLER_BUTTON_DPAD_DOWN)) throttle -= 1.0f;
-    flight_.throttle = throttle;
+        float throttle = 0.0f;
+        if (hasBtn(SDL_CONTROLLER_BUTTON_DPAD_UP)) throttle += 1.0f;
+        if (hasBtn(SDL_CONTROLLER_BUTTON_DPAD_DOWN)) throttle -= 1.0f;
+        flight_.throttle = throttle;
 
-    uint32_t mask = 0;
-    if (rawTriggerR_ > 0.35f) mask |= static_cast<uint32_t>(FlightAction::FirePrimary);
-    if (rawTriggerL_ > 0.35f) mask |= static_cast<uint32_t>(FlightAction::FireSecondary);
-    if (hasBtn(SDL_CONTROLLER_BUTTON_A)) mask |= static_cast<uint32_t>(FlightAction::Afterburner);
-    if (hasBtn(SDL_CONTROLLER_BUTTON_B)) mask |= static_cast<uint32_t>(FlightAction::BrakeReverse);
-    if (hasBtn(SDL_CONTROLLER_BUTTON_X)) mask |= static_cast<uint32_t>(FlightAction::Cruise);
-    if (hasBtn(SDL_CONTROLLER_BUTTON_Y)) mask |= static_cast<uint32_t>(FlightAction::InteractDock);
-    if (hasBtn(SDL_CONTROLLER_BUTTON_LEFTSHOULDER)) mask |= static_cast<uint32_t>(FlightAction::RollLeft);
-    if (hasBtn(SDL_CONTROLLER_BUTTON_RIGHTSHOULDER)) mask |= static_cast<uint32_t>(FlightAction::RollRight);
-    if (hasBtn(SDL_CONTROLLER_BUTTON_DPAD_UP)) mask |= static_cast<uint32_t>(FlightAction::ThrottleUp);
-    if (hasBtn(SDL_CONTROLLER_BUTTON_DPAD_DOWN)) mask |= static_cast<uint32_t>(FlightAction::ThrottleDown);
-    if (hasBtn(SDL_CONTROLLER_BUTTON_DPAD_LEFT)) mask |= static_cast<uint32_t>(FlightAction::StrafeLeft);
-    if (hasBtn(SDL_CONTROLLER_BUTTON_DPAD_RIGHT)) mask |= static_cast<uint32_t>(FlightAction::StrafeRight);
-    if (hasBtn(SDL_CONTROLLER_BUTTON_START)) mask |= static_cast<uint32_t>(FlightAction::PauseMenu);
-    if (hasBtn(SDL_CONTROLLER_BUTTON_BACK)) mask |= static_cast<uint32_t>(FlightAction::NavMap);
-    if (hasBtn(SDL_CONTROLLER_BUTTON_RIGHTSTICK)) mask |= static_cast<uint32_t>(FlightAction::TargetNearest);
-    flight_.actionsMask = mask;
+        uint32_t mask = 0;
+        if (rawTriggerR_ > 0.35f) mask |= static_cast<uint32_t>(FlightAction::FirePrimary);
+        if (rawTriggerL_ > 0.35f) mask |= static_cast<uint32_t>(FlightAction::FireSecondary);
+        if (hasBtn(SDL_CONTROLLER_BUTTON_A)) mask |= static_cast<uint32_t>(FlightAction::Afterburner);
+        if (hasBtn(SDL_CONTROLLER_BUTTON_B)) mask |= static_cast<uint32_t>(FlightAction::BrakeReverse);
+        if (hasBtn(SDL_CONTROLLER_BUTTON_X)) mask |= static_cast<uint32_t>(FlightAction::Cruise);
+        if (hasBtn(SDL_CONTROLLER_BUTTON_Y)) mask |= static_cast<uint32_t>(FlightAction::InteractDock);
+        if (hasBtn(SDL_CONTROLLER_BUTTON_LEFTSHOULDER)) mask |= static_cast<uint32_t>(FlightAction::RollLeft);
+        if (hasBtn(SDL_CONTROLLER_BUTTON_RIGHTSHOULDER)) mask |= static_cast<uint32_t>(FlightAction::RollRight);
+        if (hasBtn(SDL_CONTROLLER_BUTTON_DPAD_UP)) mask |= static_cast<uint32_t>(FlightAction::ThrottleUp);
+        if (hasBtn(SDL_CONTROLLER_BUTTON_DPAD_DOWN)) mask |= static_cast<uint32_t>(FlightAction::ThrottleDown);
+        if (hasBtn(SDL_CONTROLLER_BUTTON_DPAD_LEFT)) mask |= static_cast<uint32_t>(FlightAction::StrafeLeft);
+        if (hasBtn(SDL_CONTROLLER_BUTTON_DPAD_RIGHT)) mask |= static_cast<uint32_t>(FlightAction::StrafeRight);
+        if (hasBtn(SDL_CONTROLLER_BUTTON_START)) mask |= static_cast<uint32_t>(FlightAction::PauseMenu);
+        if (hasBtn(SDL_CONTROLLER_BUTTON_BACK)) mask |= static_cast<uint32_t>(FlightAction::NavMap);
+        if (hasBtn(SDL_CONTROLLER_BUTTON_RIGHTSTICK)) mask |= static_cast<uint32_t>(FlightAction::TargetNearest);
+        flight_.actionsMask = mask;
+    }
 
     // Drive virtual cursor in Menu / Free Cursor mode, or Variant A steering + throttle/strafe in Flight mode
     if (mode_ == InputMode::Menu || flightFreeCursor_) {

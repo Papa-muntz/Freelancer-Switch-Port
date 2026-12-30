@@ -6,6 +6,8 @@
 
 #include "common_physys.h"
 
+#include <cstdint>
+
 #include "common_archetype.h"
 #include "common_cobject.h"
 #include "common_cobjdb.h"   // IObjDB::GetZoneDb (PhySys::GenerateCollisions)
@@ -138,7 +140,7 @@ namespace
     // FUN_062883c0 reads it. common_cattachment.cpp's file-local FRevoluteJoint is the same block.
     struct FPhySysJointBlock
     {
-        unsigned long Type;  // +0x00  0, 1 or 2 (anything else: the pose is left as the parent's)
+        uint32_t Type;       // +0x00  0, 1 or 2 (anything else: the pose is left as the parent's)
         FVector ParentPoint; // +0x04
         FVector ChildPoint;  // +0x10
         FMatrix Orient;      // +0x1c

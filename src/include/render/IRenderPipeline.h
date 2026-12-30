@@ -260,7 +260,7 @@ struct FRpVertexStream
     const unsigned char* Base;       // +0x00
     unsigned int ByteSize;           // +0x04  bytes of the element (0xc position, 4 colour, ...)
     unsigned int Stride;             // +0x08  bytes between two vertices of this stream
-    const unsigned long* IndexArray; // +0x0c  one DWORD per vertex when Flags & 4 (indexed)
+    const unsigned int* IndexArray;  // +0x0c  one DWORD per vertex when Flags & 4 (indexed)
     unsigned int Count;              // +0x10  vertices in the stream
 };
 

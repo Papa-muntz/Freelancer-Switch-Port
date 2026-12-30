@@ -209,7 +209,7 @@ namespace
         if (Watched == nullptr)
             return nullptr;
         return reinterpret_cast<FClientGameobj*>(
-            reinterpret_cast<unsigned char*>(const_cast<Watchable*>(Watched)) - 8);
+            reinterpret_cast<unsigned char*>(const_cast<Watchable*>(Watched)) - sizeof(void*) * 2);
     }
 
     // The CSolar narrowing every function here inlines: null gameobj, null object or a class
@@ -240,28 +240,35 @@ namespace
 
     FTradeLaneRingRuntime*& TlShipRingPtr(FClientGameobj* Ship)
     {
-        return *reinterpret_cast<FTradeLaneRingRuntime**>(
-            reinterpret_cast<unsigned char*>(Ship) + kTlShipRingRuntime);
+        return reinterpret_cast<FTradeLaneRingRuntime*&>(
+            static_cast<FClientShipGameobj*>(Ship)->Field_0x160);
     }
 
     unsigned char& TlShipFlags184(FClientGameobj* Ship)
     {
-        return *(reinterpret_cast<unsigned char*>(Ship) + kTlShipFlags184);
+        return reinterpret_cast<unsigned char*>(
+            &static_cast<FClientShipGameobj*>(Ship)->Field_0x184)[0];
     }
 
     unsigned char& TlShipFlags185(FClientGameobj* Ship)
     {
-        return *(reinterpret_cast<unsigned char*>(Ship) + kTlShipFlags185);
+        return reinterpret_cast<unsigned char*>(
+            &static_cast<FClientShipGameobj*>(Ship)->Field_0x184)[1];
     }
 
     // The +0x184 dword store (0x00513b23, 0x005138b8, ...).
     void TlShipClearFlags(FClientGameobj* Ship)
     {
-        *reinterpret_cast<unsigned*>(reinterpret_cast<unsigned char*>(Ship) + kTlShipFlags184) = 0;
+        static_cast<FClientShipGameobj*>(Ship)->Field_0x184 = 0;
     }
 
     void* TlShipCompanion(FClientGameobj* Ship, unsigned Offset)
     {
+        FClientShipGameobj* const S = static_cast<FClientShipGameobj*>(Ship);
+        if (Offset == kTlShipFxBinder164)
+            return S->Field_0x164;
+        if (Offset == kTlShipFxBinder174)
+            return S->Field_0x174;
         return reinterpret_cast<unsigned char*>(Ship) + Offset;
     }
 

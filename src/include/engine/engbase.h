@@ -428,7 +428,7 @@ struct IDeformable : IDAComponent
     virtual GENRESULT DACOM_API Draw(void* Instance, void* Camera, void* UnusedB, void* RenderArg,
                                        int* OutLod, unsigned int Flags) = 0;            // 16
     virtual GENRESULT DACOM_API Unused17(void* A, void* B, void* C, void* D) = 0;         // 17
-    virtual GENRESULT DACOM_API GetFirstBone(void* Instance, int* Out) = 0;             // 18
+    virtual GENRESULT DACOM_API GetFirstBone(void* Instance, intptr_t* Out) = 0;        // 18
     virtual GENRESULT DACOM_API SetPosePos(void* Instance, float* Pos3) = 0;           // 19
     virtual GENRESULT DACOM_API SetPoseOri(void* Instance, void* Ori) = 0;               // 20
     virtual GENRESULT DACOM_API Unused21(void* A, void* B) = 0;                        // 21

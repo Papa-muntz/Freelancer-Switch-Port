@@ -908,6 +908,20 @@ void FCliLauncherFx::PlayFireSound(Vector const* Pos, int ShotCount)
     FireVoice->SetPitch(Arch->GetRandomPitch());
     // 0x0052cf58..0x0052cf78: an idle voice starts on the archetype (vtable +0x58, 0), a
     // playing one is rewound (vtable +0x64, 0).
+#ifdef FL_PORT
+    {
+        static int s_log = 0;
+        if (s_log < 10)
+        {
+            ++s_log;
+            std::fprintf(stderr,
+                         "[FireSound] arch=%p pos=(%.1f,%.1f,%.1f) shots=%d atten=%d active=%d\n",
+                         OneShotSoundArch, Pos->x, Pos->y, Pos->z, ShotCount, Attenuation,
+                         FireVoice->IsActive() ? 1 : 0);
+            std::fflush(stderr);
+        }
+    }
+#endif
     if (!FireVoice->IsActive())
         FireVoice->Start(OneShotSoundArch, 0);
     else

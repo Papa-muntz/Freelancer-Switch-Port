@@ -1238,7 +1238,7 @@ namespace
                         FNomadCursor* TextureOut, unsigned long Index,
                         const unsigned long& Stage, unsigned long Color, float Phase,
                         const float* Position, const float* Normal, const float* Light,
-                        const unsigned char* UvBase, const unsigned long* UvIndex, unsigned long UvStride, bool bIndexed)
+                        const unsigned char* UvBase, const unsigned int* UvIndex, unsigned long UvStride, bool bIndexed)
     {
         // DWORD copies preserve all position/UV bit patterns; neither path copies normals.
         const unsigned long* PositionWords = (const unsigned long*)(Position);
@@ -1285,9 +1285,9 @@ namespace
             const unsigned char* PosBase = Mesh->Position.Base;
             const unsigned long NrmStride = Mesh->Normal.Stride;
             const unsigned char* NrmBase = Mesh->Normal.Base;
-            const unsigned long* PosIndex = Mesh->Position.IndexArray + Start;
-            const unsigned long* NrmIndex = Mesh->Normal.IndexArray + Start;
-            const unsigned long* UvIndex = Mesh->Tex[0].IndexArray + Start;
+            const unsigned int* PosIndex = Mesh->Position.IndexArray + Start;
+            const unsigned int* NrmIndex = Mesh->Normal.IndexArray + Start;
+            const unsigned int* UvIndex = Mesh->Tex[0].IndexArray + Start;
             const unsigned long UvStride = Mesh->Tex[0].Stride;
             const unsigned char* UvBase = Mesh->Tex[0].Base;
             for (unsigned long Index = 0; Index < Count; ++Index)

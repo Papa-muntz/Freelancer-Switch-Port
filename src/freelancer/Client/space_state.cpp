@@ -396,6 +396,36 @@ void SpaceApp::Resize(int Width, int Height)
     ((FGameCamera*)Active)->ApplyViewport(ViewRect);
 }
 
+#ifdef FL_PORT
+namespace
+{
+    bool g_bWasCutscene = false;
+
+    void ApplyFp7CutsceneLocks()
+    {
+        CEqObj* const EqObj = PlayerShipEqObj();
+        if (EqObj != nullptr && !EqObj->is_control_excluded(7u))
+            EqObj->set_control_exclusion(7u);
+        if (!IsLetterboxVisible() || GetLetterboxTarget() < 1.0f)
+        {
+            SetLetterboxTarget(1.0f, 3.0f);
+            UpdateLetterbox(nullptr, 1.0f);
+        }
+        SetClientMouseCursorDrawFlag(0);
+    }
+
+    void ResetCutsceneStateForPlay()
+    {
+        SetLetterboxTarget(0.0f, 3.0f);
+        UpdateLetterbox(nullptr, 1.0f);
+        SetClientMouseCursorDrawFlag(1);
+        CEqObj* const EqObj = PlayerShipEqObj();
+        if (EqObj != nullptr && EqObj->is_control_excluded(7u))
+            EqObj->set_control_exclusion(0u);
+    }
+}
+#endif
+
 // Slot 12: FUN_0054ab40.
 bool SpaceApp::Init(int Param)
 {
@@ -403,20 +433,24 @@ bool SpaceApp::Init(int Param)
 #ifdef FL_PORT
     if (bOk)
     {
-        bool const bFp7 = (StarSysGetActiveSystemId() == CreateID("FP7_system"));
+        unsigned const SysId = StarSysGetActiveSystemId();
+        bool const bFp7 = (SysId == Universe::get_system_id("FP7_system"));
+        bool const bSwTest = (SysId == Universe::get_system_id("SW_TEST"));
         if (bFp7)
-        {
-            SetLetterboxTarget(1.0f, 3.0f);
-            UpdateLetterbox(nullptr, 1.0f);
-            SetClientMouseCursorDrawFlag(0);
-        }
+            ApplyFp7CutsceneLocks();
+        else if (bSwTest)
+            ResetCutsceneStateForPlay();
         bool const bCutscene = IsLetterboxVisible() || (GetLetterboxTarget() > 0.0f) || bFp7;
+        g_bWasCutscene = bCutscene;
         flinput::SwitchInput::Instance().SetMode(flinput::InputMode::Flight);
         flinput::SwitchInput::Instance().SetCutsceneLock(bCutscene);
         if (!bCutscene && !IsMouseFlightLocked())
             ToggleMouseFlightLock();
         else if (bCutscene && IsMouseFlightLocked())
             ToggleMouseFlightLock();
+        std::fprintf(stderr, "[SpaceInit] sys=0x%x bFp7=%d bCutscene=%d lbVis=%d lbTgt=%.2f cursor=%u\n",
+                     SysId, bFp7 ? 1 : 0, bCutscene ? 1 : 0, IsLetterboxVisible() ? 1 : 0,
+                     GetLetterboxTarget(), static_cast<unsigned>(GetClientMouseCursorDrawFlag()));
     }
 #endif
     return bOk;
@@ -426,6 +460,11 @@ bool SpaceApp::Init(int Param)
 void SpaceApp::Destroy()
 {
 #ifdef FL_PORT
+    g_bWasCutscene = false;
+    SetLetterboxTarget(0.0f, 3.0f);
+    UpdateLetterbox(nullptr, 1.0f);
+    SetClientMouseCursorDrawFlag(1);
+    flinput::SwitchInput::Instance().SetCutsceneLock(false);
     flinput::SwitchInput::Instance().SetMode(flinput::InputMode::Menu);
     if (IsMouseFlightLocked())
         ToggleMouseFlightLock();
@@ -438,15 +477,16 @@ int SpaceApp::Update(float DeltaSeconds)
 {
 #ifdef FL_PORT
     {
-        bool const bFp7 = (StarSysGetActiveSystemId() == CreateID("FP7_system"));
+        bool const bFp7 = (StarSysGetActiveSystemId() == Universe::get_system_id("FP7_system"));
         if (bFp7)
-        {
-            SetClientMouseCursorDrawFlag(0);
-        }
+            ApplyFp7CutsceneLocks();
         bool const bCutscene = IsLetterboxVisible() || (GetLetterboxTarget() > 0.0f) || bFp7;
         flinput::SwitchInput::Instance().SetCutsceneLock(bCutscene);
         if (bCutscene && IsMouseFlightLocked())
             ToggleMouseFlightLock();
+        else if (!bCutscene && g_bWasCutscene && !IsMouseFlightLocked())
+            ToggleMouseFlightLock();
+        g_bWasCutscene = bCutscene;
     }
 #endif
     return UpdateSpaceState(this, DeltaSeconds);
@@ -1036,6 +1076,9 @@ bool InitSpaceState(SpaceApp* State, int Param)
     std::fprintf(stderr, "[SpaceInit] InstallSpaceCamera...\n");
     std::fflush(stderr);
 #endif
+#ifdef FL_PORT
+    if (State->bScriptCameraLatch == 0)
+#endif
     InstallSpaceCamera(nullptr, false);
     ResetCameraShakeAmount();
     RefreshLoadingProgress();
@@ -1081,10 +1124,21 @@ bool InitSpaceState(SpaceApp* State, int Param)
     if (State->ActiveCamera == nullptr)
     {
 #ifdef FL_PORT
-        std::fprintf(stderr, "[SpaceInit] SwitchSpaceCameraMode...\n");
-        std::fflush(stderr);
+        if (State->bScriptCameraLatch != 0)
+        {
+            std::fprintf(stderr, "[SpaceInit] SwitchSpaceCameraMode(script)...\n");
+            std::fflush(stderr);
+            SwitchSpaceCameraMode("script", nullptr);
+        }
+        else
 #endif
-        SwitchSpaceCameraMode("player", nullptr);
+        {
+#ifdef FL_PORT
+            std::fprintf(stderr, "[SpaceInit] SwitchSpaceCameraMode...\n");
+            std::fflush(stderr);
+#endif
+            SwitchSpaceCameraMode("player", nullptr);
+        }
     }
 
     // 0x0054ae21..0x0054ae56: FUN_005a89b0(&DAT_00678b96, 5.0f, 60.0f); no launch answer ->

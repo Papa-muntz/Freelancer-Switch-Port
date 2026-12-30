@@ -2357,7 +2357,7 @@ unsigned* GameobjSubmitDrawRetail(FClientGameobj* Self, unsigned* OutLod, void* 
     else
     {
 #ifdef FL_PORT
-        if (StarSysGetActiveSystemId() == CreateID("FP7_system"))
+        if (StarSysGetActiveSystemId() == Universe::get_system_id("FP7_system"))
             return;
 #endif
         float Scale = 0.0f;

@@ -196,7 +196,7 @@ struct FMeshArchetype : FDeformMesh
 
     unsigned long ParseTag;     // +0x0C FVF (0x112 after UTF)
     int PointIndexCount;        // +0x10
-    unsigned long* PointIndices;         // +0x14
+    uint32_t* PointIndices;     // +0x14
     int FaceGroupCount;         // +0x18
     FFaceGroup* FaceGroups;     // +0x1C counted body
     // +0x20: read only by slot 1 (LAB_065f8b60, added to +0x10). No MOV/LEA/arith write to
@@ -216,7 +216,7 @@ struct FMeshArchetype : FDeformMesh
     unsigned long EyeUvTransformCount; // +0x48 formerly Field_0x48
     int UvCount;                // +0x4C  UV0 bytes >> 3
     void* UvData;               // +0x50  count * 8
-    unsigned long* UvIndices;            // +0x54  UV0_indices
+    uint32_t* UvIndices;        // +0x54  UV0_indices
     int UvDeformCount;          // +0x58 FUN_065f8480 rows
     FUvDeformRecord* UvDeform;  // +0x5C count * 0x24
     unsigned char NameHint;     // +0x60 vector pad
@@ -328,7 +328,7 @@ struct FDeformable : IDeformable, IEngineComponent
     GENRESULT DACOM_API Draw(void* Instance, void* Camera, void* UnusedB, void* RenderArg,
                               int* OutLod, unsigned int Flags) override;
     GENRESULT DACOM_API Unused17(void* A, void* B, void* C, void* D) override;
-    GENRESULT DACOM_API GetFirstBone(void* Instance, int* Out) override;
+    GENRESULT DACOM_API GetFirstBone(void* Instance, intptr_t* Out) override;
     GENRESULT DACOM_API SetPosePos(void* Instance, float* Pos3) override;
     GENRESULT DACOM_API SetPoseOri(void* Instance, void* Ori) override;
     GENRESULT DACOM_API Unused21(void* A, void* B) override;
@@ -389,11 +389,13 @@ struct FDeformableObject : FDeformable
 // FUN_065f36c0 ctor: 150 * 0x34 + header. FUN_065f13e0 identity at bone+4.
 struct FBoneSlot
 {
-    int Parent;
+    intptr_t Parent;
     float BoneToRoot[12];
 };
 
+#ifndef FL_PORT
 static_assert(sizeof(FBoneSlot) == 0x34, "bone slot must be 0x34");
+#endif
 
 struct FSkeleton
 {
@@ -506,10 +508,10 @@ struct FIkEvent : IChannelOwner
                         float Time) override;
 
     FIkListNode* Owner;      // +0x04
-    int* JointIds;           // +0x08
+    intptr_t* JointIds;      // +0x08
     float* BindMats;         // +0x0C count * 0x24
-    int StartJoint;          // +0x10
-    int EndJoint;            // +0x14
+    intptr_t StartJoint;     // +0x10
+    intptr_t EndJoint;       // +0x14
     void** Channels;         // +0x18
     float* Quats;            // +0x1C count * 0x10
     void* TargetA;           // +0x20 desc+0x10
@@ -536,12 +538,14 @@ static_assert(offsetof(FIkEvent, JointCount) == 0x40, "IK joint count +40");
 // LAB_065fb540 arg4: +0 skip DLS; +0xC joint for +0xC4/+0xD4.
 struct FIkApplyGate
 {
-    int SkipFlag;
-    unsigned char Pad04[8];
-    int JointAt0C;
+    unsigned long SkipFlag;
+    unsigned long Pad08[2];
+    intptr_t JointAt0C;
 };
 
+#ifndef FL_PORT
 static_assert(offsetof(FIkApplyGate, JointAt0C) == 0x0C, "IK apply gate +C");
+#endif
 
 struct FIkMathDesc
 {

@@ -13,6 +13,7 @@
 #include "x87_trig.h"      // retail's inline FSIN / FCOS / FPTAN / FPATAN (random_*, get_projected_bounding_sphere)
 
 #include <cstdarg>
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -1278,7 +1279,7 @@ void __cdecl ComputeExplosiveImpulses(long EngineHandle, Vector& OutLinear, Vect
     void* const Instance = (void*)EngineHandle;
     // 062aa680..062aa6b6: parent first (EBP), then the relative block (EBX).
     void* const Parent = DALib::Engine->GetInstanceParent(Instance);
-    unsigned long* const Relative = DALib::Engine->GetInstanceRelative(Instance);
+    uint32_t const* const Relative = reinterpret_cast<uint32_t const*>(DALib::Engine->GetInstanceRelative(Instance));
     int const Count = (int)Relative[0];
     FVector const* const Items = (FVector const*)(Relative + 1);
 

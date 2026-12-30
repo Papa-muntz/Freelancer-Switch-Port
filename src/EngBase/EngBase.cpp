@@ -1308,14 +1308,20 @@ static unsigned long TypedKindFromType(unsigned long Type)
 
 static unsigned long DACOM_API TypedSetTime(FTypedChannel* This, float Time);
 
+static inline float FloatAtHeaderSlot(const unsigned long* Header, int Index)
+{
+    float Val = 0.0f;
+    std::memcpy(&Val, &Header[Index], sizeof(float));
+    return Val;
+}
+
 static unsigned long DACOM_API TypedBind(FTypedChannel* This, unsigned long* Header)
 {
-    const float* HeaderF = (const float*)Header;
     This->LoopFlags = Header[1];
-    This->Weight = HeaderF[2];
-    This->Scale = HeaderF[4];
-    This->Field_0x30 = HeaderF[5];
-    This->SetTime(HeaderF[0]);
+    This->Weight = FloatAtHeaderSlot(Header, 2);
+    This->Scale = FloatAtHeaderSlot(Header, 4);
+    This->Field_0x30 = FloatAtHeaderSlot(Header, 5);
+    This->SetTime(FloatAtHeaderSlot(Header, 0));
     This->PlayFlags &= ~3UL;
     return This->PlayFlags;
 }
@@ -1351,10 +1357,9 @@ static unsigned long DACOM_API TypedBindType6(FPosQuatTypedChannel* This, unsign
         This->Delta[2] = 0.0f;
         return 0;
     }
-    const float* HeaderF = (const float*)Header;
     const float* Block = (const float*)((size_t)(Header[6]));
     FEngineInstance* Instance = (FEngineInstance*)((size_t)(This->Field14));
-    if (HeaderF[0] == 0.0f || (Header[1] & 0x40) != 0)
+    if (FloatAtHeaderSlot(Header, 0) == 0.0f || (Header[1] & 0x40) != 0)
     {
         if (Block != nullptr)
         {
@@ -4588,7 +4593,7 @@ static unsigned long PlaybackEvalTyped(FAnimPlayback* Playback, unsigned long Fl
     const long Sign = (Flags & 1) == 0 ? 1 : -1;
     const float Rate = (float)(std::fabs((double)Speed) *
                                           (double)Sign);
-    unsigned long Header[7];
+    unsigned long Header[7] = {};
     std::memcpy(&Header[0], &Start, sizeof(float));
     Header[1] = Flags & 0xFE;
     std::memcpy(&Header[2], &Rate, sizeof(float));
@@ -4607,7 +4612,7 @@ static unsigned long PlaybackEvalStoredTyped(FAnimPlayback* Playback)
 {
     FTypedChannel* Longest = Playback->LongestTyped;
     const float Start = -2.0f;
-    unsigned long Header[7];
+    unsigned long Header[7] = {};
     std::memcpy(&Header[0], &Start, sizeof(float));
     Header[1] = Longest->LoopFlags & 0xFE;
     std::memcpy(&Header[2], &Longest->Weight, sizeof(float));
@@ -4979,7 +4984,7 @@ static unsigned long DACOM_API ChannelPlay(void* ChannelThis, unsigned long Key,
     if (bPlaying != 0)
     {
         const unsigned long* Header = (const unsigned long*)Time;
-        MixerBlendAttach(Animation, Typed, Time[3], Header[1]);
+        MixerBlendAttach(Animation, Typed, FloatAtHeaderSlot(Header, 3), Header[1]);
     }
     return bPlaying;
 }
@@ -7272,7 +7277,7 @@ static GENRESULT DACOM_API HardpointCreateArchetype(void* Nested, FArchetypeHand
                     Entry->second.push_back(Temp);
                 }
                 unsigned char* Data = Entry->second.back().Data;
-                const long Type = ParseHardpointJointType(Outer.cFileName);
+                const uint32_t Type = static_cast<uint32_t>(ParseHardpointJointType(Outer.cFileName));
                 std::memcpy(Data, &Type, sizeof(Type));
                 // 066260a3 JZ (0 -> Position), 066260a9 JLE (< 0 -> FDUMP), 066260b2 JG (> 2 ->
                 // FDUMP): signed compares against 0 and 2.

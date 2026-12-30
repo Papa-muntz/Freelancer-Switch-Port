@@ -14,12 +14,14 @@
 
 #include "space_camera.h"
 #include "space_letterbox.h"
+#include "star_sys.h"
 
 #include "DALib.h"
 #include "common_exports.h"
 #include "common_csys.h"   // Acquire3DMathEngine (FUN_005b73e0, engine_init.cpp)
 #include "common_iface.h"  // IObjInspect -- the watched object's thiscall getters
 #include "common_misc.h"   // GetFullFilename
+#include "common_universe.h"
 #include "dacom.h"
 #include "thorn_iface.h"
 #include "x86math.h"
@@ -637,7 +639,12 @@ void ScriptCameraDeactivate(FScriptCamera* Cam)
     NotifyCinematicView(false);
 
     // 0x0051e721: the bars slide back out at the same speed.
+#ifdef FL_PORT
+    if (StarSysGetActiveSystemId() != Universe::get_system_id("FP7_system"))
+        SetLetterboxTarget(0.0f, kLetterboxSpeed);
+#else
     SetLetterboxTarget(0.0f, kLetterboxSpeed);
+#endif
 }
 
 void ScriptCameraUpdate(FScriptCamera* Cam, float DeltaSeconds)

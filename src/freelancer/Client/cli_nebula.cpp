@@ -6,6 +6,21 @@
 
 #include "cli_nebula.h"
 
+namespace
+{
+#ifdef FL_PORT
+    constexpr int kBoltSegFloats = 10;
+    constexpr int kBoltSegShapeOff = 8;
+    inline unsigned char* NebulaRaw(FNebulaEffect* N) { return N->RetailRaw; }
+    inline unsigned char const* NebulaRaw(FNebulaEffect const* N) { return N->RetailRaw; }
+#else
+    constexpr int kBoltSegFloats = 8;
+    constexpr int kBoltSegShapeOff = 4;
+    inline unsigned char* NebulaRaw(FNebulaEffect* N) { return NebulaRaw(N); }
+    inline unsigned char const* NebulaRaw(FNebulaEffect const* N) { return reinterpret_cast<unsigned char const*>(N); }
+#endif
+}
+
 #include "cli_projectile_fx.h" // CliEffectCompanionArmStop / CliEffectCompanionClear (+0xe4)
 #include "client_mesh_load.h"
 #include "common_csys.h"
@@ -231,9 +246,9 @@ namespace
     // caller 0x00507309 (NebulaUpdate). No test of `this` or of the position pointer.
     void NebulaAmbientTick(FNebulaEffect* Nebula, float const* CamPos3)
     {
-        unsigned char* const B = reinterpret_cast<unsigned char*>(Nebula);
+        unsigned char* const B = NebulaRaw(Nebula);
         // 0x005097c6..0x005097cf: the light at +0x270 is the one pointer retail tests.
-        FGameLight* const GLight = *reinterpret_cast<FGameLight**>(B + 0x270);
+        FGameLight* const GLight = Nebula->AmbientLightPtr;
         if (GLight == nullptr)
             return;
 #ifdef FREELANCER_RP9
@@ -255,7 +270,7 @@ namespace
 
         // 0x005097f6..0x0050980d: the old +0x27c vs 0.0f; +0x27c = dt (+0x1c) + old, FST float,
         // with the unrounded sum kept on the FPU.
-        float const Dt = *reinterpret_cast<float*>(B + 0x1c);
+        float const Dt = Nebula->FrameDelta;
         float const AccPrev = *reinterpret_cast<float*>(B + 0x27c);
         double const Acc = static_cast<double>(Dt) + AccPrev;
         *reinterpret_cast<float*>(B + 0x27c) = static_cast<float>(Acc);
@@ -359,10 +374,10 @@ namespace
         *reinterpret_cast<int*>(R + 0xf4) = 0;
         *reinterpret_cast<int*>(R + 0xf8) = 0;
         *reinterpret_cast<int*>(R + 0xfc) = 0;
-        *reinterpret_cast<int*>(R + 0x0) = 0;
+        Clouds->PuffTable = nullptr;
         *reinterpret_cast<int*>(R + 0x4) = 0;
         *reinterpret_cast<int*>(R + 0xc) = 0;
-        *reinterpret_cast<int*>(R + 0xc4) = 0;
+        Clouds->ZonePtr = nullptr;
         R[0xec] = 0;
         *reinterpret_cast<int*>(R + 0x128) = 0;
     }
@@ -393,13 +408,14 @@ namespace
         unsigned char* const R = Clouds->Raw;
         for (int I = 0; I < *reinterpret_cast<int*>(R + 0xc); ++I)
         {
-            void** const Table = *reinterpret_cast<void***>(R);
-            if (Table[I] != nullptr)
-                operator delete(Table[I]);
-            (*reinterpret_cast<void***>(R))[I] = nullptr;
+            if (Clouds->PuffTable != nullptr && Clouds->PuffTable[I] != nullptr)
+            {
+                operator delete(Clouds->PuffTable[I]);
+                Clouds->PuffTable[I] = nullptr;
+            }
         }
-        operator delete(*reinterpret_cast<void**>(R));
-        *reinterpret_cast<void**>(R) = nullptr;
+        operator delete(Clouds->PuffTable);
+        Clouds->PuffTable = nullptr;
     }
 
     // FUN_005501e0 (thiscall): with +0xec set, the FUN_00550cf0 body, then +0x04 = 0 and
@@ -477,7 +493,7 @@ namespace
 
         // 0x00550b75..0x00550bb1: an existing table (the one pointer tested here) is freed as
         // in FUN_00550cf0.
-        if (*reinterpret_cast<void**>(R) != nullptr)
+        if (Clouds->PuffTable != nullptr)
             LocalNebulaCloudsFreePuffTable(Clouds);
 
         // 0x00550bb7..0x00550bd4: +0x0c = ftol(+0x04 * +0x08 + 0.5f); +0x00 = operator new
@@ -487,8 +503,8 @@ namespace
             0.5f);
         *reinterpret_cast<int*>(R + 0xc) = Count;
         void** const Table =
-            static_cast<void**>(operator new(static_cast<unsigned>(Count) << 2));
-        *reinterpret_cast<void***>(R) = Table;
+            static_cast<void**>(operator new(static_cast<size_t>(Count) * sizeof(void*)));
+        Clouds->PuffTable = Table;
 
         // 0x00550be8..0x00550cdf: per puff (the count re-read every step).
         for (int I = 0; I < *reinterpret_cast<int*>(R + 0xc); ++I)
@@ -876,7 +892,7 @@ namespace
         // 0x005513b6..0x005514ee: for i < +0x0c (re-read each step).
         for (int I = 0; I < *reinterpret_cast<int*>(R + 0xc); ++I)
         {
-            unsigned char* const Puff = static_cast<unsigned char*>((*reinterpret_cast<void***>(R))[I]);
+            unsigned char* const Puff = static_cast<unsigned char*>(Clouds->PuffTable[I]);
             // 0x005513d7 / LAB_005514cb: past the active count (+0x10) -> hidden, flagged.
             if (I >= *reinterpret_cast<int*>(R + 0x10))
             {
@@ -898,7 +914,7 @@ namespace
 
             // 0x0055144d..0x0055146c: the zone (+0xc4; null counts as outside) slot 0 on the
             // position, FCOMP 0.0, TEST AH,0x41 / JNZ -- only strictly above 0 is inside.
-            Universe::IZone const* const Zone = *reinterpret_cast<Universe::IZone**>(R + 0xc4);
+            Universe::IZone const* const Zone = Clouds->ZonePtr;
             if (Zone == nullptr ||
                 !(Zone->GetImmersion(*reinterpret_cast<Vector const*>(Puff)) > 0.0))
             {
@@ -1042,7 +1058,7 @@ namespace
                               "E:\\FL\\Scratch\\Source\\Client\\Space\\SpaceTerrainRenderComp.cpp",
                               0x523, Reader.get_value_string(), File);
                     }
-                    reinterpret_cast<FTexShape**>(R + 0x28)[*reinterpret_cast<int*>(R + 0x68)] =
+                    Clouds->PuffShapes[*reinterpret_cast<int*>(R + 0x68)] =
                         Shape;
                     ++*reinterpret_cast<int*>(R + 0x68);
                 }
@@ -1082,7 +1098,7 @@ namespace
                         memcpy(Buf, Src, Len);
                         Buf[Len] = '\0';
                     }
-                    reinterpret_cast<FTexShape**>(R + 0x18)[I] = Shapes->Find(Buf);
+                    Clouds->LightningShapes[I] = Shapes->Find(Buf);
                 }
             }
             else if (Reader.is_value("lightning_color"))
@@ -1243,7 +1259,7 @@ namespace
     // the bit_radius_random_variation clamp).
     void ParseExteriorSection(FNebulaEffect* Nebula, INI_Reader& Reader)
     {
-        unsigned char* const B = reinterpret_cast<unsigned char*>(Nebula);
+        unsigned char* const B = NebulaRaw(Nebula);
         while (Reader.read_value())
         {
             if (Reader.is_value("bit_radius"))
@@ -1263,7 +1279,7 @@ namespace
                 {
                     char const* const Name = Reader.get_value_string();
                     FTexShape* const Shape = NebulaShapes(Nebula)->Find(Name);
-                    reinterpret_cast<FTexShape**>(B + 0x60)[*reinterpret_cast<int*>(B + 0xa0)] =
+                    Nebula->BoltShapes[*reinterpret_cast<int*>(B + 0xa0)] =
                         Shape;
                     ++*reinterpret_cast<int*>(B + 0xa0);
                 }
@@ -1278,7 +1294,7 @@ namespace
             {
                 // 0x005051f7..0x00505294: the fill shape at +0x5c, the same find.
                 char const* const Name = Reader.get_value_string();
-                *reinterpret_cast<FTexShape**>(B + 0x5c) = NebulaShapes(Nebula)->Find(Name);
+                Nebula->FogShellShapePtr = NebulaShapes(Nebula)->Find(Name);
             }
             else if (Reader.is_value("plane_slices"))
             {
@@ -1329,7 +1345,7 @@ namespace
     // before it).
     void ParseFogSection(FNebulaEffect* Nebula, INI_Reader& Reader)
     {
-        unsigned char* const B = reinterpret_cast<unsigned char*>(Nebula);
+        unsigned char* const B = NebulaRaw(Nebula);
         while (Reader.read_value())
         {
             if (Reader.is_value("distance"))
@@ -1355,7 +1371,7 @@ namespace
     // FUN_00504e60's [BackgroundLightning] section, 0x00505712..0x0050585e.
     void ParseBackgroundLightningSection(FNebulaEffect* Nebula, INI_Reader& Reader)
     {
-        unsigned char* const B = reinterpret_cast<unsigned char*>(Nebula);
+        unsigned char* const B = NebulaRaw(Nebula);
         while (Reader.read_value())
         {
             if (Reader.is_value("gap"))
@@ -1383,7 +1399,7 @@ namespace
     // FUN_00504e60's [DynamicLightning] section, 0x00505879..0x005059c9.
     void ParseDynamicLightningSection(FNebulaEffect* Nebula, INI_Reader& Reader)
     {
-        unsigned char* const B = reinterpret_cast<unsigned char*>(Nebula);
+        unsigned char* const B = NebulaRaw(Nebula);
         while (Reader.read_value())
         {
             if (Reader.is_value("gap"))
@@ -1402,7 +1418,7 @@ namespace
     // FUN_00504e60's [NebulaLight] section, 0x005059e4..0x00505abc.
     void ParseNebulaLightSection(FNebulaEffect* Nebula, INI_Reader& Reader)
     {
-        unsigned char* const B = reinterpret_cast<unsigned char*>(Nebula);
+        unsigned char* const B = NebulaRaw(Nebula);
         while (Reader.read_value())
         {
             if (Reader.is_value("ambient"))
@@ -1853,7 +1869,7 @@ void NebulaCloudsParseIni(FNebulaClouds* Clouds, INI_Reader& Reader, FShapeDB* S
 void FNebulaEffect::Load(char const* FilePath, char const* ZoneName)
 {
     FNebulaEffect* const This = this;
-    unsigned char* const B = reinterpret_cast<unsigned char*>(This);
+    unsigned char* const B = NebulaRaw(This);
 
     // 0x00504e83..0x00504e94: a loaded nebula is shut down first (vt+0x04); +0x4c = 1.
     if (This->FlagLoaded != 0)
@@ -1876,11 +1892,11 @@ void FNebulaEffect::Load(char const* FilePath, char const* ZoneName)
     for (int I = 0; I < 8; ++I)
         reinterpret_cast<float*>(B + 0x80)[I] = 1.0f;
     This->FogDistance = 10000.0f;
-    *reinterpret_cast<int*>(B + 0x29c) = 0;
-    *reinterpret_cast<int*>(B + 0x24) = 0;
+    This->FogNear = 0.0f;
+    This->ExclZonePtr = nullptr;
     *reinterpret_cast<int*>(B + 0x28) = 0;
     B[0x2c] = 0;
-    *reinterpret_cast<int*>(B + 0x30) = 0;
+    This->ExclShellPtr = nullptr;
     *reinterpret_cast<float*>(B + 0x258) = -1.0f;
     *reinterpret_cast<int*>(B + 0xbc) = 1;
 
@@ -1917,7 +1933,7 @@ void FNebulaEffect::Load(char const* FilePath, char const* ZoneName)
                 }
                 LocalNebulaCloudsSetDetail(Clouds, G_NebulaDetail);
                 LocalNebulaCloudsParseIni(Clouds, Reader, NebulaShapes(This));
-                *reinterpret_cast<Universe::IZone**>(Clouds->Raw + 0xc4) = This->Zone;
+                Clouds->ZonePtr = This->Zone;
                 CloudsListPush(This, Clouds);
             }
             else if (Reader.is_header("ObjectFog"))
@@ -1943,7 +1959,7 @@ void FNebulaEffect::Load(char const* FilePath, char const* ZoneName)
             {
                 // 0x005056d4..0x005056ea: FUN_00552570 on +0x100, then +0x248 = the zone.
                 LightningLoadIni(reinterpret_cast<float*>(B + 0x100), Reader);
-                *reinterpret_cast<Universe::IZone**>(B + 0x248) = This->Zone;
+                This->LightningZonePtr = This->Zone;
             }
             else if (Reader.is_header("BackgroundLightning"))
             {
@@ -1971,7 +1987,7 @@ void FNebulaEffect::Load(char const* FilePath, char const* ZoneName)
 
     // LAB_0050604f..00506144 — ambient GameLight when period@+0x278 > 0.
     {
-        unsigned char* const LB = reinterpret_cast<unsigned char*>(This);
+        unsigned char* const LB = NebulaRaw(This);
         // 0x0050604f: FCOMP 0.0 / TEST AH,0x41 / JNZ -- only a strictly positive period
         // builds the light. There is no else: +0x270 keeps whatever it held (null from the
         // ctor, or the pointer the last Shutdown released -- retail never clears it there).
@@ -1984,7 +2000,7 @@ void FNebulaEffect::Load(char const* FilePath, char const* ZoneName)
             FGameLight* Light = nullptr;
             if (Mem != nullptr)
                 Light = GameLightConstruct(static_cast<FGameLight*>(Mem));
-            *reinterpret_cast<FGameLight**>(LB + 0x270) = Light;
+            This->AmbientLightPtr = Light;
             // FUN_004110c0(type=3, bit0=0) — directional.
             EngineLightSetType((FEngineLight*)Light, 3, false);
             float Zero[3] = {0.0f, 0.0f, 0.0f};
@@ -2003,7 +2019,7 @@ void FNebulaEffect::Load(char const* FilePath, char const* ZoneName)
                 FDUMP(0x100002,
                       "%s(%d) : *** WARNING: Could not create nebula light of range %d",
                       "E:\\FL\\Scratch\\Source\\Client\\Space\\Nebula.cpp", 0x32a, 500000.0);
-                *reinterpret_cast<FGameLight**>(LB + 0x270) = nullptr;
+                This->AmbientLightPtr = nullptr;
             }
             else if ((Light->Flags & 0x08) != 0)
             {
@@ -2022,7 +2038,7 @@ void FNebulaEffect::DrawFogOverlay(void* Camera)
     // LAB_00508b00 (thiscall, RET 4), 0x00508b00..0x00508ce6. No test of `this` or Camera.
     if (This->FlagLoaded == 0)
         return;
-    unsigned char* const B = reinterpret_cast<unsigned char*>(This);
+    unsigned char* const B = NebulaRaw(This);
     ICamera* const Cam = static_cast<ICamera*>(Camera);
 
     // 0x00508b12 / 0x00508b21: the zone's GetPos (IZone vt+0x10) and the camera's
@@ -2106,7 +2122,7 @@ void FNebulaEffect::DrawFogShell(void* Camera)
     // the MaterialBatcher or the Pipeline.
     if (This->FlagLoaded == 0)
         return;
-    unsigned char* const B = reinterpret_cast<unsigned char*>(This);
+    unsigned char* const B = NebulaRaw(This);
     // 0x00508d07: FCOMP 1.0f, TEST AH,5 / JP -- only an ordered "less" goes on.
     float const Fade = *reinterpret_cast<float*>(B + 0x294);
     if (!(Fade < 1.0f))
@@ -2149,10 +2165,10 @@ void FNebulaEffect::DrawBoltsPass(void* Camera)
     FNebulaEffect* const This = this;
     if (This->FlagLoaded == 0)
         return;
-    unsigned char* const B = reinterpret_cast<unsigned char*>(This);
+    unsigned char* const B = NebulaRaw(This);
     float const FarZ = *reinterpret_cast<float*>(B + 0x2ac);
-    float const Near = *reinterpret_cast<float*>(B + 0x29c);
-    float const FogDist = *reinterpret_cast<float*>(B + 0x298);
+    float const Near = This->FogNear;
+    float const FogDist = This->FogDistance;
     // 0x00508e11..0x00508e5d: ((FarZ - Near) * 20.0 / FogDist), clamped at 0 when below it,
     // then (T + 1.0) * FogDist + FarZ, stored as float.
     double T = (static_cast<double>(FarZ) - Near) * 20.0 / FogDist;
@@ -2190,7 +2206,7 @@ void FNebulaEffect::DrawExclusionShell(void* Camera)
     // while Update found a shell for the current exclusion zone (+0x2c / +0x30).
     if (This->FlagLoaded == 0)
         return;
-    unsigned char* const B = reinterpret_cast<unsigned char*>(This);
+    unsigned char* const B = NebulaRaw(This);
     if (B[0x2c] == 0)
         return;
 
@@ -2215,7 +2231,7 @@ void FNebulaEffect::DrawExclusionShell(void* Camera)
         Alpha = 1.0f;
 
     // 0x00508ff6..0x00509017: the shell's user data gets the tint and alpha * max_alpha.
-    FNebulaZoneShell* const Shell = *reinterpret_cast<FNebulaZoneShell**>(B + 0x30);
+    FNebulaZoneShell* const Shell = This->ExclShellPtr;
     Shell->UserData[0] = Shell->Tint[0];
     Shell->UserData[1] = Shell->Tint[1];
     Shell->UserData[2] = Shell->Tint[2];
@@ -2223,8 +2239,7 @@ void FNebulaEffect::DrawExclusionShell(void* Camera)
 
     // 0x0050901a..0x0050909d: a scale transform, identity rotation times
     // zone radius (vt+0x30) * shell_scalar * 0.001f on the diagonal, zero translation.
-    Exclusion::NebulaExclusionZone* const Excl =
-        *reinterpret_cast<Exclusion::NebulaExclusionZone**>(B + 0x24);
+    Exclusion::NebulaExclusionZone* const Excl = This->ExclZonePtr;
     Universe::IZone const& Zone = *Excl->ZonePtr;
     float const Scale = static_cast<float>(
         static_cast<double>(Zone.GetRadius()) * Shell->ShellScalar * 0.001f);
@@ -2316,25 +2331,25 @@ float FNebulaEffect::ZoneExteriorFactor(float const* CamPos3)
 float FNebulaEffect::GetFloat294()
 {
     FNebulaEffect* const This = this;
-    return *reinterpret_cast<float*>(reinterpret_cast<unsigned char*>(This) + 0x294);
+    return *reinterpret_cast<float*>(NebulaRaw(This) + 0x294);
 }
 
 float FNebulaEffect::GetFloat2C4()
 {
     FNebulaEffect* const This = this;
-    return *reinterpret_cast<float*>(reinterpret_cast<unsigned char*>(This) + 0x2c4);
+    return *reinterpret_cast<float*>(NebulaRaw(This) + 0x2c4);
 }
 
 float FNebulaEffect::GetFloat2C8()
 {
     FNebulaEffect* const This = this;
-    return *reinterpret_cast<float*>(reinterpret_cast<unsigned char*>(This) + 0x2c8);
+    return *reinterpret_cast<float*>(NebulaRaw(This) + 0x2c8);
 }
 
 float* FNebulaEffect::CopyFogRgb(float* OutRgb3)
 {
     FNebulaEffect* const This = this;
-    float const* Src = reinterpret_cast<float*>(reinterpret_cast<unsigned char*>(This) + 0x2a0);
+    float const* Src = reinterpret_cast<float*>(NebulaRaw(This) + 0x2a0);
     OutRgb3[0] = Src[0];
     OutRgb3[1] = Src[1];
     OutRgb3[2] = Src[2];
@@ -2344,7 +2359,7 @@ float* FNebulaEffect::CopyFogRgb(float* OutRgb3)
 float* FNebulaEffect::FillFogRgb(float* OutRgb3)
 {
     FNebulaEffect* const This = this;
-    unsigned char* const B = reinterpret_cast<unsigned char*>(This);
+    unsigned char* const B = NebulaRaw(This);
     // 0x005094b6..0x005094c8: +0x254 FCOMP 0.0f, TEST AH,0x41 / JNP -> copy when the period
     // is <= 0 (a NaN period goes on).
     float const Period = *reinterpret_cast<float*>(B + 0x254);
@@ -2361,7 +2376,7 @@ float* FNebulaEffect::FillFogRgb(float* OutRgb3)
     // old, FST float with the unrounded sum kept on the FPU for the compares below.
     float const AccPrev = *reinterpret_cast<float*>(B + 0x258);
     B[0x26c] = 0;
-    float const Dt = *reinterpret_cast<float*>(B + 0x1c);
+    float const Dt = This->FrameDelta;
     double const Acc = static_cast<double>(Dt) + AccPrev;
     *reinterpret_cast<float*>(B + 0x258) = static_cast<float>(Acc);
 
@@ -2426,16 +2441,15 @@ float* FNebulaEffect::FillFogRgb(float* OutRgb3)
 float FNebulaEffect::GetFloat2AC()
 {
     FNebulaEffect* const This = this;
-    return *reinterpret_cast<float*>(reinterpret_cast<unsigned char*>(This) + 0x2ac);
+    return *reinterpret_cast<float*>(NebulaRaw(This) + 0x2ac);
 }
 
 float FNebulaEffect::FogFactor(float const* CamPos3)
 {
     FNebulaEffect* const This = this;
-    unsigned char* const B = reinterpret_cast<unsigned char*>(This);
+    unsigned char* const B = NebulaRaw(This);
     float const FarZ = *reinterpret_cast<float*>(B + 0x2b0);
-    Exclusion::NebulaExclusionZone* const Excl =
-        *reinterpret_cast<Exclusion::NebulaExclusionZone**>(B + 0x24);
+    Exclusion::NebulaExclusionZone* const Excl = This->ExclZonePtr;
     if (Excl != nullptr)
     {
         // .text:0050968a-005096b6: the exclusion zone's slot +0x00 on the camera position
@@ -2460,14 +2474,14 @@ float FNebulaEffect::FogFactor(float const* CamPos3)
 float FNebulaEffect::GetFloat2B0()
 {
     FNebulaEffect* const This = this;
-    return *reinterpret_cast<float*>(reinterpret_cast<unsigned char*>(This) + 0x2b0);
+    return *reinterpret_cast<float*>(NebulaRaw(This) + 0x2b0);
 }
 
 float FNebulaEffect::FogFarClamp(float Unused)
 {
     FNebulaEffect* const This = this;
     (void)Unused;
-    unsigned char* const B = reinterpret_cast<unsigned char*>(This);
+    unsigned char* const B = NebulaRaw(This);
     // 0x00509714..0x0050971f: vt+0x40 (GetFloat2B0) + 500.0f (.rdata 0x005d9668), stored
     // rounded to [ESP+4]; the compare below uses the unrounded sum.
     typedef float(__thiscall* FGetFloatFn)(FNebulaEffect* Self);
@@ -2483,8 +2497,7 @@ float FNebulaEffect::FogFarClamp(float Unused)
     // 0x0050973a..0x0050975f: with an exclusion zone at +0x24 (only that pointer is tested),
     // R = its zone's GetRadius (IZone vt+0x30) * 2 + 500.0 (double .rdata 0x005db0c0).
     // FCOMP V against R, TEST AH,0x41 / JNZ: V <= R or unordered returns R, else V.
-    Exclusion::NebulaExclusionZone* const Excl =
-        *reinterpret_cast<Exclusion::NebulaExclusionZone**>(B + 0x24);
+    Exclusion::NebulaExclusionZone* const Excl = This->ExclZonePtr;
     if (Excl != nullptr)
     {
         const double Radius = static_cast<double>(Excl->ZonePtr->GetRadius());
@@ -2498,7 +2511,7 @@ float FNebulaEffect::FogFarClamp(float Unused)
 unsigned char const* FNebulaEffect::GetAmbientBytes()
 {
     FNebulaEffect* const This = this;
-    unsigned char* const B = reinterpret_cast<unsigned char*>(This);
+    unsigned char* const B = NebulaRaw(This);
     if (B[0x2cc] == 0)
         return nullptr;
     return B + 0x2cd;
@@ -2564,7 +2577,7 @@ FNebulaEffect::FNebulaEffect()
     FNebulaEffect* const This = this;
     // FUN_00504970: member construction registers the native cleanup order for exceptions.
     // Remaining stores deliberately leave every other byte untouched.
-    unsigned char* const B = reinterpret_cast<unsigned char*>(This);
+    unsigned char* const B = NebulaRaw(This);
 
     // The compiler installs the derived vptr; +0x24c retains its explicit zero store.
     B[0x24c] = 0;
@@ -2572,14 +2585,14 @@ FNebulaEffect::FNebulaEffect()
     // 0x00504a56..0x00504ade.
     *reinterpret_cast<unsigned*>(B + 0xa0) = 0;
     *reinterpret_cast<unsigned*>(B + 0xdc) = 0;
-    *reinterpret_cast<unsigned*>(B + 0xe0) = 0;
+    This->BoltSegsPtr = nullptr;
     This->Zone = nullptr;
     This->FlagLoaded = 0;
     B[0x2cc] = 0;
     *reinterpret_cast<unsigned*>(B + 0xd0) = 0;
     *reinterpret_cast<unsigned*>(B + 0x294) = 0;
     *reinterpret_cast<unsigned*>(B + 0x2b4) = 0;
-    *reinterpret_cast<unsigned*>(B + 0x5c) = 0;
+    This->FogShellShapePtr = nullptr;
     This->ExclusionMgr = nullptr;
 
     // 0x00504ae1..0x00504af4: FUN_00509d60, erase(begin, end) of the (empty) zone_shell map.
@@ -2587,58 +2600,58 @@ FNebulaEffect::FNebulaEffect()
 
     // 0x00504b48..0x00504b4e, 0x00504b87.
     B[0x26c] = 0;
-    *reinterpret_cast<unsigned*>(B + 0x270) = 0;
-    *reinterpret_cast<unsigned*>(B + 0x1c) = 0;
+    This->AmbientLightPtr = nullptr;
+    This->FrameDelta = 0.0f;
 
     // Constants of 0x00504a77..0x00504b8a.
-    *reinterpret_cast<unsigned*>(reinterpret_cast<unsigned char*>(This) + 0xc0) = 4;
-    *reinterpret_cast<unsigned*>(reinterpret_cast<unsigned char*>(This) + 0xc4) = 8;
-    *reinterpret_cast<float*>(reinterpret_cast<unsigned char*>(This) + 0xc8) = 1.0f;
-    *reinterpret_cast<float*>(reinterpret_cast<unsigned char*>(This) + 0xcc) = 1.0f;
-    *reinterpret_cast<float*>(reinterpret_cast<unsigned char*>(This) + 0xd4) =
+    *reinterpret_cast<unsigned*>(NebulaRaw(This) + 0xc0) = 4;
+    *reinterpret_cast<unsigned*>(NebulaRaw(This) + 0xc4) = 8;
+    *reinterpret_cast<float*>(NebulaRaw(This) + 0xc8) = 1.0f;
+    *reinterpret_cast<float*>(NebulaRaw(This) + 0xcc) = 1.0f;
+    *reinterpret_cast<float*>(NebulaRaw(This) + 0xd4) =
         BitsToFloat(0x3f400000);
-    *reinterpret_cast<unsigned*>(reinterpret_cast<unsigned char*>(This) + 0xd8) = 1;
+    *reinterpret_cast<unsigned*>(NebulaRaw(This) + 0xd8) = 1;
 
-    *reinterpret_cast<float*>(reinterpret_cast<unsigned char*>(This) + 0x50) =
+    *reinterpret_cast<float*>(NebulaRaw(This) + 0x50) =
         BitsToFloat(0x3dcccccd);
-    *reinterpret_cast<float*>(reinterpret_cast<unsigned char*>(This) + 0x54) =
+    *reinterpret_cast<float*>(NebulaRaw(This) + 0x54) =
         BitsToFloat(0x41200000);
-    *reinterpret_cast<float*>(reinterpret_cast<unsigned char*>(This) + 0x58) =
+    *reinterpret_cast<float*>(NebulaRaw(This) + 0x58) =
         BitsToFloat(0x3e4ccccd);
 
-    *reinterpret_cast<float*>(reinterpret_cast<unsigned char*>(This) + 0x250) =
+    *reinterpret_cast<float*>(NebulaRaw(This) + 0x250) =
         BitsToFloat(0x41200000);
-    *reinterpret_cast<float*>(reinterpret_cast<unsigned char*>(This) + 0x254) =
+    *reinterpret_cast<float*>(NebulaRaw(This) + 0x254) =
         BitsToFloat(0x3f000000);
-    *reinterpret_cast<float*>(reinterpret_cast<unsigned char*>(This) + 0x258) =
+    *reinterpret_cast<float*>(NebulaRaw(This) + 0x258) =
         BitsToFloat(0xbf800000);
-    *reinterpret_cast<float*>(reinterpret_cast<unsigned char*>(This) + 0x25c) =
+    *reinterpret_cast<float*>(NebulaRaw(This) + 0x25c) =
         BitsToFloat(0x3e800000);
-    *reinterpret_cast<float*>(reinterpret_cast<unsigned char*>(This) + 0x260) =
+    *reinterpret_cast<float*>(NebulaRaw(This) + 0x260) =
         BitsToFloat(0x3e800000);
-    *reinterpret_cast<float*>(reinterpret_cast<unsigned char*>(This) + 0x264) =
+    *reinterpret_cast<float*>(NebulaRaw(This) + 0x264) =
         BitsToFloat(0x3e800000);
-    *reinterpret_cast<float*>(reinterpret_cast<unsigned char*>(This) + 0x268) = 1.0f;
+    *reinterpret_cast<float*>(NebulaRaw(This) + 0x268) = 1.0f;
 
-    *reinterpret_cast<float*>(reinterpret_cast<unsigned char*>(This) + 0x274) =
+    *reinterpret_cast<float*>(NebulaRaw(This) + 0x274) =
         BitsToFloat(0x40400000);
-    *reinterpret_cast<float*>(reinterpret_cast<unsigned char*>(This) + 0x278) =
+    *reinterpret_cast<float*>(NebulaRaw(This) + 0x278) =
         BitsToFloat(0x3f000000);
-    *reinterpret_cast<float*>(reinterpret_cast<unsigned char*>(This) + 0x27c) =
+    *reinterpret_cast<float*>(NebulaRaw(This) + 0x27c) =
         BitsToFloat(0xbf800000);
-    *reinterpret_cast<float*>(reinterpret_cast<unsigned char*>(This) + 0x280) = 1.0f;
-    *reinterpret_cast<float*>(reinterpret_cast<unsigned char*>(This) + 0x284) = 1.0f;
-    *reinterpret_cast<float*>(reinterpret_cast<unsigned char*>(This) + 0x288) = 1.0f;
-    *reinterpret_cast<float*>(reinterpret_cast<unsigned char*>(This) + 0x28c) =
+    *reinterpret_cast<float*>(NebulaRaw(This) + 0x280) = 1.0f;
+    *reinterpret_cast<float*>(NebulaRaw(This) + 0x284) = 1.0f;
+    *reinterpret_cast<float*>(NebulaRaw(This) + 0x288) = 1.0f;
+    *reinterpret_cast<float*>(NebulaRaw(This) + 0x28c) =
         BitsToFloat(0x3e800000);
-    *reinterpret_cast<float*>(reinterpret_cast<unsigned char*>(This) + 0x290) =
+    *reinterpret_cast<float*>(NebulaRaw(This) + 0x290) =
         BitsToFloat(0x3f400000);
 
-    *reinterpret_cast<float*>(reinterpret_cast<unsigned char*>(This) + 0x2c4) =
+    *reinterpret_cast<float*>(NebulaRaw(This) + 0x2c4) =
         BitsToFloat(0x3f000000);
-    *reinterpret_cast<float*>(reinterpret_cast<unsigned char*>(This) + 0x2c8) =
+    *reinterpret_cast<float*>(NebulaRaw(This) + 0x2c8) =
         BitsToFloat(0x3fe00000);
-    *reinterpret_cast<float*>(reinterpret_cast<unsigned char*>(This) + 0x2bc) =
+    *reinterpret_cast<float*>(NebulaRaw(This) + 0x2bc) =
         BitsToFloat(0x459c4000);
 
 }
@@ -2707,7 +2720,7 @@ void NebulaOrientBolts(FNebulaEffect* Nebula, float Tx, float Ty, float Tz)
     // FUN_00507340 (thiscall, RET 0xc), 0x00507340..0x005074d9: re-aim each bolt anchor's
     // axis (+0x14..+0x1c) square to the direction from the anchor to the target. No test of
     // `this`, the zone or the buffer; no zero-length test.
-    unsigned char* const B = reinterpret_cast<unsigned char*>(Nebula);
+    unsigned char* const B = NebulaRaw(Nebula);
 
     // 0x00507346..0x00507393: the target relative to the zone position (GetPos, vt+0x10), as
     // floats.
@@ -2716,10 +2729,10 @@ void NebulaOrientBolts(FNebulaEffect* Nebula, float Tx, float Ty, float Tz)
     float const RelY = Ty - ZonePos.y;
     float const RelZ = Tz - ZonePos.z;
 
-    float* const Segs = *reinterpret_cast<float**>(B + 0xe0);
+    float* const Segs = Nebula->BoltSegsPtr;
     for (int I = 0; I < *reinterpret_cast<int*>(B + 0xdc); ++I)
     {
-        float* const Seg = Segs + I * 8;
+        float* const Seg = Segs + I * kBoltSegFloats;
         // 0x005073a0..0x005073ea: D = normalize(Rel - anchor). The z difference is stored as a
         // float and squared as unrounded * float; Inv = float(1.0f / sqrt((z2 + y2) + x2)).
         // Dx and Dz are stored as floats, Dy stays on the FPU; the dot below uses the
@@ -2776,7 +2789,7 @@ namespace
     // sqrt; the sites differ in their summation order.
     void NebulaBoltShrink(FNebulaEffect* Nebula, float* Seg, double Len)
     {
-        unsigned char* const B = reinterpret_cast<unsigned char*>(Nebula);
+        unsigned char* const B = NebulaRaw(Nebula);
         double const Margin = static_cast<double>(*reinterpret_cast<float*>(B + 0xd4)) *
                               *reinterpret_cast<float*>(B + 0xa4);
         double const Shrink = (Len - Margin) / Len;
@@ -2790,12 +2803,12 @@ void NebulaRebuild(FNebulaEffect* Nebula)
 {
     // FUN_00506600 (thiscall, no arguments), 0x00506600..0x00506cb2: the bolt-anchor buffer
     // (+0xe0, count +0xdc, 0x20 bytes each) rebuilt on the zone's surface. No test of `this`.
-    unsigned char* const B = reinterpret_cast<unsigned char*>(Nebula);
+    unsigned char* const B = NebulaRaw(Nebula);
 
     // 0x0050660f..0x00506623: FUN_005b7e1d (operator delete -> free) on the old buffer, then
     // +0xe0 = +0xdc = 0.
-    operator delete(*reinterpret_cast<void**>(B + 0xe0));
-    *reinterpret_cast<void**>(B + 0xe0) = nullptr;
+    operator delete(Nebula->BoltSegsPtr);
+    Nebula->BoltSegsPtr = nullptr;
     *reinterpret_cast<int*>(B + 0xdc) = 0;
 
     // 0x00506629..0x00506648: the detail DAT_006132dc FCOMP double 0.05 (0x005d5b58), TEST AH,5
@@ -2882,14 +2895,14 @@ void NebulaRebuild(FNebulaEffect* Nebula)
     int const SegCount = SegTotal + 2;
     *reinterpret_cast<int*>(B + 0xdc) = SegCount;
     float* const Segs =
-        static_cast<float*>(operator new(static_cast<unsigned>(SegCount) << 5));
-    *reinterpret_cast<float**>(B + 0xe0) = Segs;
+        static_cast<float*>(operator new(static_cast<size_t>(SegCount) * kBoltSegFloats * sizeof(float)));
+    Nebula->BoltSegsPtr = Segs;
 
     // 0x00506837..0x0050692d: per segment (the count re-read every step): +0xc radius,
     // +0x14/+0x18 sin/cos of a random angle, +0x1c = 0, +0x10 a weighted random shape.
     for (int I = 0; I < *reinterpret_cast<int*>(B + 0xdc); ++I)
     {
-        float* const S = Segs + I * 8;
+        float* const S = Segs + I * kBoltSegFloats;
         // 0x00506852..0x00506888: +0xc = float((rand * c * (+0xcc - +0xc8) + +0xc8) * Scale).
         float const RadiusLo = *reinterpret_cast<float*>(B + 0xc8);
         float const RadiusHi = *reinterpret_cast<float*>(B + 0xcc);
@@ -2918,7 +2931,7 @@ void NebulaRebuild(FNebulaEffect* Nebula)
             Running += reinterpret_cast<float*>(B + 0x80)[J];
             if (Pick < Running)
             {
-                memcpy(&S[4], B + 0x60 + J * 4, sizeof(float));
+                std::memcpy(&S[kBoltSegShapeOff], &Nebula->BoltShapes[J], sizeof(FTexShape*));
                 break;
             }
         }
@@ -2993,7 +3006,7 @@ void NebulaRebuild(FNebulaEffect* Nebula)
                                          static_cast<double>(Seg[1]) * Seg[1]) +
                                         static_cast<double>(Seg[0]) * Seg[0]);
                 NebulaBoltShrink(Nebula, Seg, Len);
-                Seg += 8;
+                Seg += kBoltSegFloats;
             }
         }
     }
@@ -3008,7 +3021,7 @@ void NebulaRebuild(FNebulaEffect* Nebula)
                                 static_cast<double>(Seg[1]) * Seg[1]) +
                                static_cast<double>(Seg[0]) * Seg[0]);
     NebulaBoltShrink(Nebula, Seg, TopLen);
-    Seg += 8;
+    Seg += kBoltSegFloats;
 
     // 0x00506c1b..0x00506ca8: the -Y cap; this length sums (x^2 + y^2) + z^2.
     Point.y = ZonePos.y - 1.0f;
@@ -3025,8 +3038,8 @@ void FNebulaEffect::Update(void* Camera, float Dt)
     // LAB_00506f20 — vtable +0x08 (__thiscall, RET 8). 506f20 MOV EAX,[ESP+8] /
     // MOV [ESI+0x1c],EAX: the SECOND argument (frame dt) lands at +0x1c; the first is the
     // camera (506f9c).
-    unsigned char* const B = reinterpret_cast<unsigned char*>(Nebula);
-    *reinterpret_cast<float*>(B + 0x1c) = Dt;
+    unsigned char* const B = NebulaRaw(Nebula);
+    Nebula->FrameDelta = Dt;
 
     // 00506f2f..00506f98: after a (re)load (+0x4c), +0x2b4 = the largest clouds reach
     // (+0xc0 * 0.5 + +0xa8; FCOM / TEST AH,0x41 / JNZ keeps the old value on <= and
@@ -3128,8 +3141,7 @@ void FNebulaEffect::Update(void* Camera, float Dt)
         // 00507194..005071bc: the current exclusion zone (+0x24) is dropped when the camera's
         // immersion in its zone (IZone vt+0x00) falls below 1e-4 (TEST AH,0x5 / JP keeps >=
         // and unordered); +0x28 keeps that immersion.
-        Exclusion::NebulaExclusionZone** const ExclSlot =
-            reinterpret_cast<Exclusion::NebulaExclusionZone**>(B + 0x24);
+        Exclusion::NebulaExclusionZone** const ExclSlot = &Nebula->ExclZonePtr;
         if (*ExclSlot != nullptr)
         {
             float const Immersion = (*ExclSlot)->ZonePtr->GetImmersion(CamPos);
@@ -3139,7 +3151,7 @@ void FNebulaEffect::Update(void* Camera, float Dt)
                 *ExclSlot = nullptr;
                 *reinterpret_cast<unsigned*>(B + 0x28) = 0;
                 B[0x2c] = 0;
-                *reinterpret_cast<void**>(B + 0x30) = nullptr;
+                Nebula->ExclShellPtr = nullptr;
             }
         }
 
@@ -3159,7 +3171,7 @@ void FNebulaEffect::Update(void* Camera, float Dt)
                 if (Found != Shells.end())
                 {
                     B[0x2c] = 1;
-                    *reinterpret_cast<FNebulaZoneShell**>(B + 0x30) = Found->second;
+                    Nebula->ExclShellPtr = Found->second;
                 }
             }
         }
@@ -3188,7 +3200,7 @@ void FNebulaEffect::Update(void* Camera, float Dt)
         double const Near = static_cast<double>(Depth) + Nebula->FogNear;
         *reinterpret_cast<float*>(B + 0x2ac) = static_cast<float>(Near);
         *reinterpret_cast<float*>(B + 0x2b0) = static_cast<float>(Near + Nebula->FogDistance);
-        FGameLight* const Light = *reinterpret_cast<FGameLight**>(B + 0x270);
+        FGameLight* const Light = Nebula->AmbientLightPtr;
         if (Light != nullptr && (Light->Flags & 0x08) != 0)
             GameLightVirtualDisable(Light);
     }
@@ -3274,8 +3286,8 @@ void NebulaUpdateBoltCamera(FNebulaEffect* Nebula, float CamX, float CamY, float
     // FUN_005074e0 (thiscall, RET 0xc), 0x005074e0..0x00507e63: two crossing fog sheets through
     // the zone, textured with the fill shape (+0x5c). Only +0x5c is tested; the arguments are the
     // camera position.
-    unsigned char* const B = reinterpret_cast<unsigned char*>(Nebula);
-    FTexShape* const Shape = *reinterpret_cast<FTexShape**>(B + 0x5c);
+    unsigned char* const B = NebulaRaw(Nebula);
+    FTexShape* const Shape = Nebula->FogShellShapePtr;
     if (Shape == nullptr)
         return;
 
@@ -3476,7 +3488,7 @@ void NebulaUpdateBoltCamera(FNebulaEffect* Nebula, float CamX, float CamY, float
 void NebulaDrawBolts(FNebulaEffect* Nebula, void* Camera)
 {
     // FUN_00507ed0 (__thiscall, RET 4), traced end to end against .text:00507ed0..00508aef.
-    unsigned char* const B = reinterpret_cast<unsigned char*>(Nebula);
+    unsigned char* const B = NebulaRaw(Nebula);
 
     // 0x00507edf..0x00507f00: nothing without segments (+0xdc, signed JLE), nothing once +0x294
     // is not below 1.0 (`TEST AH,0x5; JP` also exits when unordered).
@@ -3526,9 +3538,9 @@ void NebulaDrawBolts(FNebulaEffect* Nebula, void* Camera)
             double PrevDistSq = 0.0;
             for (int I = 1; I < *reinterpret_cast<int*>(B + 0xdc); ++I)
             {
-                float* const Segs = *reinterpret_cast<float**>(B + 0xe0);
-                float* const Prev = Segs + (I - 1) * 8;
-                float* const Cur = Segs + I * 8;
+                float* const Segs = Nebula->BoltSegsPtr;
+                float* const Prev = Segs + (I - 1) * kBoltSegFloats;
+                float* const Cur = Segs + I * kBoltSegFloats;
                 if (!bPrevCached)
                 {
                     float const Dx = (ZonePos.x + Prev[0]) - CamPos.x;
@@ -3570,7 +3582,7 @@ void NebulaDrawBolts(FNebulaEffect* Nebula, void* Camera)
     Win3DEnable(kWin3DBlend);
     Win3DApplyCamera(Cam);
     // 0x00508308..0x00508315: FUN_00425640(+0x60 shape, frame 0) bound through FUN_004220a0.
-    FTexShape* const BoundShape = *reinterpret_cast<FTexShape**>(B + 0x60);
+    FTexShape* const BoundShape = Nebula->BoltShapes[0];
     Win3DBindTexture(TexShapeGetGpuHandle(BoundShape, 0));
     // 0x0050831a..0x0050836c: the shape's alpha cache (+0x04), probed while it is negative:
     // FUN_005b7010(0) seeds the format id, TextureLib slot 23 (+0x5c, GetGroupPixelFormat) reads
@@ -3637,8 +3649,8 @@ void NebulaDrawBolts(FNebulaEffect* Nebula, void* Camera)
     // 0x0050847e: the segment array is read once; the count (+0xdc) is re-read per iteration.
     // Segment record (0x20): +0x00 position relative to the zone, +0x0c radius, +0x10 FTexShape*,
     // +0x14 bolt axis.
-    float* Seg = *reinterpret_cast<float**>(B + 0xe0);
-    for (int I = 0; I < *reinterpret_cast<int*>(B + 0xdc); ++I, Seg += 8)
+    float* Seg = Nebula->BoltSegsPtr;
+    for (int I = 0; I < *reinterpret_cast<int*>(B + 0xdc); ++I, Seg += kBoltSegFloats)
     {
         float A = BaseAlpha;
 
@@ -3719,7 +3731,8 @@ void NebulaDrawBolts(FNebulaEffect* Nebula, void* Camera)
             Win3DColor3f(Cr * A, Cg * A, Cb * A);
 
         // 0x00508850..0x00508a4b: four corners, P+Q+H, P+Q-H, P-Q-H, P-Q+H.
-        FTexShape const* const Shape = *reinterpret_cast<FTexShape* const*>(Seg + 4);
+        FTexShape const* Shape = nullptr;
+        std::memcpy(&Shape, Seg + kBoltSegShapeOff, sizeof(Shape));
         Win3DTexCoord2f(Shape->U0, Shape->V0);
         Win3DVertex3f((P[0] + Qx) + Hx, (P[1] + Qy) + Hy, (P[2] + Qz) + Hz);
         Win3DTexCoord2f(Shape->U1, Shape->V0);
@@ -3741,7 +3754,7 @@ void NebulaDrawBolts(FNebulaEffect* Nebula, void* Camera)
 
     // 0x00508ac7..0x00508ae6: the effect at +0xec (released by NebulaShutdown's FUN_004f7a90 at
     // 0x00506e35), its vtable slot +0x0c with 1 - +0x294.
-    FEffectBase* const Effect = *reinterpret_cast<FEffectBase**>(B + 0xec);
+    FEffectBase* const Effect = Nebula->LightningEffectPtr;
     if (Effect != nullptr)
     {
         using FEffectSlot0C = void(__thiscall*)(FEffectBase*, float);
@@ -3757,13 +3770,13 @@ void FNebulaEffect::Shutdown()
     if (Nebula->FlagLoaded == 0)
         return;
 
-    unsigned char* const B = reinterpret_cast<unsigned char*>(Nebula);
+    unsigned char* const B = NebulaRaw(Nebula);
     *reinterpret_cast<unsigned*>(B + 0xa0) = 0;
 
-    void* Bolt = *reinterpret_cast<void**>(B + 0xe0);
+    void* Bolt = Nebula->BoltSegsPtr;
     if (Bolt != nullptr)
         operator delete(Bolt);
-    *reinterpret_cast<void**>(B + 0xe0) = nullptr;
+    Nebula->BoltSegsPtr = nullptr;
     *reinterpret_cast<unsigned*>(B + 0xdc) = 0;
 
     // 0x00506ceb..0x00506d3d: every Clouds of the list is destroyed and freed (FUN_00506f00(1),
@@ -3822,12 +3835,12 @@ void FNebulaEffect::Shutdown()
 
     // 0x00506e71..0x00506e8f: the ambient light is switched off when bit 3 is set and
     // released. +0x270 is NOT cleared -- only a later Load with a positive period rewrites it.
-    FGameLight* const Ambient = *reinterpret_cast<FGameLight**>(B + 0x270);
+    FGameLight* const Ambient = Nebula->AmbientLightPtr;
     if (Ambient != nullptr)
     {
         if ((Ambient->Flags & 0x08) != 0)
             GameLightVirtualDisable(Ambient);
-        GameLightRelease(*reinterpret_cast<FGameLight**>(B + 0x270));
+        GameLightRelease(Nebula->AmbientLightPtr);
     }
 
     // 0x00506e94..0x00506e9f: FUN_00425a20 on the ShapeDB (+0x04), zone and loaded flag
@@ -3849,7 +3862,7 @@ FNebulaEffect::~FNebulaEffect()
     // after Shutdown.
     NebulaShutdown(Nebula);
 
-    unsigned char* const B = reinterpret_cast<unsigned char*>(Nebula);
+    unsigned char* const B = NebulaRaw(Nebula);
 
     // 0x00504d25..0x00504d30: ~lightning (+0x100) is FUN_005526d0.
     LightningDisable(reinterpret_cast<float*>(B + 0x100));

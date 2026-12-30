@@ -846,7 +846,7 @@ public:
     // the tradelane ring FX binders tradelane_fx.cpp reaches by offset (+0x164 / +0x174). The
     // earlier "0xdc-byte object at +0x17c" was the dtor's ESI-relative +0x17c misread: the Ship
     // dtor runs with ESI = this + 0xc, so that object is +0x188.
-    unsigned Field_0x160;              // +0x160
+    void* Field_0x160;                 // +0x160 (FTradeLaneRingRuntime*)
     void* Field_0x164[4];              // +0x164 companion (arch, sound, particle, light)
     void* Field_0x174[4];              // +0x174 companion
     unsigned Field_0x184;              // +0x184 (tradelane_fx.cpp reads bytes +0x184/+0x185)

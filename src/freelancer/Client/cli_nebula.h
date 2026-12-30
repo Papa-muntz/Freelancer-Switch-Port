@@ -21,11 +21,20 @@
 #include <cstddef>
 #include <map>
 
+struct FEffectBase;
+struct FGameLight;
+
 // FUN_00550180 — Clouds subobject (SpaceTerrainRenderComp), sizeof 0x12c.
 // Also allocated by TexturePanels::Load for nested [Clouds] / Exterior panels.
 struct FNebulaClouds
 {
     unsigned char Raw[0x12c];
+#ifdef FL_PORT
+    void** PuffTable = nullptr;
+    FTexShape* LightningShapes[4] = {};
+    FTexShape* PuffShapes[8] = {};
+    Universe::IZone* ZonePtr = nullptr;
+#endif
 };
 
 #ifndef FL_PORT
@@ -169,6 +178,17 @@ struct FNebulaEffect : INebula
     unsigned char Pad2A0[0x20];                       // +0x2a0
     unsigned char FlagLoaded;                         // +0x2c0
     unsigned char Pad2C1[0x0f];                       // +0x2c1
+#ifdef FL_PORT
+    alignas(8) unsigned char RetailRaw[0x300] = {};
+    Exclusion::NebulaExclusionZone* ExclZonePtr = nullptr;
+    FNebulaZoneShell* ExclShellPtr = nullptr;
+    FTexShape* FogShellShapePtr = nullptr;
+    FTexShape* BoltShapes[8] = {};
+    float* BoltSegsPtr = nullptr;
+    FEffectBase* LightningEffectPtr = nullptr;
+    Universe::IZone* LightningZonePtr = nullptr;
+    FGameLight* AmbientLightPtr = nullptr;
+#endif
 };
 #pragma pack(pop)
 

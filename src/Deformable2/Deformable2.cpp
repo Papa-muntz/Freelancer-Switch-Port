@@ -493,7 +493,7 @@ static void BuildVertexRemap(FMeshArchetype* Arch)
     Arch->RemapFinish = Lists + VertexCount;
     Arch->RemapCapacity = Arch->RemapFinish;
 
-    const unsigned long* Indices = Arch->PointIndices;
+    const uint32_t* Indices = Arch->PointIndices;
     const unsigned int Count = (unsigned int)Arch->PointIndexCount;
     for (unsigned int Index = 0; Index < Count; ++Index)
     {
@@ -1073,7 +1073,12 @@ void FDeformPart::Reset() // formerly DestroyPart
     // FUN_065f28f0 and zeroed, then the block (header at -4).
     if (Meshes != nullptr)
     {
+#ifdef FL_PORT
+        int* Header = reinterpret_cast<int*>(
+            reinterpret_cast<unsigned char*>(Meshes) - sizeof(void*));
+#else
         int* Header = (int*)Meshes - 1;
+#endif
         int Index = *Header - 1;
         while (Index >= 0)
         {
@@ -1437,7 +1442,7 @@ static bool LoadGeometry(FMeshArchetype* Arch, IFileSystem* Fs)
         if (Fs->Read((unsigned long)IndexHandle, Indices, IndexBytes, &Got, 0) != 0)
         {
             Arch->PointIndexCount = (int)IndexCount;
-            Arch->PointIndices = (unsigned long*)Indices;
+            Arch->PointIndices = (uint32_t*)Indices;
         }
         else
         {
@@ -1452,7 +1457,7 @@ static bool LoadGeometry(FMeshArchetype* Arch, IFileSystem* Fs)
     PointNode.Size = 0;
     PointNode.View = nullptr;
     OpenMappedFileNode(&PointNode, "Points");
-    const unsigned long* PointView = (const unsigned long*)PointNode.View;
+    const uint32_t* PointView = (const uint32_t*)PointNode.View;
 
     FMappedFileNode NormalNode;
     HoldFileSystem(&NormalNode.Fs, Fs);
@@ -1460,16 +1465,16 @@ static bool LoadGeometry(FMeshArchetype* Arch, IFileSystem* Fs)
     NormalNode.Size = 0;
     NormalNode.View = nullptr;
     OpenMappedFileNode(&NormalNode, "Vertex_normals");
-    const unsigned long* NormalView = (const unsigned long*)NormalNode.View;
+    const uint32_t* NormalView = (const uint32_t*)NormalNode.View;
 
     const unsigned int VertexCount = (unsigned int)(PointNode.Size / 12);
     Arch->VertexCount = (int)VertexCount;
-    unsigned long* Vertices =
-        (unsigned long*)new unsigned char[(size_t)VertexCount * 0x18];
+    uint32_t* Vertices =
+        (uint32_t*)new unsigned char[(size_t)VertexCount * 0x18];
     Arch->Vertices = Vertices;
     for (unsigned int Index = 0; Index < (unsigned int)Arch->VertexCount; ++Index)
     {
-        unsigned long* Out = Vertices + Index * 6;
+        uint32_t* Out = Vertices + Index * 6;
         Out[0] = PointView[Index * 3 + 0];
         Out[1] = PointView[Index * 3 + 1];
         Out[2] = PointView[Index * 3 + 2];
@@ -1492,7 +1497,7 @@ static bool LoadGeometry(FMeshArchetype* Arch, IFileSystem* Fs)
         unsigned long Got = 0;
         if (Fs->Read((unsigned long)UvIndexHandle, UvIndices, UvIndexBytes, &Got,
                      0) != 0)
-            Arch->UvIndices = (unsigned long*)UvIndices;
+            Arch->UvIndices = (uint32_t*)UvIndices;
         else
             delete[] UvIndices;
         Fs->CloseFile((unsigned long)UvIndexHandle);
@@ -1521,32 +1526,32 @@ static bool LoadGeometry(FMeshArchetype* Arch, IFileSystem* Fs)
     FMappedFileNode CountNode;
     InitMappedFileNode(&CountNode, Fs);
     MapFileNode(&CountNode, "Point_bone_count", 0xFFFFFFFF);
-    const unsigned long* BoneCounts = (const unsigned long*)CountNode.View;
+    const uint32_t* BoneCounts = (const uint32_t*)CountNode.View;
 
     FMappedFileNode IdNode;
     InitMappedFileNode(&IdNode, Fs);
     MapFileNode(&IdNode, "Bone_id_chain", 0xFFFFFFFF);
-    const unsigned long* BoneIds = (const unsigned long*)IdNode.View;
+    const uint32_t* BoneIds = (const uint32_t*)IdNode.View;
 
     FMappedFileNode WeightNode;
     InitMappedFileNode(&WeightNode, Fs);
     MapFileNode(&WeightNode, "Bone_weight_chain", 0xFFFFFFFF);
-    const unsigned long* Weights = (const unsigned long*)WeightNode.View;
+    const uint32_t* Weights = (const uint32_t*)WeightNode.View;
 
     const unsigned int PairCount = (unsigned int)(IdNode.Size >> 2);
-    Arch->SkinPairs = (FSkinPair*)new unsigned char[(size_t)PairCount * 8];
+    Arch->SkinPairs = (FSkinPair*)new unsigned char[(size_t)PairCount * sizeof(FSkinPair)];
     for (unsigned int Index = 0; Index < PairCount; ++Index)
     {
-        unsigned long* Pair = (unsigned long*)(&Arch->SkinPairs[Index]);
+        uint32_t* Pair = (uint32_t*)(&Arch->SkinPairs[Index]);
         Pair[0] = BoneIds[Index];
         Pair[1] = Weights[Index];
     }
 
     FSkinPair* Cursor = Arch->SkinPairs;
-    Arch->SkinTable = (FSkinVertex*)new unsigned char[(size_t)(unsigned int)Arch->VertexCount * 8];
+    Arch->SkinTable = (FSkinVertex*)new unsigned char[(size_t)(unsigned int)Arch->VertexCount * sizeof(FSkinVertex)];
     for (unsigned int Index = 0; Index < (unsigned int)Arch->VertexCount; ++Index)
     {
-        const unsigned long Influence = BoneCounts[Index];
+        const uint32_t Influence = BoneCounts[Index];
         Arch->SkinTable[Index].BoneCount = (int)Influence;
         Arch->SkinTable[Index].Pairs = Cursor;
         Cursor += Influence;
@@ -1624,24 +1629,24 @@ static bool LoadUvDeformTables(FMeshArchetype* Arch, IFileSystem* Fs)
     InitMappedFileNode(&MaxDvNode, Fs);
     MapFileNode(&MaxDvNode, "Max_dv", 0xFFFFFFFF);
 
-    const unsigned long* const Columns[9] = {
-        (const unsigned long*)BoneIdNode.View,
-        (const unsigned long*)VertexCountNode.View,
-        (const unsigned long*)PlaneNode.View,
-        (const unsigned long*)XToUNode.View,
-        (const unsigned long*)YToVNode.View,
-        (const unsigned long*)MinDuNode.View,
-        (const unsigned long*)MaxDuNode.View,
-        (const unsigned long*)MinDvNode.View,
-        (const unsigned long*)MaxDvNode.View,
+    const uint32_t* const Columns[9] = {
+        (const uint32_t*)BoneIdNode.View,
+        (const uint32_t*)VertexCountNode.View,
+        (const uint32_t*)PlaneNode.View,
+        (const uint32_t*)XToUNode.View,
+        (const uint32_t*)YToVNode.View,
+        (const uint32_t*)MinDuNode.View,
+        (const uint32_t*)MaxDuNode.View,
+        (const uint32_t*)MinDvNode.View,
+        (const uint32_t*)MaxDvNode.View,
     };
     Arch->UvDeformCount = (int)(BoneIdNode.Size >> 2);
     if (Arch->UvDeformCount != 0)
     {
-        Arch->UvDeform = (FUvDeformRecord*)new unsigned char[(size_t)(unsigned int)Arch->UvDeformCount * 0x24];
+        Arch->UvDeform = (FUvDeformRecord*)new unsigned char[(size_t)(unsigned int)Arch->UvDeformCount * sizeof(FUvDeformRecord)];
         for (unsigned int Index = 0; Index < (unsigned int)Arch->UvDeformCount; ++Index)
         {
-            unsigned long* Row = (unsigned long*)(&Arch->UvDeform[Index]);
+            uint32_t* Row = (uint32_t*)(&Arch->UvDeform[Index]);
             for (int Column = 0; Column < 9; ++Column)
                 Row[Column] = Columns[Column][Index];
         }
@@ -1926,8 +1931,8 @@ static bool LoadSkeleton(FSkeleton* Skel, const char* Name, IFileSystem* Fs)
                     FEngineName BoneName;
                     BoneName.Text = FindData.cFileName;
                     BoneName.Crc = DACOM_CRC::GetCRC32(FindData.cFileName);
-                    Bone->Parent = (int)((ptrdiff_t)(
-                        G_Engine->CreateArchetypeHandle(&BoneName, Child)));
+                    Bone->Parent = reinterpret_cast<intptr_t>(
+                        G_Engine->CreateArchetypeHandle(&BoneName, Child));
                     Skel->BoneCount += 1;
                 }
             }
@@ -2780,9 +2785,9 @@ void MathTransformVec3(float* Dest, const float* A, const float* B)
 }
 
 // An IK joint id (JointIds[i], StartJoint) is an IEngine instance handle.
-static void* IkJointInstance(int JointId)
+static void* IkJointInstance(intptr_t JointId)
 {
-    return (void*)((ptrdiff_t)JointId);
+    return reinterpret_cast<void*>(JointId);
 }
 
 static void IkCopy3(float* Dest, const float* Src)
@@ -2981,12 +2986,12 @@ static void IkQuatLog(float* Out3, const float* QuatA, const float* QuatB)
 
 // The root-bone read retail inlines (065f41e4, 065f5017, 065f507c, ...): +8 (PartArray) null
 // -> -1, else [[[+8]]+4]+4 -- PartArray is the only test.
-static int FirstBoneInstance(FDeformInstance* Instance)
+static intptr_t FirstBoneInstance(FDeformInstance* Instance)
 {
     if (Instance->PartArray == nullptr)
         return -1;
-    return (int)(
-        (ptrdiff_t)(Instance->PartArray[0].Lod->BoneSlots[0].Instance));
+    return reinterpret_cast<intptr_t>(
+        Instance->PartArray[0].Lod->BoneSlots[0].Instance);
 }
 
 // FUN_065f5950, thiscall (the instance in ECX, never read) RET 0x4 (Node), 065f5950..a5:
@@ -2997,12 +3002,12 @@ static void StopAimNode(FIkListNode* Node)
     Node->Event->Flags34 = (unsigned char)(Node->Event->Flags34 | 1);
     if (G_Animation == nullptr)
         return;
-    int Cursor = Node->Event->EndJoint;
+    intptr_t Cursor = Node->Event->EndJoint;
     while (Cursor != Node->Event->StartJoint)
     {
         G_Animation->HasAnyHandle((unsigned long)Cursor);
-        Cursor = (int)((ptrdiff_t)(
-            G_Engine->GetInstanceParent((void*)((ptrdiff_t)Cursor))));
+        Cursor = reinterpret_cast<intptr_t>(
+            G_Engine->GetInstanceParent(reinterpret_cast<void*>(Cursor)));
     }
 }
 
@@ -3364,14 +3369,14 @@ static bool SetIkJointCount(FIkEvent* Event, unsigned int JointCount)
     return true;
 }
 
-static int DACOM_API IkApply(FIkEvent* Event, float* OutQuat, int MatchId, FIkApplyGate* Gate,
-                             float Time);
+static int DACOM_API IkApply(FIkEvent* Event, float* OutQuat, unsigned long MatchId,
+                             FIkApplyGate* Gate, float Time);
 
 // LAB_065fb540, the IK event's only table slot (06601340): EngBase's FUN_0661b420 calls it on
 // the channel owner with (sampled value, channel key, bind descriptor, time).
 int DACOM_API FIkEvent::Apply(float* Sampled, unsigned long ChannelKey, void* BindDesc, float Time)
 {
-    return IkApply(this, Sampled, (int)ChannelKey,
+    return IkApply(this, Sampled, ChannelKey,
                    (FIkApplyGate*)BindDesc, Time);
 }
 
@@ -3596,15 +3601,14 @@ static int PlayInstanceAnim(FDeformInstance* Instance, void* Name, void* Extra, 
                             void* ArgE, void* ArgF, void* ArgG, void* ArgH, void* ScriptOrNull)
 {
     SweepExpiredList(Instance);
-    int BoneHandle = -1;
+    void* BoneHandle = reinterpret_cast<void*>(static_cast<intptr_t>(-1));
     if (Instance->PartArray != nullptr)
-        BoneHandle = (int)(
-            (ptrdiff_t)(Instance->PartArray[0].Lod->BoneSlots[0].Instance));
+        BoneHandle = Instance->PartArray[0].Lod->BoneSlots[0].Instance;
     void* Script = ScriptOrNull;
     if (Script == nullptr)
         Script = Instance->UserAt1C;
     const int Handle = (int)(G_Animation->PlayScript(
-        Name, AsOpaqueDword(BoneHandle), (const char*)Extra,
+        Name, BoneHandle, (const char*)Extra,
         (IChannelSink*)Instance, Script));
     if (Handle == -1)
         return -1;
@@ -4286,18 +4290,18 @@ static void IkSolveSingleJoint(FIkEvent* Event, FIkApplyGate* Gate, const float*
 }
 
 // LAB_065fb540 (IK event vtable slot 0, thiscall RET 0x10: OutQuat, MatchId, Gate, Time),
-static int DACOM_API IkApply(FIkEvent* Event, float* OutQuat, int MatchId, FIkApplyGate* Gate,
-                             float Time)
+static int DACOM_API IkApply(FIkEvent* Event, float* OutQuat, unsigned long MatchId,
+                             FIkApplyGate* Gate, float Time)
 {
     (void)Time;
     if ((Event->Flags34 & 1) != 0)
     {
         for (int Index = 0; Index < Event->JointCount; ++Index)
         {
-            if ((int)Event->Channels[Index] == MatchId)
+            if (reinterpret_cast<unsigned long>(Event->Channels[Index]) == MatchId)
             {
                 G_Engine->GetJointParams(
-                    (void*)((ptrdiff_t)Event->JointIds[Index]), 0,
+                    reinterpret_cast<void*>(Event->JointIds[Index]), 0,
                     OutQuat);
                 return 1;
             }
@@ -4310,7 +4314,7 @@ static int DACOM_API IkApply(FIkEvent* Event, float* OutQuat, int MatchId, FIkAp
     if (OldTick == 0 && Gate->SkipFlag == 0)
     {
         const float* Bone = (const float*)(G_Engine->GetInstanceRelative(
-            (void*)((ptrdiff_t)Gate->JointAt0C)));
+            reinterpret_cast<void*>(Gate->JointAt0C)));
         if (Event->JointCount == 1)
             IkSolveSingleJoint(Event, Gate, Bone);
         else if ((Event->Flags34 & 2) != 0)
@@ -4324,7 +4328,7 @@ static int DACOM_API IkApply(FIkEvent* Event, float* OutQuat, int MatchId, FIkAp
 
     for (int Index = 0; Index < Event->JointCount; ++Index)
     {
-        if ((int)Event->Channels[Index] == MatchId)
+        if (reinterpret_cast<unsigned long>(Event->Channels[Index]) == MatchId)
         {
             IkCopy4(OutQuat, Event->Quats + Index * 4);
             return 0;
@@ -4337,16 +4341,19 @@ static int DACOM_API IkApply(FIkEvent* Event, float* OutQuat, int MatchId, FIkAp
 static FIkListNode* AllocAimEvent(FDeformInstance* Instance, const unsigned char* Desc,
                                   void* PlayExtra)
 {
-    int BindB = -1;
+    const FDeformAimDesc* Aim = reinterpret_cast<const FDeformAimDesc*>(Desc);
+    void* BindB = reinterpret_cast<void*>(static_cast<intptr_t>(-1));
     if (Instance->PartArray != nullptr)
-        BindB = (int)((ptrdiff_t)(Instance->PartArray[0].Lod->BoneSlots[0].Instance));
+        BindB = Instance->PartArray[0].Lod->BoneSlots[0].Instance;
 
-    std::vector<int> Chain;
+    std::vector<intptr_t> Chain;
     unsigned char bSphereAxis = 0;
-    int Cursor = *(const int*)(Desc + 8);
-    if (Cursor != *(const int*)(Desc + 4))
+    const intptr_t RootPart = static_cast<intptr_t>(Aim->RootPart);
+    const intptr_t EndPart = static_cast<intptr_t>(Aim->EndPart);
+    intptr_t Cursor = EndPart;
+    if (Cursor != RootPart)
     {
-        int Parent = 0;
+        intptr_t Parent = 0;
         do
         {
             if (G_Animation != nullptr)
@@ -4355,12 +4362,12 @@ static FIkListNode* AllocAimEvent(FDeformInstance* Instance, const unsigned char
                 G_Animation->HasHandle((unsigned long)Cursor, &bBlocked);
                 if (bBlocked != 0)
                 {
-                    int WalkBack = *(const int*)(Desc + 8);
+                    intptr_t WalkBack = EndPart;
                     while (WalkBack != Cursor)
                     {
                         G_Animation->HasAnyHandle((unsigned long)WalkBack);
-                        WalkBack = (int)((ptrdiff_t)(
-                            G_Engine->GetInstanceParent((void*)((ptrdiff_t)WalkBack))));
+                        WalkBack = reinterpret_cast<intptr_t>(
+                            G_Engine->GetInstanceParent(reinterpret_cast<void*>(WalkBack)));
                     }
                     FDUMP(0x100002, "%s(%d) : WARNING:General:%s", G_FdumpFileDeformableObject, 0x44D,
                           G_StartAimBlocked);
@@ -4369,9 +4376,9 @@ static FIkListNode* AllocAimEvent(FDeformInstance* Instance, const unsigned char
                 G_Animation->RegisterHandle((unsigned long)Cursor);
             }
             Chain.push_back(Cursor);
-            void* const CursorInstance = (void*)((ptrdiff_t)Cursor);
-            Parent = (int)((ptrdiff_t)(G_Engine->GetInstanceParent(CursorInstance)));
-            const unsigned long* Relative = G_Engine->GetInstanceRelative(CursorInstance);
+            void* const CursorInstance = reinterpret_cast<void*>(Cursor);
+            Parent = reinterpret_cast<intptr_t>(G_Engine->GetInstanceParent(CursorInstance));
+            const uint32_t* Relative = reinterpret_cast<const uint32_t*>(G_Engine->GetInstanceRelative(CursorInstance));
             if (Relative[0] == 4)
             {
                 const float* Axis = (const float*)(Relative + 4);
@@ -4384,10 +4391,10 @@ static FIkListNode* AllocAimEvent(FDeformInstance* Instance, const unsigned char
                     bSphereAxis = 0;
             }
             Cursor = Parent;
-        } while (Parent != *(const int*)(Desc + 4));
+        } while (Parent != RootPart);
     }
     const int Count = (int)(Chain.size());
-    std::vector<int> JointIds(Chain.size());
+    std::vector<intptr_t> JointIds(Chain.size());
     for (int Index = 0; Index < Count; ++Index)
         JointIds[Index] = Chain[Count - 1 - Index];
 
@@ -4401,27 +4408,27 @@ static FIkListNode* AllocAimEvent(FDeformInstance* Instance, const unsigned char
     // 065f55c6..0601: operator new 0x44 (not cleared), then the inlined constructor -- +0x24,
     // +0x34 &= ~1, +0x20, the table 06601340 (installed by `new FIkEvent`), +0x3C = 0.
     FIkEvent* Event = new FIkEvent;
-    Event->TargetB = *(void* const*)(Desc + 0x14);
+    Event->TargetB = Aim->TargetOrient;
     Event->Flags34 = (unsigned char)(Event->Flags34 & 0xFE);
-    Event->TargetA = *(void* const*)(Desc + 0x10);
+    Event->TargetA = Aim->TargetPos;
     Event->Tick3C = 0;
     Node->Event = Event;
     Event->Owner = Node;
 
-    const size_t Count4 = (size_t)Count * 4;
-    Event->JointIds = (int*)new unsigned char[Count4];
+    const size_t CountBytes = (size_t)Count * sizeof(intptr_t);
+    Event->JointIds = (intptr_t*)new unsigned char[CountBytes];
     if (Count > 0)
-        std::memcpy(Event->JointIds, &JointIds[0], Count4);
-    Event->Channels = (void**)new unsigned char[Count4];
+        std::memcpy(Event->JointIds, &JointIds[0], CountBytes);
+    Event->Channels = (void**)new unsigned char[(size_t)Count * sizeof(void*)];
     Event->Quats = (float*)new unsigned char[(size_t)Count * 0x10];
-    Event->Flags28 = *(const unsigned long*)(Desc + 0x0C);
-    Event->StartJoint = *(const int*)(Desc + 4);
-    Event->EndJoint = *(const int*)(Desc + 8);
+    Event->Flags28 = Aim->Flags;
+    Event->StartJoint = RootPart;
+    Event->EndJoint = EndPart;
     Event->BindMats = (float*)new unsigned char[(size_t)Count * 0x24];
     Event->LockBytes = new unsigned char[(size_t)Count];
     std::memset(Event->LockBytes, 0, (size_t)Count);
-    Event->Damp38 = *(const float*)(Desc + 0x18);
-    Event->Extra30 = *(const int*)(Desc + 0x1C);
+    Event->Damp38 = Aim->Damping;
+    Event->Extra30 = Aim->Field1C;
 
     if (!SetIkJointCount(Event, (unsigned int)Count))
     {
@@ -4429,9 +4436,9 @@ static FIkListNode* AllocAimEvent(FDeformInstance* Instance, const unsigned char
         return (FIkListNode*)((ptrdiff_t)-1);
     }
 
-    unsigned long PlayBlob[7];
+    unsigned long PlayBlob[7] = {};
     PlayBlob[0] = 0;
-    PlayBlob[1] = (*(const unsigned long*)(Desc + 0x0C) >> 1) & 0x80u;
+    PlayBlob[1] = (Aim->Flags >> 1) & 0x80u;
     const float One = 1.0f;
     std::memcpy(&PlayBlob[2], &One, sizeof(One));
     PlayBlob[3] = (unsigned long)((ptrdiff_t)PlayExtra);
@@ -4445,11 +4452,11 @@ static FIkListNode* AllocAimEvent(FDeformInstance* Instance, const unsigned char
     CreateCookie[3] = (unsigned long)-1;
     for (int Index = 0; Index < Count; ++Index)
     {
-        const int JointId = JointIds[Index];
-        void* const JointInstance = (void*)((ptrdiff_t)JointId);
-        CreateCookie[3] = (unsigned long)JointId;
+        const intptr_t JointId = JointIds[Index];
+        void* const JointInstance = reinterpret_cast<void*>(JointId);
+        CreateCookie[3] = static_cast<unsigned long>(JointId);
         const unsigned long Key = G_Channel->CreateTyped(
-            (IChannelOwner*)Event, 4, CreateCookie, (void*)((ptrdiff_t)BindB));
+            (IChannelOwner*)Event, 4, CreateCookie, BindB);
         Event->Channels[Index] = (void*)((ptrdiff_t)Key);
         G_Channel->Play(Key, (float*)PlayBlob);
 
@@ -4474,8 +4481,8 @@ static FIkListNode* AllocAimEvent(FDeformInstance* Instance, const unsigned char
         IkMathQuatToMatrix(LiveMat, JointQuat);
         std::memcpy(Event->BindMats + Index * 9, LiveMat, sizeof(LiveMat));
 
-        const int LockCount = *(const int*)(Desc + 0x1C);
-        const int* LockIds = (const int*)(Desc + 0x20);
+        const int LockCount = Aim->Field1C;
+        const intptr_t* LockIds = reinterpret_cast<const intptr_t*>(Aim + 1);
         for (int Lock = 0; Lock < LockCount; ++Lock)
         {
             if (LockIds[Lock] == JointId)
@@ -4491,7 +4498,7 @@ static FIkListNode* AllocAimEvent(FDeformInstance* Instance, const unsigned char
 }
 
 // FUN_065f14f0: parent-link walk from BindCursor. Not CCD / svdcmp.
-static bool LinkBoneByParent(FLodHolder* Holder, void* BoneInst, int Parent)
+static bool LinkBoneByParent(FLodHolder* Holder, void* BoneInst, intptr_t Parent)
 {
     FSkeleton* Skel = Holder->Skeleton;
     int Cursor = Holder->BindCursor;
@@ -4512,16 +4519,16 @@ static bool LinkBoneByParent(FLodHolder* Holder, void* BoneInst, int Parent)
 }
 
 // LAB_065f1450 cdecl: thiscall FUN_065f14f0(this=arg3, bone=arg1, parent=arg2).
-static bool __cdecl BoneLinkCallbackThunk(void* BoneInst, int Parent, FLodHolder* Holder)
+static bool __cdecl BoneLinkCallbackThunk(void* BoneInst, intptr_t Parent, FLodHolder* Holder)
 {
     return LinkBoneByParent(Holder, BoneInst, Parent);
 }
 
 // FUN_065f1d90 cdecl: DAT_06603150=param_1, DAT_06603154=param_2.
-static bool (__cdecl* G_BoneLinkFn)(void*, int, FLodHolder*) = nullptr;
+static bool (__cdecl* G_BoneLinkFn)(void*, intptr_t, FLodHolder*) = nullptr;
 static FLodHolder* G_BoneLinkHolder = nullptr;
 
-static void RegisterBoneLinkCallback(bool (__cdecl* Fn)(void*, int, FLodHolder*), FLodHolder* Holder)
+static void RegisterBoneLinkCallback(bool (__cdecl* Fn)(void*, intptr_t, FLodHolder*), FLodHolder* Holder)
 {
     G_BoneLinkFn = Fn;
     G_BoneLinkHolder = Holder;
@@ -4591,9 +4598,16 @@ unsigned char FDeformPart::BindMeshes(FLodHolder* Holder, FDeformMesh** InMeshes
     }
 
     MeshCount = Count;
+#ifdef FL_PORT
+    const size_t HeaderBytes = sizeof(void*);
+    unsigned char* Block = new unsigned char[(size_t)Count * sizeof(FDeformMesh*) + HeaderBytes];
+    *reinterpret_cast<int*>(Block) = Count;
+    FDeformMesh** Array = reinterpret_cast<FDeformMesh**>(Block + HeaderBytes);
+#else
     int* Block = (int*)new unsigned char[(size_t)Count * 4 + 4];
     *Block = Count;
     FDeformMesh** Array = (FDeformMesh**)(Block + 1);
+#endif
     int Index = 0;
     while (Index < Count)
     {
@@ -5603,7 +5617,7 @@ static GENRESULT DACOM_API EngineCallbackTrampoline(void* /*This*/, void* Arg1, 
     if (G_BoneLinkFn == nullptr)
         return GR_OK;
     return (GENRESULT)(
-        G_BoneLinkFn(Arg1, (int)((ptrdiff_t)Arg2), G_BoneLinkHolder));
+        G_BoneLinkFn(Arg1, reinterpret_cast<intptr_t>(Arg2), G_BoneLinkHolder));
 }
 
 
@@ -5801,7 +5815,7 @@ GENRESULT DACOM_API FDeformable::Unused17(void* A, void* B, void* C, void* D)
     return StubRet14(this, A, B, C, D);
 }
 
-GENRESULT DACOM_API FDeformable::GetFirstBone(void* Instance, int* Out) // formerly DeformableSlot18
+GENRESULT DACOM_API FDeformable::GetFirstBone(void* Instance, intptr_t* Out) // formerly DeformableSlot18
 {
     FDeformInstance* DeformInstance = (FDeformInstance*)Instance;
     // LAB_065f20b0 (RET 0xC), 065f20b0..20ed: null DeformInstance -> *Out = -1, return -1;
@@ -5817,8 +5831,7 @@ GENRESULT DACOM_API FDeformable::GetFirstBone(void* Instance, int* Out) // forme
         *Out = -1;
         return GR_OK;
     }
-    *Out = (int)(
-        (ptrdiff_t)(DeformInstance->PartArray[0].Lod->BoneSlots[0].Instance));
+    *Out = reinterpret_cast<intptr_t>(DeformInstance->PartArray[0].Lod->BoneSlots[0].Instance);
     return GR_OK;
 }
 

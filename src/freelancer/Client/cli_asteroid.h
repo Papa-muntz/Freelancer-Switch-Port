@@ -157,7 +157,12 @@ struct FCliAsteroid
     unsigned char ShapeDbE0[0x18];                     // +0xE0  the field's ShapeDB (FShapeDB in place)
     unsigned char FlagF8;                              // +0xF8  [Band]
     unsigned char PadF9[3];
-    unsigned char BandBlob[0x84];                      // +0xFC  FUN_0054c580 / Band
+#ifdef FL_PORT
+static constexpr size_t kBandBlobSize = 0xA8;
+#else
+static constexpr size_t kBandBlobSize = 0x84;
+#endif
+    unsigned char BandBlob[kBandBlobSize];             // +0xFC  FUN_0054c580 / Band
     unsigned char Flag180;
     unsigned char Pad181[3];
     unsigned char VecAlloc184;

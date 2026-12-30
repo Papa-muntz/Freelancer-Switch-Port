@@ -2293,7 +2293,7 @@ FClientShipGameobj::FClientShipGameobj()
     Field_0x154 = 0;
     Field_0x15c = 0;
     // 0x0054345c..0x00543492: +0x160 .. +0x184 zeroed, one dword at a time.
-    Field_0x160 = 0;
+    Field_0x160 = nullptr;
     int CompanionSlot = 0;
     for (CompanionSlot = 0; CompanionSlot < 4; ++CompanionSlot)
         Field_0x164[CompanionSlot] = nullptr;
@@ -4502,6 +4502,10 @@ void CloseRearAndTurretViewsForDocking()
 {
     // FUN_00549e30. DAT_00674aa0 is read twice with no null test; each byte is compared with 1.
     // 0x00549e35: +0x5ba (rear view) -> FUN_005763b0(0x39, 0).
+#ifdef FL_PORT
+    if (GetHudStatus() == nullptr)
+        return;
+#endif
     if (GetHudStatus()->bRearView == 1)
         HudPostCommand(0x39, 0);
     // 0x00549e50: +0x5b9 (turret view) -> FUN_005763b0(0xbf, 0).
