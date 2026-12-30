@@ -12,24 +12,26 @@ Native C++17 port of [FreelancerDecomp](https://github.com/FreelancerDecomp/Free
 ![Freelancer on Nintendo Switch — Planet, star, and nebula](docs/screenshots/switch_space_planet_nebula.png)
 ![Freelancer on Nintendo Switch — Close planet flyby](docs/screenshots/switch_space_planet_flyby.png)
 
-## Current Status (WIP — Launched into Live 3D Space! `v0.5.83`)
+## Current Status (`v0.5.116` — Single-Player Campaign, Cutscenes, Manhattan & Live 3D Space)
 
 - **Working:**
-  - Native launch on Nintendo Switch (`freelancer.nro`) into **live 3D space** — both New Game and the dedicated **«Полигон»** (`SW_TEST`) free-flight sandbox in the main menu
-  - 3D rendering via OpenGL ES 2.0 (`RPSDL`): stars with coronas/rays, planets, stations, Trade Lane rings, nebulae, and HUD
-  - Localized UI text (including Cyrillic via the built-in PE `.rsrc` reader + RDLX XML parser) and widescreen 16:9 Hor+
-  - Audio playback, MP3 streaming, and `.utf` character/ship voices (`FP7_setscene.utf`, `NNVoice.utf`) via `dsound_sdl` + `dr_mp3`
-  - Physics (`IVP`) and collisions with stations and Trade Lane rings
-  - Touchscreen 1:1 flight/menu steering and throttle controls
-  - Direct in-process `Server` ↔ `Client` single-player integration (`Server`, `Content`, `flmaterials`, `alchemy`, `Deformable2`)
-- **Known issues / In progress:**
-  - Gamepad flight tuning (`L3` cursor jump, `+`/`-`/`R3` bindings)
-  - Docking crash (`DockBehavior::RecomputeApproach`)
-  - Weapon beam/projectile artifacts, NavMap rendering artifact, turret hardpoint offset, and edge-of-view planet FOV distortion
-  - Starflier starting power/model tweaks and ally ship controller in `SW_TEST`
-  - Remaining campaign collision/watcher polish and temporary log cleanup
+  - Full single-player campaign start: `FP7` intro cutscene (camera motion, letterbox, input lock), landing on **Planet Manhattan** with all 5 base rooms, skeletal NPC characters & animations (`Deformable2`), and launch into New York (`Li01`) space with asteroids, nebulae, and Trade Lanes
+  - Dedicated **«Полигон»** (`SW_TEST`) free-flight sandbox and **Continue** button in the main menu
+  - Custom NRO icon (`bin/icon.jpg`) and Russian loading screen statuses
+  - Streamlined **Options** screen (`NN_Preferences`) tailored for Switch:
+    - **General:** wired stick/flight Sensitivity (`SwitchInput::SetSensitivity`), exposed **Difficulty** (`0..3`), Tooltips, Rollover, Skip Transition Scripts, Cockpit
+    - **Controls:** Freelancer NeuroNet-style holographic Nintendo Switch Joy-Con diagram (`Win3DBegin`) with numbered callouts `1..15` and a two-column Russian legend
+    - **Audio:** Dialogue, SFX, and Music volume sliders
+  - 3D rendering via OpenGL ES 2.0 (`RPSDL`): fixed-function vertex lighting, alpha-test, fog, `GL_EXT_texture_compression_s3tc` DXT support, CPU indexed vertex blending, 16:9 Hor+ widescreen, and 720p/1080p docking handling
+  - Audio playback, 48 kHz mixer, streaming MP3 music/dialogue, `.utf` voices (`FP7_setscene.utf`, `NNVoice.utf`), and 3D panning via `dsound_sdl` + `dr_mp3`
+  - Input (`SwitchInput`): Joy-Con / Pro Controller / 1:1 Touchscreen with auto-hiding cursor, Variant A flight controls, and cutscene input lock
+  - Physics (`IVP`), saves/autosaves, and direct in-process `Server` ↔ `Client` single-player integration (`Server`, `Content`, `flmaterials`, `alchemy`, `Deformable2`)
+- **Known issues / Planned:**
+  - In-flight HUD scaling and controller-friendly redesign (`T-021`)
+  - Further single-player campaign mission testing and polish
+  - Currently focused on Single-Player (multiplayer modules are excluded)
 
-See [docs/POLYGON_PLAN.md](docs/POLYGON_PLAN.md), [docs/ROADMAP.md](docs/ROADMAP.md), and [docs/DECISIONS.md](docs/DECISIONS.md) for the prioritized plan, full task list, and architectural notes.
+See [docs/ROADMAP.md](docs/ROADMAP.md) and [docs/DECISIONS.md](docs/DECISIONS.md) for the full task list and architectural notes.
 
 ## Architecture
 
@@ -41,25 +43,25 @@ See [docs/POLYGON_PLAN.md](docs/POLYGON_PLAN.md), [docs/ROADMAP.md](docs/ROADMAP
 
 ## Controls
 
-- **Touchscreen:** 1:1 cursor control in menus
-- **Menu:** Left Stick / D-Pad to navigate, `B` / `+` for `Esc`, `L` / `R` to scroll
-- **Flight:**
+- **Touchscreen:** 1:1 cursor control in menus (auto-hides pointer)
+- **Menu:** Left Stick / D-Pad to navigate, `A` confirm, `B` back (`Esc`), `L` / `R` scroll
+- **Flight (Variant A):**
   | Control | Action |
   |---|---|
-  | Left Stick | Pitch / Yaw |
+  | Left Stick | Pitch / Yaw (or cursor when Free Cursor is active) |
   | Right Stick | Throttle (`W`/`S`) / Strafe (`A`/`D`) |
-  | `ZR` | Fire (`RMB`) |
-  | `ZL` | `Q` |
-  | `A` | `Tab` |
-  | `B` | `X` |
+  | `ZR` | Primary fire (`RMB`) |
+  | `ZL` | Secondary fire / missiles (`Q`) |
+  | `A` | Afterburner (`Tab`) |
+  | `B` | Brake / Reverse (`X`) |
   | `X` | Cruise (`Shift+W`) |
-  | `Y` | Tractor / Dock |
-  | `L` / `R` | `F` / `G` |
-  | `L3` | Free cursor toggle |
-  | `R3` | `R` |
-  | `D-Pad` | Target selection / throttle |
-  | `-` | `F6` |
-  | `+` | `Esc` |
+  | `Y` | Tap: Tractor (`Shift+B`) / Hold: Dock (`F3`) |
+  | `L` / `R` | Shield Battery (`F`) / Nanobots (`G`) |
+  | `L3` | Free cursor toggle (`Space`) |
+  | `R3` | Target nearest enemy (`R`) |
+  | `D-Pad` | Throttle (`↑`/`↓`) / Target cycle (`←`/`→`) |
+  | `-` | NavMap (`F6`) |
+  | `+` | Pause menu (`F1`) |
 
 ## Building for Nintendo Switch
 
