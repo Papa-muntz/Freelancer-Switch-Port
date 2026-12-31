@@ -4,7 +4,7 @@ English version: [README.md](README.md)
 
 Нативный C++17 порт [FreelancerDecomp](https://github.com/FreelancerDecomp/Freelancer-Decomp) (**Freelancer** 1.1, 2003) для **Nintendo Switch** (`.nro`, AArch64 LP64, `devkitA64` / `libnx`).
 
-> **Важно:** для запуска нужна собственная копия *Freelancer*. Оригинальные игровые данные (`DATA/`) и локализованные ресурсные DLL в репозиторий **не** входят.
+> **Важно:** для запуска нужна собственная копия *Freelancer*. Оригинальные игровые данные (`DATA/`), конфиги запуска (`DACOM.INI`, `freelancer.ini`, `flconfigdatabase.txt`, `NewPlayer.fl`, `MPNewCharacter.fl`), оригинальные бинарники/иконки и локализованные ресурсные DLL **не** входят в репозиторий и **не** вшиваются в `RomFS` файла `.nro`.
 
 ## Скриншоты (Nintendo Switch, `v0.5.83`)
 
@@ -12,12 +12,12 @@ English version: [README.md](README.md)
 ![Freelancer на Nintendo Switch — планета, звезда и туманность](docs/screenshots/switch_space_planet_nebula.png)
 ![Freelancer на Nintendo Switch — облёт планеты вблизи](docs/screenshots/switch_space_planet_flyby.png)
 
-## Текущий статус (`v0.5.116` — кампания, катсцены, Манхэттен и живой 3D-космос)
+## Текущий статус (`v0.5.117` — кампания, катсцены, Манхэттен и живой 3D-космос)
 
 - **Работает:**
   - Полноценный старт одиночной кампании: вступительная катсцена `FP7` (движение камеры, letterbox, блокировка ввода), посадка на **планету Манхэттен** со всеми 5 комнатами базы, скелетные персонажи и анимации (`Deformable2`), взлёт в космос Нью-Йорка (`Li01`) с астероидами, туманностями и торговыми путями
   - Отдельная песочница свободного полёта **«Полигон»** (`SW_TEST`) и кнопка **«Продолжить»** в главном меню
-  - Собственная иконка NRO (`bin/icon.jpg`) и русские статусы экрана загрузки
+  - Оригинальные сгенерированные иконка NRO (`bin/icon.jpg`) и заставка экрана загрузки (`bin/switch_splash.tga` в `RomFS`), а также русские статусы экрана загрузки
   - Переработанный экран **Настройки** (`NN_Preferences`) под Nintendo Switch:
     - **Общие:** чувствительность стика/полёта (`SwitchInput::SetSensitivity`), вынесенная **Сложность** (`0..3`), подсказки, всплывающие подсказки, скрипты переходов, кокпит
     - **Управление:** голографическая схема Joy-Con в стиле NeuroNet (`Win3DBegin`) с нумерацией `1..15` и двухколоночной русской легендой
@@ -90,14 +90,16 @@ make build
 
 1. Скопируйте `build_switch/freelancer.nro` в `sdmc:/switch/freelancer/freelancer.nro`.
 2. Скопируйте папку `DATA/` из вашей копии игры в `sdmc:/switch/freelancer/DATA/`.
-3. *(Опционально)* Скопируйте локализованные ресурсные DLL (`resources.dll`, `InfoCards.dll`, `MiscText.dll`, `NameResources.dll`, `EquipResources.dll`, `OfferBribeResources.dll`, `MiscTextInfo2.dll`) в `sdmc:/switch/freelancer/EXE/`.
-4. Запускайте через **Title Override** (рекомендуется для полного доступа к RAM).
+3. Скопируйте конфиги запуска (`DACOM.INI`, `freelancer.ini`, `flconfigdatabase.txt`, `NewPlayer.fl`, `MPNewCharacter.fl`) из вашей копии *Freelancer* в `sdmc:/switch/freelancer/EXE/`.
+4. *(Опционально)* Скопируйте локализованные ресурсные DLL (`resources.dll`, `InfoCards.dll`, `MiscText.dll`, `NameResources.dll`, `EquipResources.dll`, `OfferBribeResources.dll`, `MiscTextInfo2.dll`) в `sdmc:/switch/freelancer/EXE/`.
+5. Запускайте через **Title Override** (рекомендуется для полного доступа к RAM).
 
 - **Сохранения:** `sdmc:/switch/freelancer/saves/`
 - **Логи:** `sdmc:/switch/freelancer/fl_switch.log`
 
 ## Лицензия и благодарности
 
-- Основано на [FreelancerDecomp/Freelancer-Decomp](https://github.com/FreelancerDecomp/Freelancer-Decomp) (лицензия [The Unlicense](LICENSE)).
-- Сторонние библиотеки (`dr_mp3`, `qhull` и др.) остаются под своими лицензиями.
-- Оригинальные игровые ресурсы *Freelancer* принадлежат их правообладателям.
+- Основано на [FreelancerDecomp/Freelancer-Decomp](https://github.com/FreelancerDecomp/Freelancer-Decomp). Лицензия [The Unlicense](LICENSE) распространяется **только** на оригинальный код и оригинальные ассеты Switch-порта (`src/RPSDL/`, `src/InputSDL/`, `src/compat/`, `switch.cmake`, `CMakeLists.txt`, `bin/sw_test.ini`, `bin/TestFlight.fl`, `bin/icon.jpg`, `bin/switch_splash.tga`).
+- Сторонние библиотеки (`Lua 3.2`, `dr_mp3`, `qhull`, `zlib` и др.) остаются под своими лицензиями.
+- *Freelancer* является товарным знаком и интеллектуальной собственностью **Microsoft Corporation**. Оригинальные игровые данные и ресурсы принадлежат Microsoft Corporation и не распространяются с данным проектом.
+- *Nintendo Switch* и *Joy-Con* являются зарегистрированными товарными знаками **Nintendo Co., Ltd.** Проект является неофициальным homebrew-портом и не аффилирован с Microsoft Corporation или Nintendo Co., Ltd.

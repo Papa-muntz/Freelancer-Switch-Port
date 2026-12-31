@@ -911,7 +911,9 @@ bool InitializeEngine(const FClientCommandLine* CommandLine)
     // 0x005b19c8..0x005b1a06: the startup picture -- CMP [DAT_00679bc8],0x500 / JC (width,
     // unsigned) and CMP [DAT_00679bd0],0x20 (colour bits) pick one of four .rdata strings.
     char const* SplashPath = nullptr;
-#ifdef FL_PORT
+#ifdef __SWITCH__
+    SplashPath = "romfs:/switch_splash.tga";
+#elif defined(FL_PORT)
     if (static_cast<unsigned>(g_display.width) >= 0x500u)
         SplashPath = "Interface/Intro/images/startupscreen_1280.tga";
     else
@@ -942,11 +944,18 @@ bool InitializeEngine(const FClientCommandLine* CommandLine)
 #endif
     LoadingScreenRegister();              // FUN_00579180
 #ifdef FL_PORT
-    bool const bSplashOk = LoadingScreenSetImage(SplashPath); // FUN_00579220
+    bool bSplashOk = LoadingScreenSetImage(SplashPath); // FUN_00579220
+#ifdef __SWITCH__
+    if (!bSplashOk)
+    {
+        SplashPath = "Interface/Intro/images/startupscreen_1280.tga";
+        bSplashOk = LoadingScreenSetImage(SplashPath);
+    }
+#endif
     std::fprintf(stderr, "[Boot] InitializeEngine: LoadingScreenSetImage(%s) -> %d\n",
                  SplashPath, bSplashOk ? 1 : 0);
     BootLogFlush();
-    LoadingScreenSetStatus("Запуск движка Freelancer...", 0.05f, true);
+    LoadingScreenSetStatus("Запуск движка...", 0.05f, true);
 #else
     LoadingScreenSetImage(SplashPath);    // FUN_00579220
     LoadingScreenStart();                 // FUN_00579290

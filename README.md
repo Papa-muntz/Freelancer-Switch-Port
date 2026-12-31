@@ -4,7 +4,7 @@
 
 Native C++17 port of [FreelancerDecomp](https://github.com/FreelancerDecomp/Freelancer-Decomp) (**Freelancer** 1.1, 2003) for **Nintendo Switch** (`.nro`, AArch64 LP64, `devkitA64` / `libnx`).
 
-> **Note:** You must supply your own copy of *Freelancer*. Retail game data (`DATA/`) and localized resource DLLs are **not** included in this repository.
+> **Note:** You must supply your own copy of *Freelancer*. Retail game data (`DATA/`), runtime configuration files (`DACOM.INI`, `freelancer.ini`, `flconfigdatabase.txt`, `NewPlayer.fl`, `MPNewCharacter.fl`), retail binaries/icons, and localized resource DLLs are **not** included in this repository or embedded in the `.nro` `RomFS`.
 
 ## Screenshots (Nintendo Switch, `v0.5.83`)
 
@@ -12,12 +12,12 @@ Native C++17 port of [FreelancerDecomp](https://github.com/FreelancerDecomp/Free
 ![Freelancer on Nintendo Switch — Planet, star, and nebula](docs/screenshots/switch_space_planet_nebula.png)
 ![Freelancer on Nintendo Switch — Close planet flyby](docs/screenshots/switch_space_planet_flyby.png)
 
-## Current Status (`v0.5.116` — Single-Player Campaign, Cutscenes, Manhattan & Live 3D Space)
+## Current Status (`v0.5.117` — Single-Player Campaign, Cutscenes, Manhattan & Live 3D Space)
 
 - **Working:**
   - Full single-player campaign start: `FP7` intro cutscene (camera motion, letterbox, input lock), landing on **Planet Manhattan** with all 5 base rooms, skeletal NPC characters & animations (`Deformable2`), and launch into New York (`Li01`) space with asteroids, nebulae, and Trade Lanes
   - Dedicated **«Полигон»** (`SW_TEST`) free-flight sandbox and **Continue** button in the main menu
-  - Custom NRO icon (`bin/icon.jpg`) and Russian loading screen statuses
+  - Original generated NRO icon (`bin/icon.jpg`), original generated loading splash screen (`bin/switch_splash.tga` in `RomFS`), and Russian loading screen statuses
   - Streamlined **Options** screen (`NN_Preferences`) tailored for Switch:
     - **General:** wired stick/flight Sensitivity (`SwitchInput::SetSensitivity`), exposed **Difficulty** (`0..3`), Tooltips, Rollover, Skip Transition Scripts, Cockpit
     - **Controls:** Freelancer NeuroNet-style holographic Nintendo Switch Joy-Con diagram (`Win3DBegin`) with numbered callouts `1..15` and a two-column Russian legend
@@ -90,14 +90,16 @@ The resulting homebrew binary is written to `build_switch/freelancer.nro`.
 
 1. Copy `build_switch/freelancer.nro` to `sdmc:/switch/freelancer/freelancer.nro`.
 2. Copy the retail `DATA/` folder to `sdmc:/switch/freelancer/DATA/`.
-3. *(Optional)* Copy localized resource DLLs (`resources.dll`, `InfoCards.dll`, `MiscText.dll`, `NameResources.dll`, `EquipResources.dll`, `OfferBribeResources.dll`, `MiscTextInfo2.dll`) to `sdmc:/switch/freelancer/EXE/`.
-4. Launch via **Title Override** (recommended for full RAM access).
+3. Copy the retail runtime config files (`DACOM.INI`, `freelancer.ini`, `flconfigdatabase.txt`, `NewPlayer.fl`, `MPNewCharacter.fl`) from your copy of *Freelancer* to `sdmc:/switch/freelancer/EXE/`.
+4. *(Optional)* Copy localized resource DLLs (`resources.dll`, `InfoCards.dll`, `MiscText.dll`, `NameResources.dll`, `EquipResources.dll`, `OfferBribeResources.dll`, `MiscTextInfo2.dll`) to `sdmc:/switch/freelancer/EXE/`.
+5. Launch via **Title Override** (recommended for full RAM access).
 
 - **Saves:** `sdmc:/switch/freelancer/saves/`
 - **Logs:** `sdmc:/switch/freelancer/fl_switch.log`
 
 ## License & Credits
 
-- Based on [FreelancerDecomp/Freelancer-Decomp](https://github.com/FreelancerDecomp/Freelancer-Decomp), released under [The Unlicense](LICENSE).
-- Third-party libraries (such as `dr_mp3` and `qhull`) remain under their respective licenses.
-- Original *Freelancer* game data and assets belong to their copyright holders.
+- Based on [FreelancerDecomp/Freelancer-Decomp](https://github.com/FreelancerDecomp/Freelancer-Decomp). [The Unlicense](LICENSE) applies **only** to the original Switch port code and original port assets (`src/RPSDL/`, `src/InputSDL/`, `src/compat/`, `switch.cmake`, `CMakeLists.txt`, `bin/sw_test.ini`, `bin/TestFlight.fl`, `bin/icon.jpg`, `bin/switch_splash.tga`).
+- Third-party libraries (such as `Lua 3.2`, `dr_mp3`, `qhull`, and `zlib`) remain under their respective licenses.
+- *Freelancer* is a trademark and intellectual property of **Microsoft Corporation**. Original game data and assets belong to Microsoft Corporation and are not distributed with this project.
+- *Nintendo Switch* and *Joy-Con* are registered trademarks of **Nintendo Co., Ltd.** This project is an unofficial homebrew port and is not affiliated with or endorsed by Microsoft Corporation or Nintendo Co., Ltd.

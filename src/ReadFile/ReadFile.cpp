@@ -126,7 +126,11 @@ namespace
             return 0;
 
         // 06b75434..06b75469: absolute (leading separator or drive colon) -> strncpy.
-        if (Rel[0] != '\0' && (IsJoinSeparator(Rel[0]) || Rel[1] == ':'))
+        if (Rel[0] != '\0' && (IsJoinSeparator(Rel[0]) || Rel[1] == ':'
+#ifdef FL_PORT
+            || std::strstr(Rel, ":/") != nullptr
+#endif
+        ))
         {
             std::strncpy(Out, Rel, (size_t)(OutChars));
             Out[OutChars - 1] = '\0';

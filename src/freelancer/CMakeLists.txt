@@ -1,4 +1,4 @@
-set(FL_SWITCH_VERSION "0.5.116")
+set(FL_SWITCH_VERSION "0.5.117")
 
 add_library(freelancer_client STATIC
     Client/client_state.cpp
@@ -312,21 +312,18 @@ if(BUILD_SWITCH)
     add_custom_command(
         OUTPUT "${_NACP_FILE}"
         COMMAND "${_DKP}/tools/bin/nacptool" --create
-            "Freelancer" "Papa-muntz" "${FL_SWITCH_VERSION}" "${_NACP_FILE}"
+            "Freelancer Port" "Papa-muntz" "${FL_SWITCH_VERSION}" "${_NACP_FILE}"
         COMMENT "Generating Nintendo Switch NACP metadata"
         VERBATIM
     )
 
     add_custom_command(
         OUTPUT "${_NRO_FILE}"
+        COMMAND ${CMAKE_COMMAND} -E remove_directory "${_ROMFS_DIR}"
         COMMAND ${CMAKE_COMMAND} -E make_directory "${_ROMFS_DIR}"
-        COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_SOURCE_DIR}/bin/DACOM.INI" "${_ROMFS_DIR}/DACOM.INI"
-        COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_SOURCE_DIR}/bin/freelancer.ini" "${_ROMFS_DIR}/freelancer.ini"
-        COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_SOURCE_DIR}/bin/flconfigdatabase.txt" "${_ROMFS_DIR}/flconfigdatabase.txt"
-        COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_SOURCE_DIR}/bin/NewPlayer.fl" "${_ROMFS_DIR}/NewPlayer.fl"
-        COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_SOURCE_DIR}/bin/MPNewCharacter.fl" "${_ROMFS_DIR}/MPNewCharacter.fl"
         COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_SOURCE_DIR}/bin/sw_test.ini" "${_ROMFS_DIR}/sw_test.ini"
         COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_SOURCE_DIR}/bin/TestFlight.fl" "${_ROMFS_DIR}/TestFlight.fl"
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_SOURCE_DIR}/bin/switch_splash.tga" "${_ROMFS_DIR}/switch_splash.tga"
         COMMAND "${_DKP}/tools/bin/elf2nro"
             "$<TARGET_FILE:freelancer>"
             "${_NRO_FILE}"
@@ -334,13 +331,9 @@ if(BUILD_SWITCH)
             "--nacp=${_NACP_FILE}"
             "--romfsdir=${_ROMFS_DIR}"
         DEPENDS freelancer "${_NACP_FILE}" "${_ICON_FILE}"
-            "${CMAKE_SOURCE_DIR}/bin/DACOM.INI"
-            "${CMAKE_SOURCE_DIR}/bin/freelancer.ini"
-            "${CMAKE_SOURCE_DIR}/bin/flconfigdatabase.txt"
-            "${CMAKE_SOURCE_DIR}/bin/NewPlayer.fl"
-            "${CMAKE_SOURCE_DIR}/bin/MPNewCharacter.fl"
             "${CMAKE_SOURCE_DIR}/bin/sw_test.ini"
             "${CMAKE_SOURCE_DIR}/bin/TestFlight.fl"
+            "${CMAKE_SOURCE_DIR}/bin/switch_splash.tga"
         COMMENT "Building Nintendo Switch NRO package (freelancer.nro)"
         VERBATIM
     )

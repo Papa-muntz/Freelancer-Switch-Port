@@ -5,8 +5,16 @@
 
 ---
 
-## Текущий прогресс (`v0.5.116`)
+## Текущий прогресс (`v0.5.117`)
 
+- **Юридическая очистка репозитория и замена ассетов (`v0.5.117`):**
+  - Из дерева и истории `master` удалены оригинальные бинарники, иконки, тексты и конфиги Microsoft (`EBUEula.dll`, `EULA.RTF`, `EXE/gundll.dll`, `src/Resources/`, `ICON103_1.ico`, `ICON128_1.ico`, `DACOM.INI`, `freelancer.ini`, `dacomsrv.ini`, `flconfigdatabase.txt`, `NewPlayer.fl`, `MPNewCharacter.fl`, старый `bin/icon.jpg`); локальные копии конфигов сохранены вне Git в `EXE/`.
+  - Сгенерированы 100% оригинальные иконка NRO (`bin/icon.jpg`, 256×256 baseline JPEG) и заставка экрана загрузки (`bin/switch_splash.tga`, 1280×720 32-bit BGRA TGA).
+  - `src/compat/fl_vfs.cpp`: добавлен поиск конфигов пользователя в `<root>/EXE/` (шаг 4c до `romfs:/`).
+  - `src/ReadFile/ReadFile.cpp`: в `JoinRoot` под `FL_PORT` пути с префиксом устройства (`:/`, напр. `romfs:/switch_splash.tga`) трактуются как абсолютные.
+  - `src/freelancer/Client/engine_init.cpp`: на Switch используется `romfs:/switch_splash.tga` (с fallback на `Interface/Intro/images/startupscreen_1280.tga`).
+  - `src/freelancer/CMakeLists.txt`: `FL_SWITCH_VERSION` → `0.5.117`, NACP title → `"Freelancer Port"`, очистка `romfs/` перед сборкой и упаковка только собственных файлов порта (`sw_test.ini`, `TestFlight.fl`, `switch_splash.tga`).
+  - Обновлены `.gitignore`, `LICENSE`, `README.md`, `README.ru.md` (явная область действия лицензии и дисклеймеры по товарным знакам Microsoft/Nintendo).
 - **Улучшения запуска и меню (`v0.5.116`):**
   - `loading_screen.cpp` + `engine_init.cpp` + `dataconfig_progress.cpp` + `client_state.cpp`: отключён `D3DRS_CULLMODE` (а также `D3DRS_ALPHATESTENABLE`, `D3DRS_FOGENABLE` и `D3DTSS_TEXTURETRANSFORMFLAGS`) в `DrawPortLoadingOverlay()` — исправлено отсечение панели/полосы загрузки под `Win3DSetOrtho2D()`; поправлен `SplashPath` под `DALib::Data` (без `../Data/`) и локализованы все подписи загрузки на русский (`StepCount` выровнен по `95` записям `[Data]` в `bin/freelancer.ini`).
   - `bin/icon.jpg` + `src/freelancer/CMakeLists.txt`: сгенерирована квадратная иконка `256×256` baseline JPEG с логотипом **Freelancer** из `startupscreen_1280.tga` и вшита в `freelancer.nro` через `elf2nro --icon=...`; `FL_SWITCH_VERSION` поднята до `0.5.116`.

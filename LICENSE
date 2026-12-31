@@ -1,3 +1,19 @@
+SCOPE NOTICE:
+The Unlicense below applies ONLY to the original Nintendo Switch port code and
+original port assets in this repository (including src/RPSDL/, src/InputSDL/,
+src/compat/, switch.cmake, CMakeLists.txt, bin/sw_test.ini, bin/TestFlight.fl,
+bin/icon.jpg, and bin/switch_splash.tga).
+
+Third-party libraries included in this repository (such as Lua 3.2, qhull, zlib,
+and dr_mp3) remain under their respective licenses.
+
+Original Freelancer game data, trademarks, and intellectual property belong to
+Microsoft Corporation. Nintendo Switch and Joy-Con are registered trademarks of
+Nintendo Co., Ltd. This is an unofficial homebrew port and is not affiliated
+with or endorsed by Microsoft Corporation or Nintendo Co., Ltd.
+
+-------------------------------------------------------------------------------
+
 This is free and unencumbered software released into the public domain.
 
 Anyone is free to copy, modify, publish, use, compile, sell, or

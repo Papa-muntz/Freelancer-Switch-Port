@@ -329,8 +329,31 @@ int VFS_ResolvePath(const char* inPath, char* outPath, size_t outSize) {
         }
     }
 
+    // 4c. Look in <root>/EXE/ for retail config files (DACOM.INI, freelancer.ini,
+    // flconfigdatabase.txt, NewPlayer.fl, MPNewCharacter.fl) supplied by the user.
+    if (!rootCopy.empty() && norm[0] != '/' && !hasDevicePrefix) {
+        std::string cleanNorm = norm;
+        while (cleanNorm.rfind("../", 0) == 0) {
+            cleanNorm = cleanNorm.substr(3);
+        }
+        std::string lowerClean = ToLowerAscii(cleanNorm);
+        if (lowerClean.rfind("exe/", 0) != 0) {
+            std::string exeCandidate = rootCopy + "/EXE/" + cleanNorm;
+            if (ResolveCaseOnDisk(exeCandidate, resolved)) {
+                {
+                    std::lock_guard<std::mutex> lock(VfsMutex());
+                    CaseCache()[lowerNorm] = resolved;
+                }
+                std::strncpy(outPath, resolved.c_str(), outSize - 1);
+                outPath[outSize - 1] = '\0';
+                return 1;
+            }
+        }
+    }
+
 #ifdef __SWITCH__
-    // 5. Fallback to romfs:/ for embedded configuration files (DACOM.INI, Freelancer.ini, etc.)
+    // 5. Fallback to romfs:/ for Switch-port-owned assets (sw_test.ini, TestFlight.fl, switch_splash.tga).
+    // Retail configs are loaded from sdmc:/switch/freelancer/ or sdmc:/switch/freelancer/EXE/.
     if (norm.rfind("romfs:/", 0) != 0 && norm[0] != '/' && !hasDevicePrefix) {
         std::string cleanNorm = norm;
         while (cleanNorm.rfind("../", 0) == 0) {

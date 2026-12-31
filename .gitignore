@@ -24,18 +24,30 @@ bin/*.lib
 bin_debug/
 binasan/
 
-# Keep the runtime config in bin/ (read from beside the exe)
-!bin/*.ini
+# Retail game config files (supplied by the user, not versioned).
+# Switch-port-owned files in bin/ are explicitly re-included below.
+bin/DACOM.INI
+bin/freelancer.ini
+bin/dacomsrv.ini
+bin/flconfigdatabase.txt
+bin/NewPlayer.fl
+bin/MPNewCharacter.fl
+!bin/sw_test.ini
+!bin/TestFlight.fl
+!bin/icon.jpg
+!bin/switch_splash.tga
 
 # Retail game data (supplied by the user, not versioned). The port's own data is tracked in
 # DATA_EXTRA/, next to it.
 DATA/
 
-# Retail binaries and the Ghidra listings (local reverse-engineering reference, not published).
-# gundll.dll is the one retail DLL the port loads as is, from its retail path ..\exe\gundll.dll.
-EXE/*
-!EXE/gundll.dll
+# Retail binaries, resources, and Ghidra listings (supplied by the user, never published).
+EXE/
 DLLS/
+/EBUEula.dll
+/EULA.RTF
+src/Resources/
+*.ico
 
 # Retail installer files at the root: only the EULA gate is kept (..\EBUEula.dll, ..\EULA.rtf).
 /Readme.rtf
@@ -70,10 +82,6 @@ Desktop.ini
 *.exp
 *.lib
 *.pyc
-
-# The two retail DLLs the port uses unchanged (re-included after *.dll above)
-!/EBUEula.dll
-!/EXE/gundll.dll
 
 # Throwaway RE scratch: per-investigation emulators, listing dumps, audit dumps.
 tools/_*
