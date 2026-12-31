@@ -80,7 +80,8 @@ ScanList::ScanList(ScanList const& Other)
     for (int Index = 0; Index < 256; ++Index)
     {
         Watchable const* SrcWatched = Other.Entries[Index].target();
-        if (SrcWatched != nullptr && SrcWatched != (Watchable const*)8)
+        if (SrcWatched != nullptr &&
+            SrcWatched != reinterpret_cast<Watchable const*>(sizeof(void*) * 2))
             Entries[Index].set(SrcWatched);
     }
 }
@@ -95,7 +96,7 @@ ScanList& ScanList::operator=(ScanList const& Other)
     for (int Index = 0; Index < 256; ++Index)
     {
         Watchable const* SrcWatched = Other.Entries[Index].target();
-        if (SrcWatched == (Watchable const*)8)
+        if (SrcWatched == reinterpret_cast<Watchable const*>(sizeof(void*) * 2))
             SrcWatched = nullptr;
         Entries[Index].set(SrcWatched);
     }
@@ -200,12 +201,7 @@ int ScanList::add_in_range(Vector const& Pos, float Range, IObjDB* Db, unsigned 
         }
     }
 
-    struct FIterState
-    {
-        unsigned Unused0;
-        unsigned Unused1;
-        unsigned Mask;
-    } IterState = { 0, 0, TypeMask & 0xffff0200u };
+    FObjDbIterState IterState = { nullptr, nullptr, TypeMask & 0xffff0200u };
 
     IObjRW* Candidate = Db->GetNext(&IterState);
     while (Candidate != nullptr)

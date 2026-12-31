@@ -697,7 +697,7 @@ void CliLauncherFireProjectiles(FCliLauncherFx* Launcher, Vector const* Target)
         // any other launcher looks along the launch velocity.
         Vector LookDir = Info.Velocity;
         unsigned char bUseLook = 0;
-        if (static_cast<void*>(Launcher->Host) == GetPlayerObjRW())
+        if (static_cast<void*>(static_cast<IObjRW*>(Launcher->Host)) == GetPlayerObjRW())
         {
             Vector Pos;
             bUseLook = 1;
@@ -905,23 +905,10 @@ void FCliLauncherFx::PlayFireSound(Vector const* Pos, int ShotCount)
     int const Attenuation = -(Arch->GetAttenuation() * (ShotCount - 1));
     FireVoice->SetAttenuation(static_cast<float>(Attenuation));
     // 0x0052cf3e..0x0052cf52: the archetype's random pitch (slot 11) through vtable +0x98.
-    FireVoice->SetPitch(Arch->GetRandomPitch());
+    float const Pitch = Arch->GetRandomPitch();
+    FireVoice->SetPitch(Pitch);
     // 0x0052cf58..0x0052cf78: an idle voice starts on the archetype (vtable +0x58, 0), a
     // playing one is rewound (vtable +0x64, 0).
-#ifdef FL_PORT
-    {
-        static int s_log = 0;
-        if (s_log < 10)
-        {
-            ++s_log;
-            std::fprintf(stderr,
-                         "[FireSound] arch=%p pos=(%.1f,%.1f,%.1f) shots=%d atten=%d active=%d\n",
-                         OneShotSoundArch, Pos->x, Pos->y, Pos->z, ShotCount, Attenuation,
-                         FireVoice->IsActive() ? 1 : 0);
-            std::fflush(stderr);
-        }
-    }
-#endif
     if (!FireVoice->IsActive())
         FireVoice->Start(OneShotSoundArch, 0);
     else

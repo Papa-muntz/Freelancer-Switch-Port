@@ -13,6 +13,7 @@
 
 #include <cmath>
 #include <cstddef>
+#include <cstdint>
 #include <cstring>
 #include <map>
 #include <new>
@@ -922,7 +923,7 @@ namespace
         Xyz[1] = Corner->Y;
         Xyz[2] = Corner->Z;
         Writer->Xyz += Writer->Stride;
-        *(unsigned long*)Writer->Color = Corner->Color;
+        *(uint32_t*)Writer->Color = static_cast<uint32_t>(Corner->Color);
         Writer->Color += Writer->Stride;
         float* Uv = (float*)Writer->Uv;
         Uv[0] = Corner->U;

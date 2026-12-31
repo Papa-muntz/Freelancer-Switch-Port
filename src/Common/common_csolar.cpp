@@ -133,8 +133,9 @@ void CSolar::init(CreateParms const& Parms)
             GateAnim.Index = DALib::Anim->PlayScript(AsOpaqueDword(Archetype->get_script_index()),
                                                      AsOpaqueDword(this->EngineInstanceId),
                                                      OpenAnimName, nullptr, nullptr);
-            if (GateAnim.Index == -1)
+            if (GateAnim.Index == -1 || GateAnim.Index == static_cast<long>(0xFFFFFFFFu))
             {
+                GateAnim.Index = -1;
                 // FUN_062b7750(0x10000, 1) packs the severity 0x100001.
                 FDUMP(0x100001,
                       "%s(%d) : *** ERROR: failed to find animation (%s) in object (%s)\n",
@@ -191,8 +192,9 @@ void CSolar::init_continual_anim(char const* AnimName)
     Front.Index = DALib::Anim->PlayScript(AsOpaqueDword(Archetype->get_script_index()),
                                           AsOpaqueDword(this->EngineInstanceId), AnimName,
                                           nullptr, nullptr);
-    if (Front.Index == -1)
+    if (Front.Index == -1 || Front.Index == static_cast<long>(0xFFFFFFFFu))
     {
+        Front.Index = -1;
         // .text:062b7e47..062b7e70: the front node is unlinked, its value destroyed through the
         // scalar-deleting destructor with flag 0 (FUN_062bb4d0, a no-op for -1), the node
         // freed and the size decremented -- pop_front().
@@ -462,8 +464,9 @@ void CSolar::configure_system_gate(char const* AnimName)
     GateAnim.Index = DALib::Anim->PlayScript(AsOpaqueDword(Archetype->get_script_index()),
                                              AsOpaqueDword(this->EngineInstanceId), AnimName,
                                              nullptr, nullptr);
-    if (GateAnim.Index == -1)
+    if (GateAnim.Index == -1 || GateAnim.Index == static_cast<long>(0xFFFFFFFFu))
     {
+        GateAnim.Index = -1;
         FDUMP(0x100001,
               "%s(%d) : *** ERROR: failed to find animation (%s) in object (%s)\n",
               "E:\\FL\\Scratch\\Source\\Common\\CSolar.cpp", 0xe3, AnimName,

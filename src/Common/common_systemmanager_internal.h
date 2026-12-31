@@ -29,7 +29,7 @@ namespace CmnSysMgr
     inline bool IsWatcherLive(BaseWatcher const& Watcher)
     {
         Watchable const* const Target = Watcher.target();
-        return Target != nullptr && reinterpret_cast<std::uintptr_t>(Target) != 8;
+        return Target != nullptr && reinterpret_cast<std::uintptr_t>(Target) != sizeof(void*) * 2;
     }
 
     // `EAX = [W]; ECX = EAX ? EAX - 8 : 0` -- the object behind a watcher, or null. Callers

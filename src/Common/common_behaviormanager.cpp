@@ -1220,8 +1220,7 @@ void IBehaviorManager::UpdateNotificationQueue(float Dt)
             // raw target (or null), Field1C forwarded as Extra.
             Watchable const* WatchedA = Cur->WatcherA.target();
             IObjRW* RawA = (WatchedA != nullptr)
-                ? reinterpret_cast<IObjRW*>(const_cast<char*>(
-                      reinterpret_cast<char const*>(WatchedA) - 8))
+                ? ObjRwFromWatchable(const_cast<Watchable*>(WatchedA))
                 : nullptr;
             QueueNotification(RawA, Cur->Field1C, 0.0f);
         }
@@ -1231,8 +1230,7 @@ void IBehaviorManager::UpdateNotificationQueue(float Dt)
             // raw target (or null), Field1C forwarded as Extra.
             Watchable const* WatchedB = Cur->WatcherB.target();
             IObjRW* RawB = (WatchedB != nullptr)
-                ? reinterpret_cast<IObjRW*>(const_cast<char*>(
-                      reinterpret_cast<char const*>(WatchedB) - 8))
+                ? ObjRwFromWatchable(const_cast<Watchable*>(WatchedB))
                 : nullptr;
             InsertNotification(RawB, Cur->Field1C, 0.0f);
         }

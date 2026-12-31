@@ -193,7 +193,7 @@ void LaunchBehavior::Engage()
     // .text:062cd84c-062cd871: `EAX = Watcher168 target; EAX = EAX ? EAX-8 : 0;
     // CALL FUN_062e6200(EAX)` (== GetObjectTypeOrZero, which null-checks its argument itself).
     Watchable const* Watched168 = Watcher168.target();
-    void const* RawBlock = Watched168 ? (reinterpret_cast<unsigned char const*>(Watched168) - 8) : nullptr;
+    void const* RawBlock = Watched168 ? ObjRwFromWatchable(const_cast<Watchable*>(Watched168)) : nullptr;
     TargetType174 = GetObjectTypeOrZero(ObjInspectOf(RawBlock));
 
     // .text:062cd863-062cd877: `MOV ECX,[ESI+0x24]; PUSH 0; ADD ECX,0x12c;
@@ -365,7 +365,7 @@ int LaunchBehavior::Update()
         return 3;
     }
     Watchable const* Watched168 = Watcher168.target();
-    if (Watched168 == nullptr || (reinterpret_cast<unsigned char const*>(Watched168) - 8) == nullptr)
+    if (Watched168 == nullptr || ObjRwFromWatchable(const_cast<Watchable*>(Watched168)) == nullptr)
     {
         UpdateResult10 = 3;
         return 3;

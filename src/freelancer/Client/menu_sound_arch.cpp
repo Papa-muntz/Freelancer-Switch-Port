@@ -934,7 +934,11 @@ namespace
     {
         if (Arch == nullptr)
             return kGrNoValue;
-        float const Scale = GetPerfOptionSlot(2);
+        float Scale = GetPerfOptionSlot(2);
+#ifdef FL_PORT
+        if (Scale <= 0.0f)
+            Scale = 1.0f;
+#endif
         *Out = Arch->GetRangeMax() * Scale;
         return GR_OK;
     }

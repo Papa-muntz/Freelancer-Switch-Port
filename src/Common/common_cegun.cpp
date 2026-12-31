@@ -687,6 +687,9 @@ void CEGun::ComputeTurretFrame()
     // .text:06297c70..06297fb6. No null tests anywhere (engine, relative blocks, math engine).
     long const Root = GetRootIndex();                                             // vt+0x84
     long const Conn = GetParentConnector(false);                                  // vt+0x64
+#ifdef FL_PORT
+    DALib::Engine->UpdateInstance((void*)Root, 0, nullptr);
+#endif
     Matrix const ConnOri = *(Matrix const*)DALib::Engine->GetInstanceOrientation((void*)Conn); // +0x98
 
     // 06297ca3..06297d84: the yaw axis is always ConnOri times a local axis. Bound yaw: the
@@ -937,7 +940,7 @@ namespace
     // TEST AH,0x41 / JZ loops on greater) and Hi += 2pi while Hi < 0 (TEST AH,0x5 / JNP loops on
     // less), 2pi = float DAT_0639c9e8. Value passes when Lo <= Value (FCOMP, TEST AH,0x41 / JP
     // fails on greater or unordered) and Value <= Hi (same test).
-    bool JointWindowContains(int EngineIndex, float Angle, float NegAngle, float Value)
+    bool JointWindowContains(long EngineIndex, float Angle, float NegAngle, float Value)
     {
         float Lo = NegAngle;
         double Hi = (double)(Angle);

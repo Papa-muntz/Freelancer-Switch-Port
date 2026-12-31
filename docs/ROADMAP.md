@@ -5,8 +5,31 @@
 
 ---
 
-## Текущий прогресс (`v0.5.117`)
+## Текущий прогресс (`v0.5.123`)
 
+- **Звук стрельбы игрока, LP64-фиксы `alchemy`, диагностика выстрелов и карты (`v0.5.123`):**
+  - `src/freelancer/Client/menu_sound_arch.cpp`: в `FSoundSource::GetMaxDistance` добавлен fallback `Scale = 1.0f` при `GetPerfOptionSlot(2) <= 0.0f` (ранее при нулевом/отсутствующем `SOUND_MAX_DIST_SCALE` в `PerfOptions.ini` 3D-выстрелы игрока отсеивались в `ComputeMixerScore` с `MixerScale = FLT_MAX`).
+  - `src/freelancer/Client/cli_projectile_fx.cpp`: в `CliLauncherFireProjectiles` исправлено приведение `static_cast<IObjRW*>(Launcher->Host)`.
+  - `src/alchemy/alchemy_appearances.cpp`: исправлены 4 LP64 overread в `std::memcpy` (`sizeof(float)` вместо `sizeof(unsigned long)` при копировании `float` в `unsigned long` в `DrawOrEnqueue`, `EmitOne`, `Pad5`, `ComposeNodeTransform`).
+  - Удалены все временные `#ifdef FL_PORT` диагностические логи (`[FireSoundP]`, `[SmPlayerFire]`, `[SmPlayerPlay]`, `[MixPlayer]`, `[MixPlayerInRanked]`, `[AlQuad]`, `[NavMapTL]`, `[NavMapState]`, `[NavMapDbg]`, `[BeamFlush]`, `[DegEO]`, `[DegMat]`, `[CWBad]`, `[AimDbg]`, `[TFBAD]`, `[FireInput]`, `[TryFire]`).
+  - **Оставшиеся известные визуальные проблемы для следующей итерации:** белая прямоугольная вспышка на пол-экрана/весь экран при стрельбе и фиолетовый треугольник поверх карты брифинга.
+- **Стыковочные врата и стрельба во все стороны (`v0.5.121`–`v0.5.122`):**
+  - `src/freelancer/Client/character_select_equip.cpp`: в `InitCreateParmsScratchRetail` заменён 32-битный цикл по `unsigned* Words` (с захардкоженными смещениями `Words[3/7/0xb/0xf]`) на `*static_cast<CSimple::CreateParms*>(ParmsBytes) = CSimple::CreateParms{};` — на LP64 старые смещения портили `ObjDb`, ставили `Pos.y = 1.0f` и записывали вырожденную матрицу `[0 0 1 | 0 0 0 | 1 0 0]` вместо единичной. Проверено на Switch: 3D-геометрия стыковочных врат восстановлена, стрельба работает в верхней и нижней частях экрана.
+  - `src/Common/common_cegun.cpp`: добавлен `DALib::Engine->UpdateInstance((void*)Root, 0, nullptr);` в `CEGun::ComputeTurretFrame()`.
+- **Стабильность боя M01A (`v0.5.119`–`v0.5.120`):**
+  - `src/include/common_systemmanager.h`: расширены inline-буферы `BestCandidateWatcherBytes` и `TargetWatcherBytes` с `8` байт до `alignas(BaseWatcher) unsigned char ...[sizeof(BaseWatcher)]` (16B на LP64) — устранён краш в `BaseWatcher::set`.
+  - `src/Common/common_sysmgr_timertable.cpp`: sentinel `8` → `sizeof(void*) * 2`.
+  - `src/Common/common_launchbehavior.cpp`, `common_behaviormanager.cpp`, `common_cedroppers.cpp`: заменены оставшиеся 4 захардкоженных `Watchable - 8` на `ObjRwFromWatchable(...)` — устранён краш `PC=0x0 LR=GetObjectTypeOrZero`; проверено: 3+ мин боя M01A с 0 крашей.
+- **Фиксы боя M01A / AI-стрельбы, стыковочных врат и материалов (`v0.5.118`):**
+  - `src/include/common_cobjdb.h` + `common_cescanner.cpp` + `common_aiintercept.cpp` + `common_casteroid.cpp` + `server_loot.cpp`: введена общая LP64-безопасная структура `FObjDbIterState { void* Cursor0; void* Cursor1; unsigned int Mask; }` (24B вместо 12B) — исправлен поиск кораблей в `CEScanner::scan_for_types` (ранее NPC не видели цели и не стреляли, из-за чего в M01A не срабатывали `Cnd_ProjHit` на `r_cruiser` и не запускалась битва), поиск стыковочных колец (`FindObjectDockingAtBase`), обновление астероидов и лута.
+  - `common_cegun.cpp`: `JointWindowContains(long EngineIndex, ...)` вместо `int` (устранено 32-битное усечение 64-битных `FEngineInstance*` в `CEGun::CanPointAt`).
+  - `common_systemmanager_internal.h` + `common_cescanner.cpp` + `common_dockbehavior.cpp`: заменены захардкоженные `Watchable` sentinel `8` на `sizeof(void*) * 2`.
+  - `common_dockbehavior.cpp`: `DockBehavior::OnWatchedObjectDestroyed` переведён с `Message + 4` на `FBehaviorManagerEvent`.
+  - `common_csolar.cpp` + `EngBase.cpp`: выровнены sentinel `-1` / `static_cast<unsigned long>(-1)` в `AnimationPlayScript` / `AnimationEvalPlayback` и проверках `CSolar`.
+  - `client_equip_fx.cpp`: `long const Id = GetId()` в `FTradeLaneRingChannel::Tick` и `CompanionTailBase(Comp)` в `FCliShieldEquipFx::OnNotify`.
+  - `src/flmaterials/MaterialImpl.cpp` + `FLAppearance.cpp`: заменены 8-байтные записи `unsigned long` в 4-байтные слоты вершин (позиция/цвет/UV) на `uint32_t`.
+  - `client_mesh_load.cpp`: добавлено обнуление `OutAabb` в `ClientMeshQueryAabb` (защита от раздутых AABB в верхнем HUD).
+  - `space_camera_game.cpp` + `cli_projectile_fx.cpp`: добавлены временные лимитированные `#ifdef FL_PORT` логи `[FireInput]` и `[TryFire]` для диагностики стрельбы в верхней половине экрана на Switch.
 - **Юридическая очистка репозитория и замена ассетов (`v0.5.117`):**
   - Из дерева и истории `master` удалены оригинальные бинарники, иконки, тексты и конфиги Microsoft (`EBUEula.dll`, `EULA.RTF`, `EXE/gundll.dll`, `src/Resources/`, `ICON103_1.ico`, `ICON128_1.ico`, `DACOM.INI`, `freelancer.ini`, `dacomsrv.ini`, `flconfigdatabase.txt`, `NewPlayer.fl`, `MPNewCharacter.fl`, старый `bin/icon.jpg`); локальные копии конфигов сохранены вне Git в `EXE/`.
   - Сгенерированы 100% оригинальные иконка NRO (`bin/icon.jpg`, 256×256 baseline JPEG) и заставка экрана загрузки (`bin/switch_splash.tga`, 1280×720 32-bit BGRA TGA).

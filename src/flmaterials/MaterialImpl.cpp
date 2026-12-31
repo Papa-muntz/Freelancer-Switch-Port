@@ -1241,15 +1241,15 @@ namespace
                         const unsigned char* UvBase, const unsigned int* UvIndex, unsigned long UvStride, bool bIndexed)
     {
         // DWORD copies preserve all position/UV bit patterns; neither path copies normals.
-        const unsigned long* PositionWords = (const unsigned long*)(Position);
-        unsigned long* DestPosition = (unsigned long*)(PositionOut.Pointer);
+        const uint32_t* PositionWords = (const uint32_t*)(Position);
+        uint32_t* DestPosition = (uint32_t*)(PositionOut.Pointer);
         DestPosition[0] = PositionWords[0];
         DestPosition[1] = PositionWords[1];
         DestPosition[2] = PositionWords[2];
         const float NormalX = Normal[0];
         const float NormalY = Normal[1];
         const float NormalZ = Normal[2];
-        *(unsigned long*)(ColorOut.Pointer) = Color;
+        *(uint32_t*)(ColorOut.Pointer) = static_cast<uint32_t>(Color);
         // 066f9140..9181 / 066f92de..9326: Z*Z + Y*Y, then X*X, +1, double .5.
         const double Zy = (double)(Light[2]) * NormalZ +
                           (double)(Light[1]) * NormalY;
@@ -1257,8 +1257,8 @@ namespace
         if ((long)(Stage) > 1)
         {
             const unsigned long UvOffset = bIndexed ? UvIndex[Index] * UvStride : Index * UvStride;
-            const unsigned long* SourceUv = (const unsigned long*)(UvBase + UvOffset);
-            unsigned long* DestUv = (unsigned long*)(TextureOut[0].Pointer + Index * TextureOut[0].Stride);
+            const uint32_t* SourceUv = (const uint32_t*)(UvBase + UvOffset);
+            uint32_t* DestUv = (uint32_t*)(TextureOut[0].Pointer + Index * TextureOut[0].Stride);
             DestUv[0] = SourceUv[0];
             DestUv[1] = SourceUv[1];
         }
@@ -1687,7 +1687,7 @@ namespace
                         const unsigned short Index = Arrays.PositionIndices[Edge * 2 + Endpoint];
                         std::memcpy(Dest, Arrays.Positions + (unsigned long)(Index) * 3,
                             3 * sizeof(float));
-                        *(unsigned long*)(Dest + ColorOffset) = Color0;
+                        *(uint32_t*)(Dest + ColorOffset) = static_cast<uint32_t>(Color0);
                         Dest += Stride;
                         ++ValidVertexCount;
                     }
@@ -1703,8 +1703,8 @@ namespace
                         const unsigned short Index = Arrays.PositionIndices[Edge * 2 + Endpoints[Slot]];
                         std::memcpy(Dest, Arrays.Positions + (unsigned long)(Index) * 3,
                             3 * sizeof(float));
-                        *(unsigned long*)(Dest + ColorOffset) =
-                            ColorSelectors[Slot] == 0 ? Color0 : Color1;
+                        *(uint32_t*)(Dest + ColorOffset) =
+                            static_cast<uint32_t>(ColorSelectors[Slot] == 0 ? Color0 : Color1);
                         if (Offsets[Slot] != 0)
                         {
                             float* Position = (float*)(Dest);

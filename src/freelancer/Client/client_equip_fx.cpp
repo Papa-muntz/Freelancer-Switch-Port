@@ -1154,7 +1154,7 @@ namespace
             if (Comp != nullptr)
             {
                 ID_String const* const Particle = reinterpret_cast<ID_String const*>(
-                    reinterpret_cast<unsigned char const*>(Comp) + 0x54);
+                    CompanionTailBase(Comp));
                 Vector const Velocity = Equip->Owner->get_velocity();
                 if (!Particle->IsEmpty())
                 {
@@ -1900,7 +1900,7 @@ namespace
     void FTradeLaneRingChannel::Tick(float /*Dt*/)
     {
         float const Radians = Owner->SpinAngle * kTradeLaneDegToRad;
-        int const Id = GetId();                                      // vtable +0x04
+        long const Id = GetId();                                     // vtable +0x04
         DALib::Engine->SetJointParams(reinterpret_cast<void*>(static_cast<intptr_t>(Id)), 0,
                                       &Radians);
     }

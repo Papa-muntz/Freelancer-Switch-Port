@@ -559,6 +559,8 @@ bool ClientMeshQueryAabb(FClientMeshHolder* Holder, FClientMeshAabb* OutAabb)
     // FUN_0059f0d0 (thiscall on the holder, RET 4). The only test is the instance against -1
     // (0x0059f0d3); OutAabb is not cleared, and the Renderer's answer is not looked at -- the
     // function returns true (0x0059f10f) whatever Slot4 did.
+    if (OutAabb != nullptr)
+        std::memset(OutAabb, 0, sizeof(*OutAabb));
     if (!ClientMeshHolderHasInstance(Holder))
         return false; // LAB_0059f115
 

@@ -826,9 +826,9 @@ void DockBehavior::SubmitGotoDirective(Vector const& ReferencePoint)
 // All 51 instructions traced. The one argument is a two-dword message {TypeCode, Payload}.
 void DockBehavior::OnWatchedObjectDestroyed(void* Message)
 {
-    int const TypeCode = *static_cast<int const*>(Message);              // 062c54b7
-    unsigned char const* const Payload =
-        *reinterpret_cast<unsigned char const* const*>(static_cast<char const*>(Message) + 4);
+    FBehaviorManagerEvent const* const Ev = static_cast<FBehaviorManagerEvent const*>(Message);
+    int const TypeCode = Ev->Type;                                       // 062c54b7
+    unsigned char const* const Payload = static_cast<unsigned char const*>(Ev->Data);
 
     if (TypeCode == 4)
     {
@@ -1403,7 +1403,7 @@ int DockBehavior::UpdateApproachTail()
         void* ProxWatched = const_cast<void*>(
             static_cast<void const*>(ProxWatcher450.Watcher.target()));
         if (bAborted ||
-            ((ProxWatched != nullptr) && (ProxWatched != reinterpret_cast<void*>(8)) &&
+            ((ProxWatched != nullptr) && (ProxWatched != reinterpret_cast<void*>(sizeof(void*) * 2)) &&
              ((ProxWatcher450.Flags14 & 2) == 0)))
         {
             // LAB_062c49b9: `LEA EDI,[ESI+0x30]` is the receiver for all three.

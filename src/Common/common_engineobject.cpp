@@ -184,7 +184,7 @@ void EngineObject::set_orientation(Matrix const& Orient)
 
 void EngineObject::set_transform(Transform const& Xform)
 {
-    // Listing 0x1cb50. 12 floats to this+8 (3Г—3 then pos).
+    // Listing 0x1cb50. 12 floats to this+8 (3×3 then pos).
     CopyMatrix9(Orientation, Xform.Rotation);
     WorldPosition = Xform.Translation;
 }

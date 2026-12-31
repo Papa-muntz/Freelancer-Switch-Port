@@ -4796,10 +4796,10 @@ static unsigned long DACOM_API AnimationPlayScript(FAnimationObject* This, FAnim
                                                   void* ArgD, void* ArgE)
 {
     if (!IsValidAnimScript(Script))
-        return 0xFFFFFFFF;
+        return static_cast<unsigned long>(-1);
     FAnimNameEntry* Entry = FindAnimName(Script, DACOM_CRC::GetCRC32(Name));
     if (Entry == nullptr)
-        return 0xFFFFFFFF;
+        return static_cast<unsigned long>(-1);
     FAnimPlayback Record;
     Record.Name = nullptr;                                         // FUN_06611f60
     Record.Root = (FEngineInstance*)((ptrdiff_t)(-1));
@@ -4828,14 +4828,14 @@ static unsigned long DACOM_API AnimationEvalPlayback(FAnimationObject* This, uns
 {
     FAnimPlayback* Playback = nullptr;
     if (FindPlaybackRecord(This, PlaybackId, &Playback) == 0)          // 06614bc5..cc
-        return 0xFFFFFFFF;
+        return static_cast<unsigned long>(-1);
     const unsigned long Result = PlaybackEvalTyped(
         Playback, Flags, Time, Scale, (unsigned long)((size_t)A),
         (unsigned long)((size_t)B),
         (unsigned long)((size_t)C),
         (unsigned long)((size_t)D));
-    if (Result == 0xFFFFFFFF)                                    // 06614bfc..03
-        return Result;
+    if (Result == 0xFFFFFFFFu || Result == static_cast<unsigned long>(-1)) // 06614bfc..03
+        return static_cast<unsigned long>(-1);
     const float BlendDuration = FloatFromOpaqueDword(A);
     unsigned long Index = 0;
     while (Index < Playback->Typed.size())

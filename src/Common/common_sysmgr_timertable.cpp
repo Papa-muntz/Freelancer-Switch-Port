@@ -565,7 +565,8 @@ void UpdateSystemManagerCandidateScan(SystemManagerTimerTable* Self, float /*Unu
         // .text:062e6d84/062e6d92: null OR the literal 8 sentinel (`EAX-8 == 0`)
         // means this node's target is gone -- unlink, destroy, free, and keep
         // walking. This is the list's garbage collector.
-        if (Watched == nullptr || reinterpret_cast<std::uintptr_t>(Watched) == 8)
+        if (Watched == nullptr ||
+            reinterpret_cast<std::uintptr_t>(Watched) == sizeof(void*) * 2)
         {
             SystemManagerTimerListNode* const Next = Cur->Next;   // LAB_062e6eb7
             SystemManagerTimerListNode* const Prev = Cur->Prev;

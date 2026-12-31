@@ -3051,10 +3051,10 @@ namespace AlchemyImpl
             float M[12];
             if (static_cast<unsigned char>(Descriptor_->LocalTransform->IsIdentity()) == 0)
             {
-                unsigned long OuterBits;
-                unsigned long InnerBits;
-                std::memcpy(&OuterBits, &AppearanceOuterTime_, sizeof(OuterBits));
-                std::memcpy(&InnerBits, &InnerTime, sizeof(InnerBits));
+                unsigned long OuterBits = 0;
+                unsigned long InnerBits = 0;
+                std::memcpy(&OuterBits, &AppearanceOuterTime_, sizeof(float));
+                std::memcpy(&InnerBits, &InnerTime, sizeof(float));
                 Descriptor_->LocalTransform->Evaluate(OuterBits, InnerBits, M);
                 Position[0] = static_cast<float>(static_cast<double>(M[9]) + Position[0]);
                 Position[1] = static_cast<float>(static_cast<double>(Position[1]) + M[10]);
@@ -4931,8 +4931,8 @@ namespace AlchemyImpl
                 const float Phase = Age / Duration;
                 unsigned long TimeA = 0;
                 unsigned long TimeB = 0;
-                std::memcpy(&TimeA, &AppearanceOuterTime_, sizeof(TimeA));
-                std::memcpy(&TimeB, &Phase, sizeof(TimeB));
+                std::memcpy(&TimeA, &AppearanceOuterTime_, sizeof(float));
+                std::memcpy(&TimeB, &Phase, sizeof(float));
                 Set->ParticleTransform->Evaluate(TimeA, TimeB, Anim);
             }
             const float T[12] = { 1.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f,
@@ -5036,7 +5036,7 @@ namespace AlchemyImpl
         }
 
         unsigned long DtBits = 0;
-        std::memcpy(&DtBits, &Dt, sizeof(DtBits));
+        std::memcpy(&DtBits, &Dt, sizeof(float));
         FPooledParticle* Particle = InstanceListHead_;
         while (Particle != nullptr)
         {
@@ -5112,8 +5112,8 @@ namespace AlchemyImpl
                         const float Phase = Item->Age / Item->Duration;
                         unsigned long TimeA = 0;
                         unsigned long TimeB = 0;
-                        std::memcpy(&TimeA, &AppearanceOuterTime_, sizeof(TimeA));
-                        std::memcpy(&TimeB, &Phase, sizeof(TimeB));
+                        std::memcpy(&TimeA, &AppearanceOuterTime_, sizeof(float));
+                        std::memcpy(&TimeB, &Phase, sizeof(float));
                         Set->ParticleTransform->Evaluate(TimeA, TimeB, Anim);
                     }
                     const float T[12] = { 1.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f,

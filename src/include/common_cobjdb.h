@@ -27,6 +27,16 @@
 struct IObjRW;
 namespace Universe { struct ISystem; }
 
+// Iterator state passed to IObjDB::GetNext(void* IterState).
+// Must match FStarSystemObjDbCursor (Server/server_classes.cpp) and
+// FObjDbIterState (Client/client_objdb.cpp): two pointers + 32-bit mask.
+struct FObjDbIterState
+{
+    void* Cursor0;      // +0x00 (node pointer)
+    void* Cursor1;      // +0x08 (list head pointer)
+    unsigned int Mask;  // +0x10 (object type mask)
+};
+
 // Retail Object::IObjDBImpl vtable (.rdata:005df8ac) — four __thiscall slots.
 // Common CEScanner / CAsteroidSystem / CSimple call these through raw void**.
 struct IObjDB

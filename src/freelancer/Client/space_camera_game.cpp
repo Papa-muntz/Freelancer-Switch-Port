@@ -50,6 +50,7 @@
 #include "win3d_render.h"       // Win3DApplyCamera (FUN_00422950)
 
 #include <cstddef>
+#include <cstdio>
 #include <math.h>
 #include <new>
 #include <string.h>
