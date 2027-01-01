@@ -75,6 +75,7 @@ namespace
         unsigned char IsPitchBendable() override;
         // LAB_004b5010: XOR EAX,EAX.
         int GetPriority() override { return 0; }
+        unsigned GetIdentityId() const override { return NicknameId; }
 
         unsigned NicknameId;
         char* File;
@@ -1860,12 +1861,10 @@ namespace
         SourceStopLinked(Source);
     }
 
-    // The dword right after the vptr of an Archetype::ISound: FClientSoundArch::NicknameId and
-    // FVoiceMsg::Id (voice_profiles.h) both sit at +4. FUN_004291c0 compares the two
-    // archetypes by this dword (MOV EDX,[EDI+4] / CMP EDX,[ECX+4]), not by pointer.
+    // LP64-safe archetype identity (FClientSoundArch::NicknameId / FVoiceMsg::Id).
     unsigned ArchIdentity(Archetype::ISound* Arch)
     {
-        return *reinterpret_cast<unsigned const*>(reinterpret_cast<char const*>(Arch) + 4);
+        return Arch != nullptr ? Arch->GetIdentityId() : 0u;
     }
 
     // FUN_004291c0 (slot 22, RET 8) -- listing 004291c0..00429328.

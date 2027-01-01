@@ -52,9 +52,21 @@
 // The data model (static initializers LAB_004b9950 / LAB_004b9a00 / LAB_004b9ab0; the atexit
 // bodies LAB_004b9990 / LAB_004b9a40 / LAB_004b9b10 are the lists' and the FmtStr's dtors).
 
-std::list<FmtStr> G_StoryStarHistory;                    // DAT_00672330
-std::list<FmtStr> G_StoryStarPending;                    // DAT_00672324
-FmtStr G_StoryStarLastObjective;                         // DAT_0067230c
+std::list<FmtStr>& StoryStarHistory()
+{
+    static std::list<FmtStr> Instance;
+    return Instance;
+}
+std::list<FmtStr>& StoryStarPending()
+{
+    static std::list<FmtStr> Instance;
+    return Instance;
+}
+FmtStr& StoryStarLastObjective()
+{
+    static FmtStr Instance;
+    return Instance;
+}
 unsigned char G_bStoryStarHasLastObjective = 0;          // DAT_00672404
 MissionObjectiveWindow* G_MissionObjectiveWindow = nullptr; // DAT_00672400
 NeuroNetStoryStar* G_NeuroNetStoryStar = nullptr;        // DAT_006723fc
@@ -131,11 +143,11 @@ void StoryStarRequeueLastObjective()
     // the back of the pending list (0x004b9b64..0x004b9ba3; FUN_004bd5d0 copy-constructs).
     if (G_bStoryStarHasLastObjective == 0)
         return;
-    if (G_StoryStarPending.size() != 0)
+    if (StoryStarPending().size() != 0)
         return;
     if (Win3DFindByName("MissionObjectiveWindow") != nullptr)
         return;
-    G_StoryStarPending.push_back(G_StoryStarLastObjective);
+    StoryStarPending().push_back(StoryStarLastObjective());
 }
 
 void StoryStarReset()
@@ -144,7 +156,7 @@ void StoryStarReset()
     // the last-objective flag cleared.
     if (G_bNnStoryStarKeepPending == 0)
     {
-        G_StoryStarPending.clear();
+        StoryStarPending().clear();
         G_bStoryStarHasLastObjective = 0;
     }
     // 0x004b9c0b..0x004b9c4f: the banner unlinked (FUN_0059dd00(w, 0)) and deleted with its
@@ -204,7 +216,7 @@ void StoryStarOnMissionMessage(FmtStr const* Text, int Type)
             // through FUN_0043d2a0 itself; 3 then begins ids 0x4cf, 2 nothing.
             if (G_bNnStoryStarKeepPending == 0)
             {
-                G_StoryStarPending.clear();
+                StoryStarPending().clear();
                 G_bStoryStarHasLastObjective = 0;
             }
             if (G_MissionObjectiveWindow != nullptr)
@@ -269,7 +281,7 @@ void StoryStarPushPending(FmtStr const* Text)
     // 0x004b9f98..0x004b9fbc: the 0x549c objective is only remembered.
     if (Text->MadLibId == kIdsDeferredObjective)
     {
-        G_StoryStarLastObjective = *Text;
+        StoryStarLastObjective() = *Text;
         G_bStoryStarHasLastObjective = 1;
         return;
     }
@@ -277,19 +289,19 @@ void StoryStarPushPending(FmtStr const* Text)
     // 0x004b9fbd..0x004b9ffe: under the letterbox the queue starts over.
     if (IsLetterboxVisible())
     {
-        while (G_StoryStarPending.begin() != G_StoryStarPending.end())
-            G_StoryStarPending.erase(G_StoryStarPending.begin()); // FUN_004bd4b0
+        while (StoryStarPending().begin() != StoryStarPending().end())
+            StoryStarPending().erase(StoryStarPending().begin()); // FUN_004bd4b0
     }
 
     // 0x004ba004..0x004ba012: the previous last entry (JBE on the unsigned size).
     FmtStr const* Previous = nullptr;
-    if (G_StoryStarPending.size() != 0)
-        Previous = &G_StoryStarPending.back();
+    if (StoryStarPending().size() != 0)
+        Previous = &StoryStarPending().back();
 
     // 0x004ba015..0x004ba067: append a copy, reveal its words, resolve its ids.
-    G_StoryStarPending.push_back(*Text);
+    StoryStarPending().push_back(*Text);
     KnowledgeMapRevealFmtStr(Text);
-    FmtStr* const Added = &G_StoryStarPending.back();
+    FmtStr* const Added = &StoryStarPending().back();
     StoryStarResolveIds(Added);
 
     // 0x004ba06a..0x004ba0dd: the same text twice in a row is dropped.
@@ -298,7 +310,7 @@ void StoryStarPushPending(FmtStr const* Text)
     FormatFmtStrMadLib(Added, G_NnTextScratchB, G_NnTextScratchCapacity, true);
     FormatFmtStrMadLib(Previous, G_NnTextScratchA, G_NnTextScratchCapacity, true);
     if (wcscmp(G_NnTextScratchB, G_NnTextScratchA) == 0)
-        G_StoryStarPending.pop_back();
+        StoryStarPending().pop_back();
 }
 
 void StoryStarPruneHistory()
@@ -309,22 +321,22 @@ void StoryStarPruneHistory()
         StoryStarSendMissionLog(0, nullptr);
 
     // 0x004ba135..0x004ba19e: every entry that is not a log line ('*') goes.
-    std::list<FmtStr>::iterator It = G_StoryStarHistory.begin();
-    while (It != G_StoryStarHistory.end())
+    std::list<FmtStr>::iterator It = StoryStarHistory().begin();
+    while (It != StoryStarHistory().end())
     {
         FormatFmtStrMadLib(&*It, G_NnTextScratchB, G_NnTextScratchCapacity, true);
         if (G_NnTextScratchB[0] != L'*')
-            It = G_StoryStarHistory.erase(It); // FUN_004bd620(0) + free
+            It = StoryStarHistory().erase(It); // FUN_004bd620(0) + free
         else
             ++It;
     }
 
     // 0x004ba1a0..0x004ba209: single player -- the rest re-sent oldest first (type 1). The
     // formatted text is written into the buffer before PackMissionLogData overwrites it.
-    if (SinglePlayer() && !G_StoryStarHistory.empty())
+    if (SinglePlayer() && !StoryStarHistory().empty())
     {
-        std::list<FmtStr>::reverse_iterator Back = G_StoryStarHistory.rbegin();
-        for (; Back != G_StoryStarHistory.rend(); ++Back)
+        std::list<FmtStr>::reverse_iterator Back = StoryStarHistory().rbegin();
+        for (; Back != StoryStarHistory().rend(); ++Back)
         {
             FmtStr const* const Entry = &*Back;
             FormatFmtStrMadLib(Entry, G_NnTextScratchB, G_NnTextScratchCapacity, true);
@@ -334,16 +346,16 @@ void StoryStarPruneHistory()
 
     // 0x004ba20b..0x004ba26f: the banner goes unless it shows the rank-up. The front read is
     // guarded by the size test (the `&front + 8` null test at 0x004ba229 is dead).
-    if (G_MissionObjectiveWindow != nullptr && G_StoryStarPending.size() != 0 &&
-        G_StoryStarPending.front().MadLibId != kIdsRankUp)
+    if (G_MissionObjectiveWindow != nullptr && StoryStarPending().size() != 0 &&
+        StoryStarPending().front().MadLibId != kIdsRankUp)
     {
         Win3DReparent(G_MissionObjectiveWindow, nullptr);
         Win3DDeleteTree(G_MissionObjectiveWindow);
     }
 
     // 0x004ba271..0x004ba296: the pending list emptied node by node (whatever DAT_0066d35a).
-    while (G_StoryStarPending.begin() != G_StoryStarPending.end())
-        G_StoryStarPending.erase(G_StoryStarPending.begin()); // FUN_004bd4b0
+    while (StoryStarPending().begin() != StoryStarPending().end())
+        StoryStarPending().erase(StoryStarPending().begin()); // FUN_004bd4b0
 }
 
 void StoryStarAddHistory(FmtStr const* Text)
@@ -353,15 +365,15 @@ void StoryStarAddHistory(FmtStr const* Text)
         return;
 
     // 0x004ba2af..0x004ba2da: a deferred 0x549c entry at the front is replaced.
-    if (G_StoryStarHistory.size() != 0 && G_StoryStarHistory.front().MadLibId == kIdsDeferredObjective)
-        G_StoryStarHistory.erase(G_StoryStarHistory.begin()); // FUN_004bd4b0
+    if (StoryStarHistory().size() != 0 && StoryStarHistory().front().MadLibId == kIdsDeferredObjective)
+        StoryStarHistory().erase(StoryStarHistory().begin()); // FUN_004bd4b0
 
     // 0x004ba2df..0x004ba322: the newest entry that is not a log line ('*').
     FmtStr const* Newest = nullptr;
-    if (G_StoryStarHistory.size() != 0)
+    if (StoryStarHistory().size() != 0)
     {
-        for (std::list<FmtStr>::iterator It = G_StoryStarHistory.begin();
-             It != G_StoryStarHistory.end(); ++It)
+        for (std::list<FmtStr>::iterator It = StoryStarHistory().begin();
+             It != StoryStarHistory().end(); ++It)
         {
             FormatFmtStrMadLib(&*It, G_NnTextScratchA, G_NnTextScratchCapacity, true);
             if (G_NnTextScratchA[0] != L'*')
@@ -373,8 +385,8 @@ void StoryStarAddHistory(FmtStr const* Text)
     }
 
     // 0x004ba324..0x004ba367: a copy in front (FUN_004bd5a0 node + FUN_004bd5d0), ids resolved.
-    G_StoryStarHistory.push_front(*Text);
-    FmtStr* const Added = &G_StoryStarHistory.front();
+    StoryStarHistory().push_front(*Text);
+    FmtStr* const Added = &StoryStarHistory().front();
     StoryStarResolveIds(Added);
 
     // 0x004ba36a..0x004ba3e4: the same text as that entry is dropped again, unsent.
@@ -384,7 +396,7 @@ void StoryStarAddHistory(FmtStr const* Text)
         FormatFmtStrMadLib(Newest, G_NnTextScratchA, G_NnTextScratchCapacity, true);
         if (wcscmp(G_NnTextScratchB, G_NnTextScratchA) == 0)
         {
-            G_StoryStarHistory.pop_front();
+            StoryStarHistory().pop_front();
             return;
         }
     }
@@ -397,14 +409,14 @@ void StoryStarAddHistory(FmtStr const* Text)
 void StoryStarLoadHistory(unsigned char* Data, int Size)
 {
     // FUN_004ba430 (cdecl). 0x004ba44b..0x004ba46d: the history emptied.
-    while (G_StoryStarHistory.begin() != G_StoryStarHistory.end())
-        G_StoryStarHistory.erase(G_StoryStarHistory.begin()); // FUN_004bd4b0
+    while (StoryStarHistory().begin() != StoryStarHistory().end())
+        StoryStarHistory().erase(StoryStarHistory().begin()); // FUN_004bd4b0
 
     // 0x004ba46f..0x004ba49e: unless DAT_0066d35a, the pending list too.
     if (G_bNnStoryStarKeepPending == 0)
     {
-        while (G_StoryStarPending.begin() != G_StoryStarPending.end())
-            G_StoryStarPending.erase(G_StoryStarPending.begin());
+        while (StoryStarPending().begin() != StoryStarPending().end())
+            StoryStarPending().erase(StoryStarPending().begin());
         G_bStoryStarHasLastObjective = 0;
     }
 
@@ -420,7 +432,7 @@ void StoryStarLoadHistory(unsigned char* Data, int Size)
     {
         FmtStr Record;
         ExtractMissionLogData(&Record, Cursor, Remaining);
-        G_StoryStarHistory.push_back(Record);
+        StoryStarHistory().push_back(Record);
         --Count;
     } while (Count != 0);
 }
@@ -516,7 +528,7 @@ void StoryStarTick()
 
     // 0x004bc9ce..0x004bc9fe: nothing to show -- the idle time runs (FADD in the FPU, stored as
     // float).
-    if (G_StoryStarPending.size() == 0 && G_StoryStarRankUp == 0)
+    if (StoryStarPending().size() == 0 && G_StoryStarRankUp == 0)
     {
         G_StoryStarIdleTime =
             static_cast<float>(GetClientFrameTimeCapped() + static_cast<double>(G_StoryStarIdleTime));
@@ -555,8 +567,8 @@ void StoryStarTick()
         RankUp.append_int(static_cast<unsigned>(G_StoryStarRankUp));
         RankUp.end_mad_lib();
         G_StoryStarRankUp = 0;
-        G_StoryStarPending.push_front(RankUp);
-        StoryStarResolveIds(&G_StoryStarPending.front());
+        StoryStarPending().push_front(RankUp);
+        StoryStarResolveIds(&StoryStarPending().front());
         PlayOrRewindUiSoundSlot(0x27);
     }
 
@@ -595,7 +607,7 @@ MissionObjectiveWindow::~MissionObjectiveWindow()
     // FUN_004bb1e0: DAT_00672400 = 0; with nothing more pending the log icon flies into the
     // mission-log button (unless it already does); then FUN_0059fa50 as the base dtor.
     G_MissionObjectiveWindow = nullptr;
-    if (G_StoryStarPending.size() == 0 && Win3DFindByName("MissionLogMoveToNNWindow") == nullptr)
+    if (StoryStarPending().size() == 0 && Win3DFindByName("MissionLogMoveToNNWindow") == nullptr)
     {
         WinFactoryCreate("MissionLogMoveToNNWindow", "MissionLogMoveToNNWindow", nullptr, nullptr);
     }
@@ -622,7 +634,7 @@ bool MissionObjectiveWindow::Create(Win3D* NewParent, void* Data)
     // 0x004bb2d8..0x004bb2f5: the banner sound, unless it announces a rank-up. The only maker
     // (FUN_004bc990) creates it with the pending list non-empty; the `&front + 8` null test at
     // 0x004bb2e3 is dead.
-    if (G_StoryStarPending.front().MadLibId != kIdsRankUp)
+    if (StoryStarPending().front().MadLibId != kIdsRankUp)
         PlayOrRewindUiSoundSlot(0xf);
 
     // 0x004bb2f8..0x004bb32d: after more than half a second idle the log icon flies back out
@@ -652,7 +664,7 @@ void MissionObjectiveWindow::Update()
             if (bFadingIn != 0)
                 return;
             if (bInterrupted == 0)
-                G_StoryStarPending.pop_front();
+                StoryStarPending().pop_front();
             Win3DDeleteTree(this);
             return;
         }
@@ -695,7 +707,7 @@ void MissionObjectiveWindow::Update()
     }
 
     // 0x004bb563..0x004bb670: the alpha of DAT_00679bb0 (its top byte) scaled by the phase.
-    unsigned long Colour = G_NnPaletteArgb_679bb0;
+    uint32_t Colour = static_cast<uint32_t>(G_NnPaletteArgb_679bb0);
     unsigned char Bytes[4];
     memcpy(Bytes, &Colour, sizeof(Bytes));
     unsigned char const BaseAlpha = Bytes[3];
@@ -721,7 +733,7 @@ void MissionObjectiveWindow::Update()
         if (Elapsed > 1.0f)
         {
             if (bInterrupted == 0)
-                G_StoryStarPending.pop_front();
+                StoryStarPending().pop_front();
             Win3DDeleteTree(this);
             return;
         }
@@ -751,14 +763,14 @@ void MissionObjectiveWindow::Draw()
 void MissionObjectiveWindow::ShowFrontObjective()
 {
     // FUN_004bb6b0 (thiscall). 0x004bb6b0..0x004bb6ba: nothing pending, nothing.
-    if (G_StoryStarPending.size() == 0)
+    if (StoryStarPending().size() == 0)
         return;
 
     // 0x004bb6c0..0x004bb6e1: the front objective is remembered unless it is ids 0x762.
-    FmtStr const* const Front = &G_StoryStarPending.front();
+    FmtStr const* const Front = &StoryStarPending().front();
     if (Front->MadLibId != kIdsNoLastObjective)
     {
-        G_StoryStarLastObjective = *Front;
+        StoryStarLastObjective() = *Front;
         G_bStoryStarHasLastObjective = 1;
     }
 
@@ -1136,8 +1148,8 @@ void NeuroNetStoryStar::RebuildHistoryText()
 
     // 0x004bc35b..0x004bc37c: the count shown is remembered; an empty history reads ids 0x40f
     // (FUN_0057da40, nothing stripped).
-    HistoryShownCount = static_cast<int>(G_StoryStarHistory.size());
-    if (G_StoryStarHistory.size() == 0)
+    HistoryShownCount = static_cast<int>(StoryStarHistory().size());
+    if (StoryStarHistory().size() == 0)
     {
         LoadIdsIntoRdl(0x40f, Rdl);
     }
@@ -1145,8 +1157,8 @@ void NeuroNetStoryStar::RebuildHistoryText()
     {
         bool bAnyShown = false;       // [ESP+0xe]
         bool bCurrentFound = false;   // [ESP+0xf]
-        for (std::list<FmtStr>::iterator It = G_StoryStarHistory.begin();
-             It != G_StoryStarHistory.end(); ++It)
+        for (std::list<FmtStr>::iterator It = StoryStarHistory().begin();
+             It != StoryStarHistory().end(); ++It)
         {
             // 0x004bc3a0..0x004bc3c5: the entry formatted with 'M' values into DAT_0066fc60.
             FmtStr* const Entry = &*It;
@@ -1314,7 +1326,7 @@ void NeuroNetStoryStar::Update()
     // FUN_004bc970: the base update (FUN_005a17b0), then a rebuild when the history changed
     // size (tail JMP FUN_004bc2a0).
     Win3D::Update();
-    if (HistoryShownCount != static_cast<int>(G_StoryStarHistory.size()))
+    if (HistoryShownCount != static_cast<int>(StoryStarHistory().size()))
         RebuildHistoryText();
 }
 

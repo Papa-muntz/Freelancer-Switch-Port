@@ -3137,34 +3137,16 @@ namespace Archetype
             return false;
         }
 
-        // FUN_0040a0e0 (also CliSolar's slot 4): FUN_00407050's body inlined, then the dwords at
-        // +0x54 and +0x58 copied when they differ (0040a174..0040a187).
-        void CliRedefineTwoDwords(FCliObj* This, ICliObj* Donor)
-        {
-            unsigned* Dst = reinterpret_cast<unsigned*>(reinterpret_cast<char*>(This) + 0x54);
-            unsigned const* Src =
-                reinterpret_cast<unsigned const*>(reinterpret_cast<char const*>(Donor) + 0x54);
-            if (Src[0] != Dst[0])
-                Dst[0] = Src[0];
-            if (Src[1] != Dst[1])
-                Dst[1] = Src[1];
-        }
-
-        // FUN_00409bd0 (slot 4 of CliEQShieldGenerator and CliEQRepairDroid): FUN_00407050's body
-        // inlined, then 00409c64..00409c6c: the dword at +0x54 copied when it differs.
-        void CliRedefineFirstDword(FCliObj* This, ICliObj* Donor)
-        {
-            unsigned* Dst = reinterpret_cast<unsigned*>(reinterpret_cast<char*>(This) + 0x54);
-            unsigned const* Src =
-                reinterpret_cast<unsigned const*>(reinterpret_cast<char const*>(Donor) + 0x54);
-            if (Src[0] != Dst[0])
-                Dst[0] = Src[0];
-        }
-
         void FCliEQThruster::Redefine(ICliObj* Donor)
         {
             FCliObj::Redefine(Donor);
-            CliRedefineTwoDwords(this, Donor);
+            if (Donor == nullptr)
+                return;
+            FCliEQThruster const* Src = static_cast<FCliEQThruster const*>(Donor);
+            if (Src->Particles.Id != Particles.Id)
+                Particles.Id = Src->Particles.Id;
+            if (Src->HpParticles.Value != HpParticles.Value)
+                HpParticles.Value = Src->HpParticles.Value;
         }
 
         // CliSolar's vtable 005c7908 slot 4 is the same FUN_0040a0e0: open_sound (+0x54) and
@@ -3172,7 +3154,13 @@ namespace Archetype
         void FCliSolar::Redefine(ICliObj* Donor)
         {
             FCliObj::Redefine(Donor);
-            CliRedefineTwoDwords(this, Donor);
+            if (Donor == nullptr)
+                return;
+            FCliSolar const* Src = static_cast<FCliSolar const*>(Donor);
+            if (Src->Id54.Id != Id54.Id)
+                Id54.Id = Src->Id54.Id;
+            if (Src->Id58.Id != Id58.Id)
+                Id58.Id = Src->Id58.Id;
         }
 
         // FUN_0040a190: __RTDynamicCast to CliEQThruster (no null test), RefCount saved,
@@ -3711,7 +3699,11 @@ namespace Archetype
         void FCliRepairDroid::Redefine(ICliObj* Donor)
         {
             FCliObj::Redefine(Donor);
-            CliRedefineFirstDword(this, Donor);
+            if (Donor == nullptr)
+                return;
+            FCliRepairDroid const* Src = static_cast<FCliRepairDroid const*>(Donor);
+            if (Src->ActiveEffect.Id != ActiveEffect.Id)
+                ActiveEffect.Id = Src->ActiveEffect.Id;
         }
 
         // FUN_0040c860: __RTDynamicCast to CliEQRepairDroid (no null test), RefCount saved,
@@ -3807,7 +3799,11 @@ namespace Archetype
         void FCliShieldGenerator::Redefine(ICliObj* Donor)
         {
             FCliObj::Redefine(Donor);
-            CliRedefineFirstDword(this, Donor);
+            if (Donor == nullptr)
+                return;
+            FCliShieldGenerator const* Src = static_cast<FCliShieldGenerator const*>(Donor);
+            if (Src->CollapseParticle.Id != CollapseParticle.Id)
+                CollapseParticle.Id = Src->CollapseParticle.Id;
         }
 
         // LAB_00409c80: __RTDynamicCast to CliEQShieldGenerator (no null test), RefCount saved;

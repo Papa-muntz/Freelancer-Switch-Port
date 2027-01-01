@@ -175,7 +175,7 @@ static void PushInvokeArg(FLuaTaggedValue* Rec)
     {
         if ((Tag & 0xfff) == 4)
             Number = (double)(Rec->Payload.LongLong);
-        else if ((char)(Tag >> 8) < 0)
+        else if ((signed char)(Tag >> 8) < 0)
             Number = (double)(Rec->Payload.Int);
         else
             Number = (double)(Rec->Payload.UInt);

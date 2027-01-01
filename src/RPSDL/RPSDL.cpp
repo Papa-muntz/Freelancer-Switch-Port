@@ -603,13 +603,78 @@ bool FRPSDL::InitGlResources() {
         "uniform sampler2D uTex;\n"
         "uniform float uAlphaTest;\n"
         "uniform float uAlphaRef;\n"
+        "uniform int uAlphaFunc;\n"
+        "uniform int uColorOp;\n"
+        "uniform int uColorArg1;\n"
+        "uniform int uColorArg2;\n"
+        "uniform int uAlphaOp;\n"
+        "uniform int uAlphaArg1;\n"
+        "uniform int uAlphaArg2;\n"
+        "uniform vec4 uTextureFactor;\n"
         "uniform float uFogEnable;\n"
         "uniform vec3 uFogColor;\n"
         "uniform float uFogStart;\n"
         "uniform float uFogEnd;\n"
+        "vec4 evalStageArg(int arg, vec4 tex, vec4 diff, vec4 tfac) {\n"
+        "    bool alphaRep = false;\n"
+        "    bool comp = false;\n"
+        "    int a = arg;\n"
+        "    if (a >= 32) { alphaRep = true; a -= 32; }\n"
+        "    if (a >= 16) { comp = true; a -= 16; }\n"
+        "    vec4 v = diff;\n"
+        "    if (a == 2) v = tex;\n"
+        "    else if (a == 3) v = tfac;\n"
+        "    if (comp) v = vec4(1.0) - v;\n"
+        "    if (alphaRep) v = vec4(v.a);\n"
+        "    return v;\n"
+        "}\n"
+        "vec3 evalColorOp(int op, vec3 a1, vec3 a2, float texA, float diffA, float facA) {\n"
+        "    if (op == 1) return a2;\n"
+        "    if (op == 2) return a1;\n"
+        "    if (op == 3) return a2;\n"
+        "    if (op == 5) return clamp(a1 * a2 * 2.0, 0.0, 1.0);\n"
+        "    if (op == 6) return clamp(a1 * a2 * 4.0, 0.0, 1.0);\n"
+        "    if (op == 7) return clamp(a1 + a2, 0.0, 1.0);\n"
+        "    if (op == 8) return clamp(a1 + a2 - vec3(0.5), 0.0, 1.0);\n"
+        "    if (op == 10) return clamp(a1 - a2, 0.0, 1.0);\n"
+        "    if (op == 12) return mix(a2, a1, diffA);\n"
+        "    if (op == 13) return mix(a2, a1, texA);\n"
+        "    if (op == 14) return mix(a2, a1, facA);\n"
+        "    return a1 * a2;\n"
+        "}\n"
+        "float evalAlphaOp(int op, float a1, float a2, float texA, float diffA, float facA) {\n"
+        "    if (op == 1) return a2;\n"
+        "    if (op == 2) return a1;\n"
+        "    if (op == 3) return a2;\n"
+        "    if (op == 5) return clamp(a1 * a2 * 2.0, 0.0, 1.0);\n"
+        "    if (op == 6) return clamp(a1 * a2 * 4.0, 0.0, 1.0);\n"
+        "    if (op == 7) return clamp(a1 + a2, 0.0, 1.0);\n"
+        "    if (op == 8) return clamp(a1 + a2 - 0.5, 0.0, 1.0);\n"
+        "    if (op == 10) return clamp(a1 - a2, 0.0, 1.0);\n"
+        "    if (op == 12) return mix(a2, a1, diffA);\n"
+        "    if (op == 13) return mix(a2, a1, texA);\n"
+        "    if (op == 14) return mix(a2, a1, facA);\n"
+        "    return a1 * a2;\n"
+        "}\n"
         "void main() {\n"
-        "    vec4 col = texture2D(uTex, vUv) * vColor;\n"
-        "    if (uAlphaTest > 0.5 && col.a < uAlphaRef) discard;\n"
+        "    vec4 tex = texture2D(uTex, vUv);\n"
+        "    vec4 c1 = evalStageArg(uColorArg1, tex, vColor, uTextureFactor);\n"
+        "    vec4 c2 = evalStageArg(uColorArg2, tex, vColor, uTextureFactor);\n"
+        "    vec4 a1 = evalStageArg(uAlphaArg1, tex, vColor, uTextureFactor);\n"
+        "    vec4 a2 = evalStageArg(uAlphaArg2, tex, vColor, uTextureFactor);\n"
+        "    vec4 col = vec4(evalColorOp(uColorOp, c1.rgb, c2.rgb, tex.a, vColor.a, uTextureFactor.a),\n"
+        "                    evalAlphaOp(uAlphaOp, a1.a, a2.a, tex.a, vColor.a, uTextureFactor.a));\n"
+        "    if (uAlphaTest > 0.5) {\n"
+        "        bool pass = true;\n"
+        "        if (uAlphaFunc == 1) pass = false;\n"
+        "        else if (uAlphaFunc == 2) pass = (col.a < uAlphaRef);\n"
+        "        else if (uAlphaFunc == 3) pass = (abs(col.a - uAlphaRef) < 0.002);\n"
+        "        else if (uAlphaFunc == 4) pass = (col.a <= uAlphaRef);\n"
+        "        else if (uAlphaFunc == 5) pass = (col.a > uAlphaRef);\n"
+        "        else if (uAlphaFunc == 6) pass = (abs(col.a - uAlphaRef) >= 0.002);\n"
+        "        else if (uAlphaFunc == 7) pass = (col.a >= uAlphaRef);\n"
+        "        if (!pass) discard;\n"
+        "    }\n"
         "    if (uFogEnable > 0.5) {\n"
         "        float f = clamp((uFogEnd - vFogDepth) / max(uFogEnd - uFogStart, 0.001), 0.0, 1.0);\n"
         "        col.rgb = mix(uFogColor, col.rgb, f);\n"
@@ -653,6 +718,14 @@ bool FRPSDL::InitGlResources() {
     uDiffuseLoc_ = glGetUniformLocation(prog, "uDiffuse");
     uAlphaTestLoc_ = glGetUniformLocation(prog, "uAlphaTest");
     uAlphaRefLoc_ = glGetUniformLocation(prog, "uAlphaRef");
+    uAlphaFuncLoc_ = glGetUniformLocation(prog, "uAlphaFunc");
+    uColorOpLoc_ = glGetUniformLocation(prog, "uColorOp");
+    uColorArg1Loc_ = glGetUniformLocation(prog, "uColorArg1");
+    uColorArg2Loc_ = glGetUniformLocation(prog, "uColorArg2");
+    uAlphaOpLoc_ = glGetUniformLocation(prog, "uAlphaOp");
+    uAlphaArg1Loc_ = glGetUniformLocation(prog, "uAlphaArg1");
+    uAlphaArg2Loc_ = glGetUniformLocation(prog, "uAlphaArg2");
+    uTextureFactorLoc_ = glGetUniformLocation(prog, "uTextureFactor");
     uFogEnableLoc_ = glGetUniformLocation(prog, "uFogEnable");
     uFogColorLoc_ = glGetUniformLocation(prog, "uFogColor");
     uFogStartLoc_ = glGetUniformLocation(prog, "uFogStart");
@@ -879,7 +952,6 @@ GENRESULT DACOM_API FRPSDL::DestroyGpuResources() {
 }
 
 GENRESULT DACOM_API FRPSDL::ClearBuffers(unsigned long Flags, const void* Rects) {
-    (void)Rects;
 #if defined(RPSDL_HAVE_OPENGL)
     if (glContext_) {
         GLbitfield mask = 0;
@@ -893,8 +965,21 @@ GENRESULT DACOM_API FRPSDL::ClearBuffers(unsigned long Flags, const void* Rects)
             mask = GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT;
             glDepthMask(GL_TRUE);
         }
+        const bool useScissor = (Rects != nullptr);
+        if (useScissor) {
+            const int* r = static_cast<const int*>(Rects);
+            const int x = r[0];
+            const int y = r[1];
+            const int w = r[2] - r[0] + 1;
+            const int h = r[3] - r[1] + 1;
+            glEnable(GL_SCISSOR_TEST);
+            glScissor(x, winH_ - (y + (h > 0 ? h : 0)), w > 0 ? w : 0, h > 0 ? h : 0);
+        }
         glClearColor(clearColor_[0], clearColor_[1], clearColor_[2], clearColor_[3]);
         glClear(mask);
+        if (useScissor) {
+            glDisable(GL_SCISSOR_TEST);
+        }
         auto it = renderStates_.find(D3DRS_ZWRITEENABLE);
         if (it != renderStates_.end()) {
             glDepthMask(it->second ? GL_TRUE : GL_FALSE);
@@ -902,6 +987,7 @@ GENRESULT DACOM_API FRPSDL::ClearBuffers(unsigned long Flags, const void* Rects)
     }
 #else
     (void)Flags;
+    (void)Rects;
 #endif
     return GR_OK;
 }
@@ -1365,10 +1451,18 @@ void FRPSDL::ApplyGlRenderStates() {
             case 8:  return GL_ONE_MINUS_DST_ALPHA;
             case 9:  return GL_DST_COLOR;
             case 10: return GL_ONE_MINUS_DST_COLOR;
+            case 11: return GL_SRC_ALPHA_SATURATE;
             default: return fallback;
             }
         };
         glEnable(GL_BLEND);
+        GLenum blendEq = GL_FUNC_ADD;
+        switch (getRs(171u /*D3DRS_BLENDOP*/, 1u)) {
+        case 2: blendEq = GL_FUNC_SUBTRACT; break;
+        case 3: blendEq = GL_FUNC_REVERSE_SUBTRACT; break;
+        default: blendEq = GL_FUNC_ADD; break;
+        }
+        glBlendEquation(blendEq);
         glBlendFunc(mapBlend(getRs(D3DRS_SRCBLEND, 5), GL_SRC_ALPHA),
                     mapBlend(getRs(D3DRS_DESTBLEND, 6), GL_ONE_MINUS_SRC_ALPHA));
     } else {
@@ -1602,6 +1696,9 @@ void FRPSDL::DrawGl(D3DPRIMITIVETYPE type,
             const float ref = static_cast<float>(getRsDraw(D3DRS_ALPHAREF, 0) & 0xFFu) / 255.0f;
             glUniform1f(uAlphaRefLoc_, ref);
         }
+        if (uAlphaFuncLoc_ >= 0) {
+            glUniform1i(uAlphaFuncLoc_, static_cast<int>(getRsDraw(25u /*D3DRS_ALPHAFUNC*/, 7u)));
+        }
     }
     if (uFogEnableLoc_ >= 0) {
         const bool fogOn = (getRsDraw(D3DRS_FOGENABLE, 0) != 0);
@@ -1637,10 +1734,22 @@ void FRPSDL::DrawGl(D3DPRIMITIVETYPE type,
         glUniformMatrix4fv(uTexTransformLoc_, 1, GL_FALSE, tt);
     }
 
+    auto getTss0 = [&](unsigned int state, unsigned int defVal) -> unsigned int {
+        auto it = texStageStates_[0].find(state);
+        return (it != texStageStates_[0].end()) ? it->second : defVal;
+    };
+    const unsigned int texCount = (fvf & kFvfTexMask) >> 8;
+    const unsigned int rawColorOp = getTss0(1u /*D3DTSS_COLOROP*/, 4u /*MODULATE*/);
+    const unsigned int rawColorArg1 = getTss0(2u /*D3DTSS_COLORARG1*/, 2u /*TEXTURE*/) & 0x3Fu;
+    const unsigned int rawColorArg2 = getTss0(3u /*D3DTSS_COLORARG2*/, 1u /*CURRENT*/) & 0x3Fu;
+    const unsigned int rawAlphaOp = getTss0(4u /*D3DTSS_ALPHAOP*/, 2u /*SELECTARG1*/);
+    const unsigned int rawAlphaArg1 = getTss0(5u /*D3DTSS_ALPHAARG1*/, 2u /*TEXTURE*/) & 0x3Fu;
+    const unsigned int rawAlphaArg2 = getTss0(6u /*D3DTSS_ALPHAARG2*/, 1u /*CURRENT*/) & 0x3Fu;
+    const bool stage0Disabled = (rawColorOp == 1u /*D3DTOP_DISABLE*/);
+    const bool hasStage0Tex = (!stage0Disabled && texCount > 0 && stageTextures_[0] != nullptr);
+
     GLuint texId = whiteTex_;
-    auto tss0Op = texStageStates_[0].find(1u); // D3DTSS_COLOROP (1 == D3DTOP_DISABLE)
-    const bool stage0Disabled = (tss0Op != texStageStates_[0].end() && tss0Op->second == 1u);
-    if (!stage0Disabled && stageTextures_[0]) {
+    if (hasStage0Tex) {
         auto tit = textures_.find(stageTextures_[0]);
         if (tit != textures_.end()) {
             FTextureObj* t = tit->second;
@@ -1676,6 +1785,33 @@ void FRPSDL::DrawGl(D3DPRIMITIVETYPE type,
             }
             texId = t->glTex;
         }
+    }
+    const bool boundRealTex = (texId != whiteTex_);
+    unsigned int effColorOp = rawColorOp;
+    unsigned int effColorArg1 = rawColorArg1;
+    unsigned int effAlphaOp = rawAlphaOp;
+    unsigned int effAlphaArg1 = rawAlphaArg1;
+    if (!boundRealTex) {
+        if (effColorOp == 2u /*SELECTARG1*/ && (effColorArg1 & 0x0Fu) == 2u /*TEXTURE*/) {
+            effColorArg1 = (effColorArg1 & 0x30u) | 0u /*DIFFUSE*/;
+        }
+        if (effAlphaOp == 2u /*SELECTARG1*/ && (effAlphaArg1 & 0x0Fu) == 2u /*TEXTURE*/) {
+            effAlphaArg1 = (effAlphaArg1 & 0x30u) | 0u /*DIFFUSE*/;
+        }
+    }
+    if (uColorOpLoc_ >= 0) glUniform1i(uColorOpLoc_, static_cast<int>(effColorOp));
+    if (uColorArg1Loc_ >= 0) glUniform1i(uColorArg1Loc_, static_cast<int>(effColorArg1));
+    if (uColorArg2Loc_ >= 0) glUniform1i(uColorArg2Loc_, static_cast<int>(rawColorArg2));
+    if (uAlphaOpLoc_ >= 0) glUniform1i(uAlphaOpLoc_, static_cast<int>(effAlphaOp));
+    if (uAlphaArg1Loc_ >= 0) glUniform1i(uAlphaArg1Loc_, static_cast<int>(effAlphaArg1));
+    if (uAlphaArg2Loc_ >= 0) glUniform1i(uAlphaArg2Loc_, static_cast<int>(rawAlphaArg2));
+    if (uTextureFactorLoc_ >= 0) {
+        const uint32_t tf = getRsDraw(60u /*D3DRS_TEXTUREFACTOR*/, 0xFFFFFFFFu);
+        glUniform4f(uTextureFactorLoc_,
+                    static_cast<float>((tf >> 16) & 0xFFu) / 255.0f,
+                    static_cast<float>((tf >> 8) & 0xFFu) / 255.0f,
+                    static_cast<float>(tf & 0xFFu) / 255.0f,
+                    static_cast<float>((tf >> 24) & 0xFFu) / 255.0f);
     }
     glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D, texId);

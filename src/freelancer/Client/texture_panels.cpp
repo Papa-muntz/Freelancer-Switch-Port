@@ -98,7 +98,7 @@ namespace
         int Bytes = 0;
         if ((FvfLow & 0x40) != 0)
             Bytes = 4;
-        if (static_cast<char>(FvfLow) < 0)
+        if (static_cast<signed char>(FvfLow) < 0)
             Bytes += 4;
         return Bytes;
     }

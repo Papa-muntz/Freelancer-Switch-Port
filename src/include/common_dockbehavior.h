@@ -649,12 +649,6 @@ private:
     // (RunCollisionProbe, an always-true stub for FUN_062e53e0, is gone 2026-10-08: its one
     // call site, Update case 9 at .text:062c4edd, now calls IsPointOutsideHeadingCone.)
 
-    // Raw-offset reach for the two spans inside this class that retail addresses but
-    // whose width it never proves -- Opaque3a8 (+0x3a8), Opaque40c's +0x40c and
-    // +0x430. Retail only ever takes their address, so no typed member is declared;
-    // see each field's own comment. Keeping the reach in one named helper makes the
-    // remaining raw offsets greppable.
-    void* RawAt(unsigned Offset) { return reinterpret_cast<unsigned char*>(this) + Offset; }
     // ---- Not-yet-identified sub-object constructors (FULLPORT-DEFERRED). ----
     // SubObjectA/B (FUN_062d4e60/FUN_062d6750) are IDENTIFIED as real
     // MoveIdea/FaceIdea (see the field declarations below) -- their real

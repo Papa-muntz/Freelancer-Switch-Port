@@ -36,7 +36,11 @@ float const kPangramWidthScale = 0.00125f;
 // DAT_0061651c / DAT_00616520 -- the font list (std::list<FontImp>, node 0x178 = links + 0x170).
 // Built by the XC thunk LAB_004163e0 (head node, size 0), torn down by its atexit thunk
 // LAB_00416420, which runs FUN_00416490 on every node left.
-std::list<FontImp> G_FontList;
+static std::list<FontImp>& FontList()
+{
+    static std::list<FontImp> List;
+    return List;
+}
 
 // DAT_006105b4 -- "measure the whole string in one call" (PE init 1). The first MeasureString
 // settles it from the OS version: set when dwMajorVersion > 4, cleared when GetVersionExA fails.
@@ -642,10 +646,10 @@ int LoadFonts(char const* Path, IFileSystem* Filesys)
             // (FUN_00418bc0 / FUN_00418cd0), then the stack temporary destroyed.
             {
                 FontImp Temp;
-                G_FontList.insert(G_FontList.end(), Temp);
+                FontList().insert(FontList().end(), Temp);
             }
             // 00417a0f..00417a22: the new last node gets the nickname.
-            FontImp* const Imp = &G_FontList.back();
+            FontImp* const Imp = &FontList().back();
             Imp->SetName(Nickname.Data);
             // 00417a27: retail's own test of the node pointer (never null).
             if (Imp != nullptr)
@@ -675,7 +679,7 @@ int LoadFonts(char const* Path, IFileSystem* Filesys)
 IFont* FindMenuFontImp(char const* Nickname)
 {
     // FUN_004177b0: first list entry whose GetName() (vtable +0x04) matches, DACOM stricmp.
-    for (std::list<FontImp>::iterator It = G_FontList.begin(); It != G_FontList.end(); ++It)
+    for (std::list<FontImp>::iterator It = FontList().begin(); It != FontList().end(); ++It)
     {
         if (_stricmp(It->GetName(), Nickname) == 0)
         {
@@ -691,10 +695,10 @@ void FontShutdown()
     // 004174a0..004174e6: free the DIB block, put the old bitmap back, delete bitmap and DC.
     FontAtlasReleaseScratch();
     // 004174ec..00417543: erase every font (FUN_00418fa0 -> FUN_00416490, node freed).
-    std::list<FontImp>::iterator It = G_FontList.begin();
-    while (It != G_FontList.end())
+    std::list<FontImp>::iterator It = FontList().begin();
+    while (It != FontList().end())
     {
-        It = G_FontList.erase(It);
+        It = FontList().erase(It);
     }
     // 00417545..004175c0: destroy every pooled atlas page.
     FontAtlasReleasePagePool();

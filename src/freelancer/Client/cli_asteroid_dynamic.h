@@ -70,6 +70,9 @@ public:
     float Alpha;             // +0xb0  FUN_00525c80's fade, the draw's material alpha
     ID_String Nickname;      // +0xb4  slot 90: the archetype's nickname
     void* Companion[4];      // +0xb8  effect companion {arch, ISoundSource*, particle, light}
+#ifdef FL_PORT
+    FCliDynamicAsteroid* OwnerPtr = nullptr; // LP64-safe storage (never alias 8B ptr over 1B bWatchListed)
+#endif
 };
 #ifndef FL_PORT
 static_assert(offsetof(FCliDynamicAsteroidGameobj, bActive) == 0xac, "DynamicAsteroid +0xac");

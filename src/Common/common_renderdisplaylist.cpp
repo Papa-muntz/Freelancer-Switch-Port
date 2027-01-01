@@ -538,9 +538,11 @@ int __cdecl lex_compare(RenderDisplayList const& A, RenderDisplayList const& B, 
 // StyleCollection — static style registry.
 // ============================================================================
 
-// Retail .data:06401950, constructed by the static initializer at 0x0632a1d0 (map ctor, then
-// atexit(0x0632a200) which tears the tree down at unload).
-std::map<unsigned short, StyleCollection::Style> StyleCollection::mStyles;
+std::map<unsigned short, StyleCollection::Style>& StyleCollection::Styles()
+{
+    static std::map<unsigned short, Style> Instance;
+    return Instance;
+}
 
 namespace
 {
@@ -596,7 +598,7 @@ void __cdecl StyleCollection::set_style(unsigned short Id, const RenderDisplayLi
     // Retail reads Rdl's first node before the erase loop (.text:0632a40d-0632a41b); passing
     // the entry itself (set_style(Id, get_style(Id))) therefore walks freed nodes in retail.
     // The port reads it after the erase, so that case leaves the entry empty.
-    Style& Entry = mStyles[Id];
+    Style& Entry = Styles()[Id];
     EraseAllStyleNodes(Entry);
     FRdlListNode* const SrcSentinel = Rdl.NodeList;
     for (FRdlListNode* SrcCur = SrcSentinel->Next; SrcCur != SrcSentinel; SrcCur = SrcCur->Next)
@@ -609,7 +611,7 @@ void __cdecl StyleCollection::set_style(unsigned short Id, const RenderDisplayLi
 void __cdecl StyleCollection::set_style(unsigned short Id, const TextRenderAttributes& Attrs)
 {
     // RVA 0xCA4B0: FUN_0632a2f0(&mStyles[Id], Attrs).
-    ResetStyleToAttributes(mStyles[Id], Attrs);
+    ResetStyleToAttributes(Styles()[Id], Attrs);
 }
 
 RenderDisplayList& __cdecl StyleCollection::get_style(unsigned short Id)
@@ -618,8 +620,8 @@ RenderDisplayList& __cdecl StyleCollection::get_style(unsigned short Id)
     // end() or Id < its key (.text:0632a4e8-0632a4f9). A hit returns the entry (node + 0x10).
     // A miss inserts nothing and returns a function-local static empty RenderDisplayList
     // (.data:06401940, guard bit 0 of DAT_0640194c, destroyed at exit by LAB_0632a550).
-    std::map<unsigned short, Style>::iterator It = mStyles.find(Id);
-    if (It != mStyles.end())
+    std::map<unsigned short, Style>::iterator It = Styles().find(Id);
+    if (It != Styles().end())
     {
         return It->second;
     }

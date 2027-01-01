@@ -75,8 +75,8 @@ enum class EMessage : int
     LocationExit          = 0x2a, // IServerImpl::LocationExit 06d178da 06d17a88: {location, player} (Cnd_LocExit)
     LootSpawned           = 0x2b, // StarSystem create_loot 06d08d92: {loot, source object, good, count}
     MissionResponse       = 0x2c, // IServerImpl::MissionResponse 06d4579a; Content 06ea8ec2 06eb51dc: FMissionOfferAcceptMsg {offer id, kind, byte accepted, player} (Cnd_MsnResponse)
-    PhantomEnter          = 0x2d, // phantom pump 06cffe09: {object, phantom, system}
-    PhantomExit           = 0x2e, // phantom pump 06cffe59: {object, phantom, system}
+    PhantomEnter          = 0x2d, // phantom pump 06cffe09: FPhantomTouchEvent {object, phantom, system}
+    PhantomExit           = 0x2e, // phantom pump 06cffe59: FPhantomTouchEvent {object, phantom, system}
     PlayerManeuver        = 0x2f, // IServerImpl::SetManeuver (single player) 06cf15d1: {player, object, value} (Cnd_PlayerManeuver)
     PopUpDialog           = 0x30, // IServerImpl::PopUpDialog 06cf100a: {player, button} (Cnd_PopUpDialog)
     RequestBestPath       = 0x31, // IServerImpl::RequestBestPath 06cf0f88: 10 dwords

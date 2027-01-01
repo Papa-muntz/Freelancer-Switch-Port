@@ -184,9 +184,7 @@ namespace
     // [0 + 0x1b4], as it does here.
     unsigned ShipGroupId(CObject const* Ship)
     {
-        unsigned Value = 0;
-        memcpy(&Value, reinterpret_cast<unsigned char const*>(Ship) + 0x1b4, sizeof(Value));
-        return Value;
+        return Ship != nullptr ? static_cast<CShip const*>(Ship)->GroupId : 0u;
     }
 
     // The player ship through the inline chain (0x004d401a..0x004d403b, 0x004d02a4..,

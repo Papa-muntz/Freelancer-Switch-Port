@@ -595,9 +595,7 @@ namespace
     // same field between two player ships) -- CShip::GroupId, read by offset from a CObject.
     unsigned HudShipGroupId(CObject const* Ship)
     {
-        unsigned Value = 0;
-        memcpy(&Value, reinterpret_cast<unsigned char const*>(Ship) + 0x1b4, sizeof(Value));
-        return Value;
+        return Ship != nullptr ? static_cast<CShip const*>(Ship)->GroupId : 0u;
     }
 }
 

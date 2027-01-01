@@ -38,6 +38,14 @@ struct FStoryMissionCreateParms final : pub::Controller::CreateParms
     IStoryMissionEvents* StoryEvents;
 };
 
+// FUN_06ea6900 builds its CreateParms followed by GenericMission's INI path.
+struct FStoryOnLoadCreateParms final : pub::Controller::CreateParms
+{
+    unsigned int PlayerId;
+    IStoryMissionEvents* StoryEvents;
+    char GenericMissionPath[0x3c];
+};
+
 extern "C" IDLL* __cdecl CreateInstance(unsigned int ControllerId, char const* Name,
                                         void const* Parms);
 extern "C" void __cdecl DestroyInstance(IDLL* Instance);

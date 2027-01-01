@@ -326,17 +326,23 @@ void FCliDynamicAsteroidGameobj::Place(Vector const* Pos, float MaxVelocity,
 
 FCliDynamicAsteroid* FCliDynamicAsteroidGameobj::GetOwner() const
 {
+#ifdef FL_PORT
+    return OwnerPtr;
+#else
     FCliDynamicAsteroid* Owner = nullptr;
     std::memcpy(&Owner, &bWatchListed, sizeof(Owner));
     return Owner;
+#endif
 }
 
 void FCliDynamicAsteroidGameobj::SetOwner(FCliDynamicAsteroid* Owner)
 {
-#ifndef FL_PORT
+#ifdef FL_PORT
+    OwnerPtr = Owner;
+#else
     static_assert(sizeof(FCliDynamicAsteroid*) == 4, "the +0xa8 owner is one dword");
-#endif
     std::memcpy(&bWatchListed, &Owner, sizeof(Owner));
+#endif
 }
 
 // ===========================================================================

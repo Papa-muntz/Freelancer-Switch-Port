@@ -255,8 +255,6 @@ public:
 
 private:
     static void LoadFile(char const* Path);        // FUN_0052a7d0 (thiscall on the map)
-
-    static std::map<unsigned, ClientFuse*> Fuses;  // DAT_00675400
 };
 
 // One node of the host game object's burning-fuse list (FClientGameobj+0xc4, a VC6 std::list

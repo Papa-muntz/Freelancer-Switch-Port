@@ -46,7 +46,7 @@ unsigned int Watchable::unwatch()
     while (Node != nullptr)
     {
 #ifdef FL_PORT
-        if (reinterpret_cast<uintptr_t>(Node) < 0x100000000ULL)
+        if (reinterpret_cast<uintptr_t>(Node) < 0x10000ULL)
         {
             static bool s_logged = false;
             if (!s_logged)

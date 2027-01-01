@@ -70,9 +70,11 @@ namespace
     }
 }
 
-// ?m_FuseINIFiles@FuseDB@@1V?$list@U?$TString@$0BAE@@@...@std@@A (.data:063fc4c4; its
-// dynamic initializer at .text:062be350 allocates the list head and registers the dtor).
-std::list<TString<260>> FuseDB::m_FuseINIFiles;
+std::list<TString<260>>& FuseDB::GetFuseINIFiles()
+{
+    static std::list<TString<260>> Instance;
+    return Instance;
+}
 
 void __cdecl FuseDB::AddFuseINIFile(char const* Path)
 {
@@ -82,13 +84,13 @@ void __cdecl FuseDB::AddFuseINIFile(char const* Path)
     // FUN_0052a7a0, Server.dll FUN_06cfd4b0).
     TString<260> Stored;
     Stored = Path;
-    m_FuseINIFiles.push_back(Stored);
+    GetFuseINIFiles().push_back(Stored);
 }
 
 void __cdecl FuseDB::Shutdown()
 {
     // .text:062be310: unlinks and frees every path node, decrementing the size -- clear().
-    m_FuseINIFiles.clear();
+    GetFuseINIFiles().clear();
 }
 
 PetalInterfaceDatabase::PetalInterfaceDatabase()

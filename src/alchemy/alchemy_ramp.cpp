@@ -1909,7 +1909,7 @@ namespace AlchemyImpl
             return B->Value;
         const double Span = static_cast<double>(B->Time) - A->Time;
         const float U = static_cast<float>((static_cast<double>(Time) - A->Time) / Span);
-        unsigned long OutBits = 0;
+        uint32_t OutBits = 0;
         std::memcpy(&OutBits, &A->OutSlope, sizeof(OutBits));
         if (OutBits == 0xFFFFFFFFu)
             return A->Value;

@@ -5,6 +5,85 @@
 
 ---
 
+## Текущий прогресс (`v0.5.133`)
+
+- **Фикс ложного порога указателя `< 0x100000000ULL` в `Watchable` / `BaseWatcher` (`BUG-012`, `v0.5.133`):**
+  - `src/Common/common_watchable.cpp:49`, `src/Common/common_basewatcher.cpp:104`: порог снижен с `< 0x100000000ULL` до `< 0x10000ULL`. При ASLR-размещении кучи Switch ниже 4 ГБ (`0x65f14000`, `0x6db6aed0`) `Watchable::unwatch()` преждевременно прерывал отвязку, оставляя висячий `Node->Watched` и вызывая краш в `BaseWatcher::set` из `ScanList::add_in_range` (`FAR=0x3f80000000000008`).
+
+## Текущий прогресс (`v0.5.132`)
+
+- **Фикс сырых x86-смещений `DockBehavior` для стыковочных колец и станций (`v0.5.132`):**
+  - `src/Common/common_dockbehavior.cpp`, `src/include/common_dockbehavior.h`: в `DockBehavior::EnterState` заменены 3 обращения `RawAt(0x430)` на `std::memcpy(&SubObjectA.Offset4c, Opaque430, sizeof(SubObjectA.Offset4c))` и `RawAt(0x40c)` (`case 9`) на `Orient40c`; удалён неиспользуемый хелпер `RawAt()`. На LP64 сырые смещения `0x430`/`0x40c` попадали не в те поля и ломали заход/ориентацию при стыковке с кольцами планет и станциями.
+
+## Текущий прогресс (`v0.5.131`)
+
+- **Фикс потери стартовых диалогов миссий при выходе в космос (`v0.5.131`):**
+  - `src/freelancer/Client/hud_comm.cpp`: очистка `G_CommInboxPlayer.Count` / `G_CommInboxOther.Count` перенесена из `HUD_Receiver::Init()` в `HUD_Receiver::~HUD_Receiver()` под `#ifdef FL_PORT`. В синхронном SP-loopback `PlayerLaunch` отправляет `SpaceEnter` (и стартовые `Act_StartDialog` / `Act_SendComm`, например `w_tutorialsave` → `dlg_0440_0470`) **до** создания `HUD_Receiver` в `InitPlayerCockpitSlice()`, поэтому `Init()` затирал очередь сообщений и ломал переключение точек миссии (`com_0480` и далее).
+  - Удалены временные диагностические логи `[CommDbg]`.
+
+## Текущий прогресс (`v0.5.130`)
+
+- **Фикс краша `std::list::erase(begin())` на пустом `RecentHails` (`v0.5.130`):**
+  - `src/Content/Gcs.cpp`: в `FGcsDockHailHandler::HandleMessage` добавлена проверка `!RecentHails.empty()` перед `RecentHails.erase(RecentHails.begin())` (устранён краш в `std::__detail::_List_node_base::_M_unhook()`, `FAR=0x1001`, появившийся после фикса `AUD-006`). Заодно убрано усечение `&RecentHails.back()` в `Timer.Param2`.
+
+## Текущий прогресс (`v0.5.129`)
+
+- **Фикс краша при попадании в динамический астероид (`v0.5.129`):**
+  - `src/freelancer/Client/cli_asteroid_dynamic.h`, `cli_asteroid_dynamic.cpp`: в `FCliDynamicAsteroidGameobj::GetOwner`/`SetOwner` убрано 8-байтное `memcpy` указателя `FCliDynamicAsteroid*` поверх 1-байтного поля `bWatchListed` (под `#ifdef FL_PORT` добавлено отдельное поле `OwnerPtr`). Устранён краш в `FCliDynamicAsteroidGameobj::Slot194` (`FAR=0x1001ee048e8`). Проверено: `v0.5.128` стабильно отработала **6м17с** в M01A (торговый маршрут + бой с пиратами).
+
+## Текущий прогресс (`v0.5.128`)
+
+- **Фикс краша `FSpatialSource::GetPosition` на торговом маршруте (`v0.5.128`):**
+  - `src/freelancer/Client/tradelane_fx.cpp`: в 5 вызовах `CliCreateEffectOneShotOn` / эффектов торгового пути (строки 541, 580, 662, 704, 896) заменены `static_cast<int>(Index)` на `static_cast<intptr_t>(Index)` — устранён краш в `FEngineObject::GetInstanceTransform` (`X1=0x292c7ac0` вместо `0x25292c7ac0`), когда корабль (игрока или NPC) входил в кольцо торгового маршрута.
+
+## Текущий прогресс (`v0.5.127`)
+
+- **Фикс `Excessive sizelevel` и краша `IVP_VHash::RemoveElem` (`BUG-OPEN-005`, `v0.5.127`):**
+  - `src/IVP/ivp_physics/ivp_ov_element.cpp`: защита границ таблицы в `ScaleAt`/`CellSizeAt` через `std::ldexp`, перевод сдвигов в `cell_contains`/`cell_overlaps` на `int64_t` (с guard для `LevelDelta < 0` / `>= 61`), ограничение роста `grow_root` в `insert_ov_element` на `LevelPlus1 >= 0x28` под `#ifdef FL_PORT`.
+  - `src/IVP/ivp_utility/ivp_vhash.cpp`: под `#ifdef FL_PORT` при отсутствии ключа в `IVP_VHash::RemoveElem` выводится диагностический лог и возвращается `nullptr` вместо намеренной записи в `0x0`.
+
+## Текущий прогресс (`v0.5.126`)
+
+- **Фикс краша при входе в прыжок/туннель и остатков усечения `IFLAppearance` (`v0.5.126`):**
+  - `src/freelancer/Client/jump_effect.cpp`: в `AttachCompanionToShip` параметр `Index` расширен с `int` до `intptr_t` — устранён краш в `FEngineObject::GetInstanceTransform` из `FSpatialSource::GetPosition` (`X1=0x40daa440` вместо `0x4340daa440`).
+  - `src/freelancer/Client/client_equip_fx.h`, `client_equip_fx.cpp`, `space_scene_obj_draw.cpp`: `RemoveAppearanceInstanceValue` переведён с `int` на `intptr_t` (дочищен хвост `AUD-030`).
+
+## Текущий прогресс (`v0.5.125`)
+
+- **Фикс стыковки с торговым маршрутом и проверок знака `char` на AArch64 (`v0.5.125`):**
+  - На AArch64 тип `char` беззнаковый, поэтому `static_cast<char>(StateFlags32c) < 0` всегда был `false` (торговые кольца `0x80` обрабатывались как обычная стыковка `SlotMode = 0` вместо `SlotMode = 2`, вызывая «стыковка запрещена»).
+  - Исправлено на `signed char` в:
+    - `src/Common/common_dockbehavior.cpp` (3 места: строки 1434, 1484, 1591);
+    - `src/SoundStreamer/SoundStreamer.cpp` (строка 1416 — цикл `PumpStreams`);
+    - `src/freelancer/Client/texture_panels.cpp` (строка 101 — `FvfDiffuseNormalBytes`);
+    - `src/luaprofile/luaprofile.cpp` (строка 178).
+
+## Текущий прогресс (`v0.5.124`)
+
+- **Закрытие всех 36 находок из `docs/LP64_AUDIT.md` (`v0.5.124`):**
+  - **P0 (`AUD-001`–`AUD-005`, `AUD-017`, `AUD-032`):**
+    - `src/flmaterials/MaterialImpl.cpp`: в `BindEnvMap` заменён сырой `Context + 0x1c` на `static_cast<const FMaterialSubmitContext*>(Context)->ReplacedMaterial`.
+    - `src/freelancer/Client/client_cliobj.cpp`: удалены `CliRedefineTwoDwords`/`CliRedefineFirstDword` со смещением `+0x54`; `Redefine` в `FCliEQThruster`, `FCliSolar`, `FCliRepairDroid`, `FCliShieldGenerator` копируют именованные поля.
+    - `src/EngBase/EngBase.cpp`: `uint32_t` вместо `unsigned long` в `ChannelRelocatedKey`, `ChannelArchetypeCollectRange`, `ChannelArchetypeCollectAt`; безопасный возврат `-1` под `#ifdef FL_PORT` в `ChannelCreateTyped` (без `Owner + 0x24`).
+  - **P1 (`AUD-006`–`AUD-016`):**
+    - `src/Server/server_pub.cpp` + `src/include/common_server_controller.h`: полная 64-битная структура `FPhantomTouchEvent` в `Server_PumpPhantomEvents`.
+    - `src/include/content.h` + `src/Content/Story.cpp` + `src/Content/StoryMissions.cpp`: вынесен `FStoryOnLoadCreateParms`, в `FGenericMission` читается `GenericMissionPath` вместо `Parms + 0xc`.
+    - `src/freelancer/Client/cli_projectile_fx.cpp`: `CopyOwnerOrientation` использует `OwnerObj->get_orientation()` вместо `OwnerObj + 8`.
+    - `src/freelancer/Client/sound_archetype.h` + `menu_sound_arch.cpp` + `voice_profiles.h`: добавлен `Archetype::ISound::GetIdentityId()` вместо чтения `+4`.
+    - `src/freelancer/Client/client_gameobj.cpp`: `WatchedGameobj` исправлен на `- sizeof(void*) * 2` и `G_GameobjWatchList` переведён на Construct-On-First-Use.
+    - `src/freelancer/Client/hud_target.cpp` + `hud_contact_list.cpp`: `CShip::GroupId` вместо `Ship + 0x1b4`.
+    - `src/alchemy/alchemy_ramp.cpp` (`uint32_t OutBits`) и `alchemy_appearances.cpp` (`int32_t Bits`/`GuessBits` в `RetailInverseSqrt`).
+    - `src/freelancer/Client/nn_mission_vendor.cpp` + `nn_news.cpp`: шаг `sizeof(uintptr_t)` в `RowDword`.
+  - **P1/P2 графика и карта (`AUD-018`–`AUD-021`, `AUD-034`):**
+    - `src/RPSDL/RPSDL.h` + `RPSDL.cpp`: в фрагментный шейдер добавлены операции/аргументы стадии 0 (`COLOROP`, `COLORARG1/2`, `ALPHAOP`, `ALPHAARG1/2`, `D3DRS_TEXTUREFACTOR`) и защита `whiteTex_` при отсутствии UV/текстуры; поддержан `D3DRS_ALPHAFUNC` (все 8 сравнений); добавлены `GL_SRC_ALPHA_SATURATE` и `D3DRS_BLENDOP` (`glBlendEquation`); реализован `glScissor` в `ClearBuffers`.
+    - `src/freelancer/Client/nn_navmap_draw.cpp`: добавлен RAII-гард `FNavMapDrawGuard` в `DrawZoneShading`, `DrawTerrainPatches`, `DrawTradeLanes`.
+  - **P2 (`AUD-022`–`AUD-036`):**
+    - Исправлены 8 `memcpy` 4B overread (`unsigned long` → `uint32_t`) в `gf_character_object.cpp`, `gf_object_ship.cpp`, `list_box.cpp`, `nn_story_star.cpp`, `nn_text_control.cpp`, `ui_scroll.cpp`, `alchemy_genericfx.cpp`.
+    - `IFLAppearance` (`SetInstanceValue`/`GetInstanceValue`/`RemoveInstanceValue`), `FlmLookupIdValue` и карта `FlmIdValues()` переведены с `int` на `intptr_t`.
+    - `Rank = 0` в `client_iclient.cpp`; удалены мёртвые x86-хелперы `CastToShip` и `GetEquipManager`; убрано усечение указателя в `ThornScene.cpp` (`SaveBufAppendIntegerAsDouble`).
+    - На Construct-On-First-Use переведены `ClientFuseDB::Fuses`, `FuseDB::m_FuseINIFiles`, `StyleCollection::mStyles`, `G_FontList`, `G_StoryStarHistory`, `G_StoryStarPending`, `G_StoryStarLastObjective`.
+  - Сборка `build_switch/freelancer.nro` успешна (код 0). Ожидается визуальная проверка на Switch (стрельба / карта брифинга / звук / окно предпросмотра корабля).
+
 ## Текущий прогресс (`v0.5.123`)
 
 - **Звук стрельбы игрока, LP64-фиксы `alchemy`, диагностика выстрелов и карты (`v0.5.123`):**

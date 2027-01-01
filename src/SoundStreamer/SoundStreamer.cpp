@@ -1413,7 +1413,7 @@ void FSoundStreamer::MovePendingActive()
 unsigned long FSoundStreamer::PumpStreams()
 {
     ThreadFlags |= 1;
-    while (static_cast<char>(ThreadFlags) >= 0)
+    while (static_cast<signed char>(ThreadFlags) >= 0)
     {
         if (ActiveBegin != nullptr && ActiveBegin != ActiveEnd)
         {

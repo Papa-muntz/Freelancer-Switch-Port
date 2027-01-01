@@ -2777,6 +2777,9 @@ static unsigned long DACOM_API ChannelCreateTyped(void* ChannelThis, void* Owner
     if (!IsTypedChannelType(Type))
     {
         EngBaseFdump(kFdumpFatal, G_FdumpFileAnimComponent, 0x44D, "FATAL", "Unknown data type!\n");
+#ifdef FL_PORT
+        return static_cast<unsigned long>(-1);
+#else
         // Retail's invalid-type continuation reinterprets the owner as a channel.
         const unsigned long bBound =
             ((FTypedChannel*)Owner)->BindMap((unsigned long*)BindA, BindB); // 06615a81
@@ -2794,6 +2797,7 @@ static unsigned long DACOM_API ChannelCreateTyped(void* ChannelThis, void* Owner
         }
         AnimationFromNested(ChannelThis, 8)->Channels->insert((FTypedChannel*)Owner);
         return (unsigned long)((size_t)Owner);
+#endif
     }
     // 0661597a..06615a40: operator new at the type's size, FUN_0661ad50 with the owner, the
     // class tail (type 1: +0x40 = EBX = -1, OR EBX,-1 at 0661595a).
@@ -4254,7 +4258,7 @@ static const float G_ChannelTimeEpsPos = 1.0000000116860974e-07f;
 static unsigned long ChannelRelocatedKey(const FChannelArchetypeObject* Channel, unsigned long Index)
 {
     const unsigned char* Payload = ChannelFramePayload(Channel, Index);
-    unsigned long Reloc = 0;
+    uint32_t Reloc = 0;
     std::memcpy(&Reloc, Payload, sizeof(Reloc));
     return Channel->Stride * Channel->FrameCount + (unsigned long)(Channel->Frames) +
            Reloc;
@@ -4321,8 +4325,8 @@ static GENRESULT DACOM_API ChannelArchetypeCollectRange(FChannelArchetypeObject*
         {
             OutKeys[*Count * 2] =
                 (float)(ChannelFrameTime(This, (unsigned long)Start));
-            const unsigned long Key = ChannelRelocatedKey(This, (unsigned long)Start);
-            std::memcpy(OutKeys + *Count * 2 + 1, &Key, sizeof(Key));
+            const uint32_t Key32 = static_cast<uint32_t>(ChannelRelocatedKey(This, (unsigned long)Start));
+            std::memcpy(OutKeys + *Count * 2 + 1, &Key32, sizeof(Key32));
         }
         Start += Step;
         *Count += 1;
@@ -4346,8 +4350,8 @@ static GENRESULT DACOM_API ChannelArchetypeCollectAt(FChannelArchetypeObject* Th
             if (*Count < Capacity)
             {
                 OutKeys[*Count * 2] = Time;
-                const unsigned long Key = ChannelRelocatedKey(This, Index);
-                std::memcpy(OutKeys + *Count * 2 + 1, &Key, sizeof(Key));
+                const uint32_t Key32 = static_cast<uint32_t>(ChannelRelocatedKey(This, Index));
+                std::memcpy(OutKeys + *Count * 2 + 1, &Key32, sizeof(Key32));
             }
             else
                 Result = (GENRESULT)0xFFFFFFFF;

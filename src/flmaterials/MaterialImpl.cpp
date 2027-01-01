@@ -1352,7 +1352,7 @@ namespace
         {
             Root = ((IEngine*)(G_FlmEngineOuter))->GetInstanceRoot(Inst);
         }
-        const int RootId = static_cast<int>(reinterpret_cast<intptr_t>(Root));
+        const intptr_t RootId = reinterpret_cast<intptr_t>(Root);
 
         void* Found = nullptr;
         if (!FlmLookupIdValue(RootId, &Found))
@@ -3729,7 +3729,7 @@ void FMaterialImpl::BindEnvMap(void* Context)
     EnvMapFlag_ = 0;
     const char* Name = nullptr;
     IDAComponent* Candidate = Context != nullptr
-        ? *(IDAComponent**)((unsigned char*)(Context) + 0x1c)
+        ? static_cast<const FMaterialSubmitContext*>(Context)->ReplacedMaterial
         : nullptr;
     if (Candidate != nullptr)
     {
@@ -3761,7 +3761,7 @@ void FMaterialImpl::BindEnvMap(void* Context)
             if (G_FlmEngineOuter != nullptr)
                 Root = ((IEngine*)(G_FlmEngineOuter))->GetInstanceRoot(Root);
             void* Found = nullptr;
-            if (FlmLookupIdValue((int)((intptr_t)(Root)), &Found))
+            if (FlmLookupIdValue(reinterpret_cast<intptr_t>(Root), &Found))
                 Name = (const char*)(Found);
         }
     }

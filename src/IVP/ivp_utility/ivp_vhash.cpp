@@ -14,6 +14,7 @@
 #include "ivp_vhash.h"
 
 #include "ivp_crc32.h"
+#include <cstdio>
 
 #include <cstdlib>
 
@@ -218,10 +219,16 @@ void* IVP_VHash::RemoveElem(void* param_1, unsigned param_2) // formerly extern 
         slot = &buckets[idx];
         if (slot->value == nullptr)
         {
+#ifdef FL_PORT
+            std::fprintf(stderr, "[IVP_VHash] RemoveElem: missing key %p hash=0x%x\n",
+                         param_1, param_2);
+            return nullptr;
+#else
             // Retail: MOV dword ptr [DAT_00000000],0x0 -- intentional
             // null-pointer-write assert/crash on a contract violation
             // (removing a value that was never inserted). See cluster note.
             *reinterpret_cast<volatile int*>(0) = 0;
+#endif
         }
         if (((slot->hashTag | 0x80000000u) == param_2))
         {

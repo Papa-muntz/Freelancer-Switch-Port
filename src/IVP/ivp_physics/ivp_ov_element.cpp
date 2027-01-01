@@ -155,11 +155,15 @@ namespace
     // ------------------------------------------------------------------------
     inline float ScaleAt(const IVP_OV_Tree_Manager* Self, int32_t Index)
     {
+        if (Index < 0 || Index > 80)
+            return std::ldexp(1.0f, Index - 40);
         return reinterpret_cast<const float*>(Self)[Index];
     }
 
     inline float CellSizeAt(const IVP_OV_Tree_Manager* Self, int32_t Level)
     {
+        if (Level < -40 || Level > 40)
+            return std::ldexp(1.0f, Level);
         return reinterpret_cast<const float*>(Self)[Level + 40];
     }
 
@@ -656,17 +660,19 @@ float IVP_OV_Tree_Manager::compute_query_cell(IVP_OV_Element* Element, float Min
 // ----------------------------------------------------------------------------
 bool IVP_OV_Tree_Manager::cell_contains(const IVP_OV_Node* Coarse, const IVP_OV_Node* Fine, int32_t LevelDelta)
 {
-    const int32_t Span = (2 << LevelDelta) - 2;       // :0635c5a8-:0635c5b7
-    const int32_t Ax = Coarse->CellX << LevelDelta;   // :0635c5af
-    const int32_t Ay = Coarse->CellY << LevelDelta;   // :0635c5b1
-    const int32_t Az = Coarse->CellZ << LevelDelta;   // :0635c5b3
+    if (LevelDelta < 0) return false;
+    if (LevelDelta >= 61) return true;
+    const int64_t Span = (int64_t{2} << LevelDelta) - 2;       // :0635c5a8-:0635c5b7
+    const int64_t Ax = int64_t{Coarse->CellX} << LevelDelta;   // :0635c5af
+    const int64_t Ay = int64_t{Coarse->CellY} << LevelDelta;   // :0635c5b1
+    const int64_t Az = int64_t{Coarse->CellZ} << LevelDelta;   // :0635c5b3
 
-    if (Fine->CellX < Ax) return false;               // :0635c5ba-:0635c5bc
-    if (Fine->CellY < Ay) return false;               // :0635c5ca-:0635c5cc
-    if (Fine->CellZ < Az) return false;               // :0635c5da-:0635c5dc
-    if (Fine->CellX > Ax + Span) return false;        // :0635c5e7-:0635c5eb
-    if (Fine->CellY > Ay + Span) return false;        // :0635c5f6-:0635c5fb
-    return Fine->CellZ <= Az + Span;                  // :0635c606-:0635c60c (SETLE)
+    if (int64_t{Fine->CellX} < Ax) return false;               // :0635c5ba-:0635c5bc
+    if (int64_t{Fine->CellY} < Ay) return false;               // :0635c5ca-:0635c5cc
+    if (int64_t{Fine->CellZ} < Az) return false;               // :0635c5da-:0635c5dc
+    if (int64_t{Fine->CellX} > Ax + Span) return false;        // :0635c5e7-:0635c5eb
+    if (int64_t{Fine->CellY} > Ay + Span) return false;        // :0635c5f6-:0635c5fb
+    return int64_t{Fine->CellZ} <= Az + Span;                  // :0635c606-:0635c60c (SETLE)
 }
 
 // ----------------------------------------------------------------------------
@@ -677,12 +683,20 @@ bool IVP_OV_Tree_Manager::cell_contains(const IVP_OV_Node* Coarse, const IVP_OV_
 // ----------------------------------------------------------------------------
 bool IVP_OV_Tree_Manager::cell_overlaps(const IVP_OV_Node* Coarse, const IVP_OV_Node* Fine, int32_t LevelDelta)
 {
-    if (Fine->CellX + 2 <= (Coarse->CellX << LevelDelta)) return false;   // :0635c8ea-:0635c8f5
-    if (Fine->CellY + 2 <= (Coarse->CellY << LevelDelta)) return false;   // :0635c908-:0635c90f
-    if (Fine->CellZ + 2 <= (Coarse->CellZ << LevelDelta)) return false;   // :0635c922-:0635c929
-    if (Fine->CellX >= ((Coarse->CellX + 2) << LevelDelta)) return false; // :0635c93c-:0635c943
-    if (Fine->CellY >= ((Coarse->CellY + 2) << LevelDelta)) return false; // :0635c94e-:0635c955
-    return Fine->CellZ < ((Coarse->CellZ + 2) << LevelDelta);             // :0635c960-:0635c96b (SETL)
+    if (LevelDelta < 0) return false;
+    if (LevelDelta >= 61) return true;
+    const int64_t Ax = int64_t{Coarse->CellX} << LevelDelta;
+    const int64_t Ay = int64_t{Coarse->CellY} << LevelDelta;
+    const int64_t Az = int64_t{Coarse->CellZ} << LevelDelta;
+    const int64_t Bx = int64_t{Coarse->CellX + 2} << LevelDelta;
+    const int64_t By = int64_t{Coarse->CellY + 2} << LevelDelta;
+    const int64_t Bz = int64_t{Coarse->CellZ + 2} << LevelDelta;
+    if (int64_t{Fine->CellX} + 2 <= Ax) return false;   // :0635c8ea-:0635c8f5
+    if (int64_t{Fine->CellY} + 2 <= Ay) return false;   // :0635c908-:0635c90f
+    if (int64_t{Fine->CellZ} + 2 <= Az) return false;   // :0635c922-:0635c929
+    if (int64_t{Fine->CellX} >= Bx) return false;       // :0635c93c-:0635c943
+    if (int64_t{Fine->CellY} >= By) return false;       // :0635c94e-:0635c955
+    return int64_t{Fine->CellZ} < Bz;                   // :0635c960-:0635c96b (SETL)
 }
 
 // ----------------------------------------------------------------------------
@@ -970,6 +984,10 @@ float IVP_OV_Tree_Manager::insert_ov_element(IVP_OV_Element* Element,
         while (CurrentRoot->Level < Node->Level ||
                !cell_contains(CurrentRoot, Node, CurrentRoot->Level - Node->Level))
         {
+#ifdef FL_PORT
+            if (CurrentRoot->LevelPlus1 >= 0x28)
+                break;
+#endif
             grow_root(Node); // :0635d193-:0635d19b
         }
 

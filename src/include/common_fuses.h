@@ -189,7 +189,7 @@ public:
     static void __cdecl Shutdown();
 
 protected:
-    static std::list<TString<260>> m_FuseINIFiles;
+    static std::list<TString<260>>& GetFuseINIFiles();
 };
 
 // ---------------------------------------------------------------------------

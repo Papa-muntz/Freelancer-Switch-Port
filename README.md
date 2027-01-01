@@ -12,26 +12,28 @@ Native C++17 port of [FreelancerDecomp](https://github.com/FreelancerDecomp/Free
 ![Freelancer on Nintendo Switch — Planet, star, and nebula](docs/screenshots/switch_space_planet_nebula.png)
 ![Freelancer on Nintendo Switch — Close planet flyby](docs/screenshots/switch_space_planet_flyby.png)
 
-## Current Status (`v0.5.117` — Single-Player Campaign, Cutscenes, Manhattan & Live 3D Space)
+## Current Status (`v0.5.133` — Single-Player Campaign, Space Combat, Trade Lanes & Docking)
 
 - **Working:**
-  - Full single-player campaign start: `FP7` intro cutscene (camera motion, letterbox, input lock), landing on **Planet Manhattan** with all 5 base rooms, skeletal NPC characters & animations (`Deformable2`), and launch into New York (`Li01`) space with asteroids, nebulae, and Trade Lanes
+  - Full single-player campaign start & Mission 1 (`M01A`) progression: `FP7` intro cutscene (camera motion, letterbox, input lock), landing on **Planet Manhattan** with all 5 base rooms, skeletal NPC characters & animations (`Deformable2`), launch into New York (`Li01`) space with asteroids, nebulae, Trade Lane transit, comm dialogs, space combat (aiming, projectile FX, 3D gunfire sound), and docking with planetary docking rings & stations (12m+ stability verified on Switch)
   - Dedicated **«Полигон»** (`SW_TEST`) free-flight sandbox and **Continue** button in the main menu
   - Original generated NRO icon (`bin/icon.jpg`), original generated loading splash screen (`bin/switch_splash.tga` in `RomFS`), and Russian loading screen statuses
   - Streamlined **Options** screen (`NN_Preferences`) tailored for Switch:
     - **General:** wired stick/flight Sensitivity (`SwitchInput::SetSensitivity`), exposed **Difficulty** (`0..3`), Tooltips, Rollover, Skip Transition Scripts, Cockpit
     - **Controls:** Freelancer NeuroNet-style holographic Nintendo Switch Joy-Con diagram (`Win3DBegin`) with numbered callouts `1..15` and a two-column Russian legend
     - **Audio:** Dialogue, SFX, and Music volume sliders
-  - 3D rendering via OpenGL ES 2.0 (`RPSDL`): fixed-function vertex lighting, alpha-test, fog, `GL_EXT_texture_compression_s3tc` DXT support, CPU indexed vertex blending, 16:9 Hor+ widescreen, and 720p/1080p docking handling
+  - 3D rendering via OpenGL ES 2.0 (`RPSDL`): fixed-function vertex lighting, stage-0 texture ops (`COLOROP`/`ALPHAOP`/`TEXTUREFACTOR`), full `D3DRS_ALPHAFUNC`, `D3DRS_BLENDOP`, `glScissor` in `ClearBuffers`, fog, `GL_EXT_texture_compression_s3tc` DXT support, CPU indexed vertex blending, 16:9 Hor+ widescreen, and 720p/1080p docking handling
+  - 64-bit AArch64 LP64 hardening: all 36 audit findings from `docs/LP64_AUDIT.md` resolved, AArch64 `signed char` fixes (Trade Lane docking), `Watchable`/`BaseWatcher` ASLR heap safety, and `IVP` tree bounds
   - Audio playback, 48 kHz mixer, streaming MP3 music/dialogue, `.utf` voices (`FP7_setscene.utf`, `NNVoice.utf`), and 3D panning via `dsound_sdl` + `dr_mp3`
   - Input (`SwitchInput`): Joy-Con / Pro Controller / 1:1 Touchscreen with auto-hiding cursor, Variant A flight controls, and cutscene input lock
   - Physics (`IVP`), saves/autosaves, and direct in-process `Server` ↔ `Client` single-player integration (`Server`, `Content`, `flmaterials`, `alchemy`, `Deformable2`)
 - **Known issues / Planned:**
   - In-flight HUD scaling and controller-friendly redesign (`T-021`)
-  - Further single-player campaign mission testing and polish
+  - Briefing map visual artifact (`BUG-OPEN-002`)
+  - Further single-player campaign mission testing and polish (including docking ring/station gate animations)
   - Currently focused on Single-Player (multiplayer modules are excluded)
 
-See [docs/ROADMAP.md](docs/ROADMAP.md) and [docs/DECISIONS.md](docs/DECISIONS.md) for the full task list and architectural notes.
+See [docs/ROADMAP.md](docs/ROADMAP.md), [docs/BUGS_LOG.md](docs/BUGS_LOG.md), and [docs/DECISIONS.md](docs/DECISIONS.md) for the full task list, bug catalog, and architectural notes.
 
 ## Architecture
 

@@ -202,6 +202,20 @@ namespace
         int Saved;
     };
 
+    struct FNavMapDrawGuard
+    {
+        explicit FNavMapDrawGuard(bool InClearTex0 = false) : bClearTex0(InClearTex0) {}
+        ~FNavMapDrawGuard()
+        {
+            if (bClearTex0 && DALib::Pipeline != nullptr)
+                DALib::Pipeline->SetTextureStageTexture(0, nullptr);
+            ApplyRenderStates(kNavMapRsOff);
+        }
+        FNavMapDrawGuard(FNavMapDrawGuard const&) = delete;
+        FNavMapDrawGuard& operator=(FNavMapDrawGuard const&) = delete;
+        bool bClearTex0;
+    };
+
     // The vertex-buffer half the three pipeline drawers share (FUN_0049dcc0 0x0049dee4..
     // 0x0049e036, FUN_0049c260 0x0049c3f4..0x0049c53e, FUN_004992b0 0x00499561..0x004996a6):
     // keep the buffer when nothing was rebuilt and SelectVb takes it; otherwise destroy it,
@@ -1742,6 +1756,7 @@ void NeuroNetNavMap::DrawZoneShading()
     BeginMapLines(this, kNavMapZoneDepth);
     // 0x0049de23..0x0049dea8: the pipeline states, both stages on diffuse.
     ApplyRenderStates(kNavMapRsOn);
+    FNavMapDrawGuard DrawGuard(false);
     ApplyStageStates(0, kNavMapTssDiffuse);
     ApplyStageStates(1, kNavMapTssDiffuse);
     FNavMapLightingOff LightingOff; // 0x0049deaa..0x0049deea
@@ -1763,10 +1778,6 @@ void NeuroNetNavMap::DrawZoneShading()
         return;
     G_NavMapDraw->DrawIndexedPrimitive(4, 0, static_cast<unsigned>(ShadeVertexCount), IndexOffset,
                                        static_cast<unsigned>(ShadeIndexCount)); // +0x0c
-
-    // 0x0049e0e9..0x0049e146: the state table 0x005d2e4c, twice.
-    ApplyRenderStates(kNavMapRsOff);
-    ApplyRenderStates(kNavMapRsOff);
 }
 
 bool NeuroNetNavMap::BuildZoneShading()
@@ -2107,6 +2118,7 @@ void NeuroNetNavMap::DrawTerrainPatches()
     Win3DEnable(kWin3DBlend);
     Win3DSetBlendFunc(kWin3DBlendSrcAlpha, kWin3DBlendInvSrcAlpha);
     ApplyRenderStates(kNavMapRsOn);
+    FNavMapDrawGuard DrawGuard(true);
     FNavMapLightingOff LightingOff; // 0x0049c3bb..0x0049c3fa
 
     // 0x0049c3f4..0x0049c53e: the vertices into handle DAT_006720b8.
@@ -2405,6 +2417,7 @@ void NeuroNetNavMap::DrawTradeLanes()
     ApplyStageStates(0, kNavMapTssTexture);
     ApplyStageStates(1, kNavMapTssDiffuse);
     ApplyRenderStates(kNavMapRsOn);
+    FNavMapDrawGuard DrawGuard(true);
     FNavMapLightingOff LightingOff; // 0x00499528..0x00499565
 
     // 0x00499561..0x004996a6: the vertices into handle DAT_006720c0.
@@ -2424,10 +2437,6 @@ void NeuroNetNavMap::DrawTradeLanes()
         return;
     G_NavMapDraw->DrawIndexedPrimitive(4, 0, static_cast<unsigned>(TradeLaneVertexCount), IndexOffset,
                                        static_cast<unsigned>(TradeLaneIndexCount));
-
-    // 0x00499752..0x0049978d: the texture off, the state table 0x005d2e4c.
-    Pipeline->SetTextureStageTexture(0, nullptr);
-    ApplyRenderStates(kNavMapRsOff);
 }
 
 bool NeuroNetNavMap::BuildTradeLanes()

@@ -658,7 +658,7 @@ void UiScroll::Draw()
     // times, as retail does).
     if (bCustomColor_)
     {
-        unsigned long Custom = 0;
+        uint32_t Custom = 0;
         memcpy(&Custom, CustomColor_, sizeof(Custom));
         ArrowIdleColor_ = Custom;
         ArrowHotColor_ = Custom;

@@ -43,9 +43,9 @@ namespace
     unsigned char G_Slot6Flag = 0;
 
     // LAB_066fc980: Construct-On-First-Use map for static init order safety.
-    std::map<int, void*>& FlmIdValues()
+    std::map<intptr_t, void*>& FlmIdValues()
     {
-        static std::map<int, void*> Instance;
+        static std::map<intptr_t, void*> Instance;
         return Instance;
     }
 
@@ -445,9 +445,9 @@ namespace
         GENRESULT DACOM_API QueryInterface(const char* Iid, void** Out) override = 0;
         unsigned long DACOM_API AddRef() override = 0;
         unsigned long DACOM_API Release() override = 0;
-        GENRESULT DACOM_API SetInstanceValue(int Id, void* Value) override;
-        GENRESULT DACOM_API GetInstanceValue(int Id, void** Out) override;
-        GENRESULT DACOM_API RemoveInstanceValue(int Key) override;
+        GENRESULT DACOM_API SetInstanceValue(intptr_t Id, void* Value) override;
+        GENRESULT DACOM_API GetInstanceValue(intptr_t Id, void** Out) override;
+        GENRESULT DACOM_API RemoveInstanceValue(intptr_t Key) override;
         GENRESULT DACOM_API SetDirectionalLight(const float* First, const float* Second) override;
         GENRESULT DACOM_API SetDirectionalLightEnabled(unsigned char Flag) override;
         GENRESULT DACOM_API GetOverrideMaterial(unsigned long Index, void** Out) override;
@@ -540,7 +540,7 @@ namespace
     {
         // LAB_066fda20: adjust the receiver and forward to IFLAppearance slot 5.
         return OwnerFromEngineFace(this)->RemoveInstanceValue(
-            (int)((unsigned long)(Instance)));
+            reinterpret_cast<intptr_t>(Instance));
     }
 
     GENRESULT DACOM_API FFLAppearanceBase::FInner::QueryInterface(const char* Iid, void** Out)
@@ -694,7 +694,7 @@ namespace
         return GR_OK;
     }
 
-    GENRESULT DACOM_API FFLAppearanceBase::SetInstanceValue(int Id, void* Value)
+    GENRESULT DACOM_API FFLAppearanceBase::SetInstanceValue(intptr_t Id, void* Value)
     {
         if (Id == -1)
             return (GENRESULT)-1;
@@ -703,19 +703,19 @@ namespace
         return GR_OK;
     }
 
-    GENRESULT DACOM_API FFLAppearanceBase::GetInstanceValue(int Id, void** Out)
+    GENRESULT DACOM_API FFLAppearanceBase::GetInstanceValue(intptr_t Id, void** Out)
     {
         if (Id == -1)
             return (GENRESULT)-1;
-        std::map<int, void*>& IdValues = FlmIdValues();
-        std::map<int, void*>::const_iterator Found = IdValues.find(Id);
+        std::map<intptr_t, void*>& IdValues = FlmIdValues();
+        std::map<intptr_t, void*>::const_iterator Found = IdValues.find(Id);
         if (Found == IdValues.end())
             return (GENRESULT)-1;
         *Out = Found->second;
         return GR_OK;
     }
 
-    GENRESULT DACOM_API FFLAppearanceBase::RemoveInstanceValue(int Key)
+    GENRESULT DACOM_API FFLAppearanceBase::RemoveInstanceValue(intptr_t Key)
     {
         if (Key == -1)
             return (GENRESULT)-1;
@@ -1214,12 +1214,12 @@ I3DMathEngine* FlmCreateMathEngine() // FUN_067006d0, shared by all three retail
 
 IDAComponent* G_FlmEngineOuter = nullptr;
 
-bool FlmLookupIdValue(int Id, void** Out)
+bool FlmLookupIdValue(intptr_t Id, void** Out)
 {
     if (Id == -1)
         return false;
-    std::map<int, void*>& IdValues = FlmIdValues();
-    std::map<int, void*>::const_iterator Found = IdValues.find(Id);
+    std::map<intptr_t, void*>& IdValues = FlmIdValues();
+    std::map<intptr_t, void*>::const_iterator Found = IdValues.find(Id);
     if (Found == IdValues.end())
         return false;
     *Out = Found->second;

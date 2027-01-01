@@ -250,12 +250,11 @@ public:
 // The data model.
 
 // DAT_00672330..0x00672338 -- the history (front = newest).
-extern std::list<FmtStr> G_StoryStarHistory;
+std::list<FmtStr>& StoryStarHistory();
 // DAT_00672324..0x0067232c -- the objectives waiting for the banner (front = shown next).
-extern std::list<FmtStr> G_StoryStarPending;
-// DAT_0067230c -- the last objective the banner showed (or the deferred 0x549c one); static
-// init LAB_004b9ab0, atexit LAB_004b9b10 (~FmtStr).
-extern FmtStr G_StoryStarLastObjective;
+std::list<FmtStr>& StoryStarPending();
+// DAT_0067230c -- the last objective the banner showed (or the deferred 0x549c one).
+FmtStr& StoryStarLastObjective();
 // DAT_00672404 -- G_StoryStarLastObjective holds something the button can re-show.
 extern unsigned char G_bStoryStarHasLastObjective;
 // DAT_00672400 -- the MissionObjectiveWindow (ctor sets, dtor FUN_004bb1e0 clears).

@@ -8683,8 +8683,7 @@ namespace
         va_end(Args);
         return SaveBufAppendText(Buf, Temporary);
 #else
-        const unsigned int Words[2] = {IntegerWord,
-            static_cast<unsigned int>(reinterpret_cast<uintptr_t>(SecondaryDesc))};
+        const unsigned int Words[2] = {IntegerWord, 0u};
         double Payload;
         std::memcpy(&Payload, Words, sizeof(Payload));
         char Temporary[512];

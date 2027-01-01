@@ -316,9 +316,9 @@ namespace AlchemyImpl
         // subtract from 0x5f3759df, then y * (1.5 - y*y*x*0.5) in that operand order.
         float RetailInverseSqrt(float Value)
         {
-            long Bits = 0;
+            int32_t Bits = 0;
             std::memcpy(&Bits, &Value, sizeof(Bits));
-            const long GuessBits = 0x5f3759dfL - (Bits >> 1);
+            const int32_t GuessBits = 0x5f3759df - (Bits >> 1);
             float Guess = 0.0f;
             std::memcpy(&Guess, &GuessBits, sizeof(Guess));
             return (1.5f - ((Guess * Guess) * Value) * 0.5f) * Guess;

@@ -1754,6 +1754,10 @@ HUD_Receiver::~HUD_Receiver()
     G_EngineCharacterCache.DeleteAll(); // 0x004ce99d..0x004ce9d1
     SetHudCommInstance(nullptr);        // 0x004ce9d9
     Camera.Watched.set(nullptr);        // FUN_004ceb50, inlined
+#ifdef FL_PORT
+    G_CommInboxPlayer.Count = 0;
+    G_CommInboxOther.Count = 0;
+#endif
     // The members follow: Backdrop (nothing left to release), channel B (FUN_004cabd0,
     // FUN_004cab70, FUN_004cbb40, the vector, the watcher), channel A, then HUDItem's watcher and
     // Win3D's destructor.
@@ -1761,9 +1765,13 @@ HUD_Receiver::~HUD_Receiver()
 
 bool HUD_Receiver::Init()
 {
-    // FUN_004cdf30.
+    // FUN_004cdf30. Under SP loopback, PlayerLaunch dispatches SpaceEnter (and any
+    // Act_StartDialog / Act_SendComm) BEFORE InitPlayerCockpitSlice creates HUD_Receiver,
+    // so clearing the inboxes here drops initial mission dialogs.
+#ifndef FL_PORT
     G_CommInboxPlayer.Count = 0;
     G_CommInboxOther.Count = 0;
+#endif
     return true;
 }
 

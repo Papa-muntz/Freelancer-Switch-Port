@@ -60,6 +60,8 @@ namespace Archetype
         virtual unsigned char IsPitchBendable() = 0;
         // 14 SoundImpl LAB_004b5010 (0), VoiceMsg LAB_00431210 (MOVSX [+0x10], `priority =`).
         virtual int GetPriority() = 0;
+        // 15 LP64-safe replacement for reading the +4 DWORD (NicknameId / VoiceMsg::Id).
+        virtual unsigned GetIdentityId() const = 0;
     };
 
     // RTTI ".?AUIVoiceMsg@Archetype@@": no slots of its own beyond ISound's 15.

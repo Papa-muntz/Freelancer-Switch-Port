@@ -162,7 +162,7 @@ uintptr_t NnMissionVendor::RowDword(size_t ArrayOffset, int Index) const
 {
     uintptr_t Value = 0;
     unsigned char const* const Bytes = reinterpret_cast<unsigned char const*>(this);
-    memcpy(&Value, Bytes + ArrayOffset + static_cast<ptrdiff_t>(Index) * 4, sizeof(Value));
+    memcpy(&Value, Bytes + ArrayOffset + static_cast<ptrdiff_t>(Index) * static_cast<ptrdiff_t>(sizeof(uintptr_t)), sizeof(Value));
     return Value;
 }
 

@@ -1245,7 +1245,8 @@ void ServerFuseDB::LoadAll()
 {
     // FUN_06cfd4b0: one FUN_06cfd4e0 per path in FuseDB::m_FuseINIFiles (node+0xc = the
     // TString's characters).
-    for (std::list<TString<260>>::iterator It = m_FuseINIFiles.begin(); It != m_FuseINIFiles.end(); ++It)
+    auto& FuseIniFiles = GetFuseINIFiles();
+    for (std::list<TString<260>>::iterator It = FuseIniFiles.begin(); It != FuseIniFiles.end(); ++It)
         LoadFile(It->Data);
 }
 

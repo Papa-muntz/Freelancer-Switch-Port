@@ -59,7 +59,7 @@ namespace
         FGenericMission(unsigned int const* InControllerId, FStoryMissionCreateParms const* Parms)
             : FMissionScript(InControllerId, Parms)
         {
-            LoadMissionIni(reinterpret_cast<char const*>(Parms) + 0xc);
+            LoadMissionIni(reinterpret_cast<FStoryOnLoadCreateParms const*>(Parms)->GenericMissionPath);
         }
     };
 

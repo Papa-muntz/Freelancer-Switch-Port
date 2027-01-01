@@ -183,7 +183,9 @@ void ListBox::Draw()
         }
         else
         {
-            memcpy(&Color, G_HudChromeColorRgba, sizeof(Color));
+            uint32_t ChromeColor = 0;
+            memcpy(&ChromeColor, G_HudChromeColorRgba, sizeof(ChromeColor));
+            Color = ChromeColor;
         }
         FontAtlasSetDrawColor(static_cast<unsigned>(Color)); // FUN_00417780
 

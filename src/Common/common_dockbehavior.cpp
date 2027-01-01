@@ -1105,13 +1105,13 @@ void DockBehavior::EnterState(int NewState)
         MaxApproachSpeed46c = 18.0f;                   // .data:DAT_063ebdb8 == 0x41900000
         // FUN_062d5a80 copies three dwords into receiver+0x4c == MoveIdea::Offset4c
         // (.text:062d5a80-062d5a97); it is NOT one of the tagged target setters.
-        SubObjectA.Offset4c = *static_cast<Vector const*>(RawAt(0x430)); // 062c427f FUN_062d5a80
+        std::memcpy(&SubObjectA.Offset4c, Opaque430, sizeof(SubObjectA.Offset4c)); // 062c427f FUN_062d5a80
         return;
     case 7:
         // caseD_7 at 062c4291.
         SetCruiseLock(0, 3);
         SubObjectA.SetField44(2);                           // 062c42a2 FUN_062d88b0
-        SubObjectA.Offset4c = *static_cast<Vector const*>(RawAt(0x430)); // 062c42b0 FUN_062d5a80
+        std::memcpy(&SubObjectA.Offset4c, Opaque430, sizeof(SubObjectA.Offset4c)); // 062c42b0 FUN_062d5a80
         if (CombatFlag344 != 0)
         {
             SubObjectB.SetPosition(SavedPosition3fc);       // 062c42cc FUN_062d7560
@@ -1139,7 +1139,7 @@ void DockBehavior::EnterState(int NewState)
         // caseD_9 at 062c4370.
         SetCruiseLock(0, 3);
         SubObjectA.SetPosition(SavedPosition3fc);           // 062c4386 FUN_062d5840
-        SubObjectA.Offset4c = *static_cast<Vector const*>(RawAt(0x430)); // 062c4394 FUN_062d5a80
+        std::memcpy(&SubObjectA.Offset4c, Opaque430, sizeof(SubObjectA.Offset4c)); // 062c4394 FUN_062d5a80
         // 062c4399-062c43a8: FLD float Field408, FMUL double DAT_0639f518 (0.6), FSTP dword as
         // the bind_to_dc argument -- one rounding of the double product (the old port
         // multiplied two floats).
@@ -1180,7 +1180,7 @@ void DockBehavior::EnterState(int NewState)
         }
         // LAB_062c4465. +0x40c's width is unproven, same as +0x3a8 -- raw reach,
         // but FUN_062d75c0 copies nine dwords, so the span is a 3x3 Matrix.
-        SubObjectB.SetBasis(*static_cast<Matrix const*>(RawAt(0x40c))); // 062c446c FUN_062d75c0
+        SubObjectB.SetBasis(Orient40c); // 062c446c FUN_062d75c0
         SubObjectA.SetMode(1);                              // 062c4474 FUN_062d5980
         MaxApproachSpeed46c = 18.0f;                   // .data:DAT_063ebdb8
         if ((StateFlags32c & 0x20) != 0)
@@ -1431,7 +1431,7 @@ int DockBehavior::UpdateApproachTail()
         // dereferenced with no null test (the old port had one, removed 2026-10-08).
         if ((TargetShipPtr388 == nullptr) &&
             !ObjInspectOf(ThreatSourcePtr14)->is_player() &&                 // vtbl+0xbc
-            (static_cast<char>(StateFlags32c) < 0))
+            (static_cast<signed char>(StateFlags32c) < 0))
         {
             EnterState(0xc);
             UpdateResult10 = 1;
@@ -1481,7 +1481,7 @@ int DockBehavior::UpdateApproachTail()
         // out-slot both start at 0 and are only filled in on the sign-bit branch.
         int SlotMode = 0;
         int TargetQuery = 0;
-        if (static_cast<char>(StateFlags32c) < 0)
+        if (static_cast<signed char>(StateFlags32c) < 0)
         {
             // 062c4c6f-062c4c88: SavedPosition3fc@0x3fc <- DestPoint3cc@0x3cc, copied
             // dword by dword.
@@ -1588,7 +1588,7 @@ int DockBehavior::UpdateApproachTail()
         (void)SubObjectB.Update(DeltaTime);
         int MoveResult = SubObjectA.Update(DeltaTime);
 
-        if (static_cast<char>(StateFlags32c) < 0)
+        if (static_cast<signed char>(StateFlags32c) < 0)
         {
             if (MoveResult != 1)
             {

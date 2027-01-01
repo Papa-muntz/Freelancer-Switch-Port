@@ -3296,7 +3296,7 @@ namespace
     // FUN_005462d0 (cdecl) -- DALib::Engine QI for IFLAppearance into a zeroed local (a smart
     // pointer: EH frame LAB_005c0f38); QI < 0 releases a non-null local and returns false;
     // otherwise Slot4 (+0x10) (Id, Out), true when it returned >= 0, then the release.
-    bool GetAppearanceInstanceValue(int Id, void** Out)
+    bool GetAppearanceInstanceValue(intptr_t Id, void** Out)
     {
         IFLAppearance* Ifl = nullptr;
         if (DALib::Engine->QueryInterface(Iids::FLAppearance, reinterpret_cast<void**>(&Ifl)) < 0)
@@ -3363,7 +3363,7 @@ unsigned* FClientShipGameobj::Slot188(unsigned* OutLod, void* Camera, unsigned C
             GetAppearanceOverrideMaterial(3u, &Extra);
             // Retail leaves this local unwritten when the QI fails; zeroed here.
             void* Value = nullptr;
-            GetAppearanceInstanceValue(static_cast<int>(get_index()), &Value);
+            GetAppearanceInstanceValue(static_cast<intptr_t>(get_index()), &Value);
             SetAppearanceInstanceValue(Field_0x108.EngineInstance, Value);
         }
 
@@ -5328,16 +5328,22 @@ namespace
     // DAT_0066d33c / DAT_0066d340. The static initialiser LAB_0045a7e0 allocates the empty
     // list head and registers LAB_0045a820 with atexit, which destroys every node's watcher
     // (FUN_005154f0) and frees the head; a static std::list does both.
-    std::list<BaseWatcher> G_GameobjWatchList;
+    // Construct-On-First-Use watch list.
+    std::list<BaseWatcher>& GameobjWatchListMut()
+    {
+        static std::list<BaseWatcher> List;
+        return List;
+    }
 
-    // The IObjRW a list watcher points at: its Watchable sub-object sits at IObjRW+8, and a
-    // watcher with nothing behind it compares as null (0x0045aa6c..0045aa80).
+    // The IObjRW a list watcher points at: its Watchable sub-object sits at
+    // IObjRW + sizeof(void*) * 2, and a watcher with nothing behind it compares as null.
     IObjRW const* WatchedGameobj(BaseWatcher const& Watcher)
     {
         Watchable const* const Target = Watcher.target();
         if (Target == nullptr)
             return nullptr;
-        return reinterpret_cast<IObjRW const*>(reinterpret_cast<unsigned char const*>(Target) - 8);
+        return reinterpret_cast<IObjRW const*>(
+            reinterpret_cast<unsigned char const*>(Target) - sizeof(void*) * 2);
     }
 
     // FUN_0045aa10(out, first, last, &Obj): the first node from first up to last whose
@@ -5345,8 +5351,9 @@ namespace
     // and compares the two targets minus eight; comparing against Obj itself is the same test.
     std::list<BaseWatcher>::iterator FindWatchedGameobj(IObjRW const* Obj)
     {
-        std::list<BaseWatcher>::iterator It = G_GameobjWatchList.begin();
-        for (; It != G_GameobjWatchList.end(); ++It)
+        auto& WatchList = GameobjWatchListMut();
+        std::list<BaseWatcher>::iterator It = WatchList.begin();
+        for (; It != WatchList.end(); ++It)
         {
             if (WatchedGameobj(*It) == Obj)
                 break;
@@ -5361,17 +5368,16 @@ void GameobjWatchListAdd(IObjRW* Obj)
     // Otherwise 0x0045a8e5..0045a958: a watcher on Obj (+8 when Obj is non-null) is copied
     // into a new node linked in before the head (push_back; FUN_0045aad0 is that copy) and
     // DAT_0066d340 goes up by one.
-    if (FindWatchedGameobj(Obj) != G_GameobjWatchList.end())
+    if (FindWatchedGameobj(Obj) != GameobjWatchListMut().end())
         return;
     // BaseWatcher(IObjRW*) is not a Common export, so the node is default-constructed and then
-    // pointed at Obj+8 the way that constructor does it (set on an empty watcher is
-    // set_pointer).
-    G_GameobjWatchList.emplace_back();
+    // pointed at Obj+sizeof(void*)*2 the way that constructor does it.
+    GameobjWatchListMut().emplace_back();
     if (Obj != nullptr)
     {
         Watchable const* const Target =
             reinterpret_cast<Watchable const*>(reinterpret_cast<unsigned char const*>(Obj) + sizeof(void*) * 2);
-        G_GameobjWatchList.back().set(Target);
+        GameobjWatchListMut().back().set(Target);
     }
 }
 
@@ -5381,14 +5387,14 @@ void GameobjWatchListRemove(IObjRW* Obj)
     // (FUN_005154f0: set_pointer(0) when it watches something), the node freed and
     // DAT_0066d340 decremented.
     std::list<BaseWatcher>::iterator const It = FindWatchedGameobj(Obj);
-    if (It == G_GameobjWatchList.end())
+    if (It == GameobjWatchListMut().end())
         return;
-    G_GameobjWatchList.erase(It);
+    GameobjWatchListMut().erase(It);
 }
 
 std::list<BaseWatcher> const& GameobjWatchList()
 {
-    return G_GameobjWatchList;
+    return GameobjWatchListMut();
 }
 
 void ExplosionArchAddRef(Archetype::Explosion const* Expl)

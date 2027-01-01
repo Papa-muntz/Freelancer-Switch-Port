@@ -1200,9 +1200,7 @@ public:
     static void __cdecl remove_style(unsigned short Id);
 
 protected:
-    // Retail ?mStyles@StyleCollection@@1V?$map@GVStyle@StyleCollection@@...@std@@A (.data:06401950),
-    // a protected static std::map keyed by the 16-bit style id.
-    static std::map<unsigned short, Style> mStyles;
+    static std::map<unsigned short, Style>& Styles();
 };
 
 // ============================================================================

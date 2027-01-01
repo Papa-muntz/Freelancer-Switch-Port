@@ -71,6 +71,7 @@ struct FVoiceMsg : Archetype::IVoiceMsg
     unsigned char IsPitchBendable() override { return 0; }
     // slot 14 LAB_00431210 — MOVSX [+0x10].
     int GetPriority() override { return Priority; }
+    unsigned GetIdentityId() const override { return Id.Id; }
 };
 
 // VoiceProfile — retail object 0x50 bytes, vtable 005cacec (the 8 slots of Archetype::IVoice,

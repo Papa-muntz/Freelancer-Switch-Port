@@ -108,9 +108,8 @@ namespace
 
     void CopyOwnerOrientation(FMatrix* Out, CObject* OwnerObj)
     {
-        // Listing copies 9 floats from owner+8 (EngineObject orientation block).
-        float const* Src = reinterpret_cast<float const*>(reinterpret_cast<unsigned char*>(OwnerObj) + 8);
-        std::memcpy(Out, Src, sizeof(FMatrix));
+        Matrix const& Ori = OwnerObj->get_orientation();
+        std::memcpy(Out, &Ori, sizeof(FMatrix));
     }
 
     float OwnerVelocityLength(CObject* OwnerObj)

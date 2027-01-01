@@ -668,7 +668,7 @@ namespace
     // One companion moved onto the ship: FUN_004f7d20 on the particle (+8) with the ship as the
     // owner, the sound's slot 37 (+4, vt+0x94 SetPose) and FUN_005377c0 on the light (+0xc),
     // each only when present (0x00504291..0x005042c8 / 0x005043ef..0x0050442b).
-    void AttachCompanionToShip(FJumpFxCompanion& Fx, FClientShipGameobj* Ship, int Index,
+    void AttachCompanionToShip(FJumpFxCompanion& Fx, FClientShipGameobj* Ship, intptr_t Index,
                                FTransform const& Xform)
     {
         if (Fx.Particle != nullptr)

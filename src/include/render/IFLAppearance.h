@@ -12,9 +12,9 @@
 // Instance values, lighting, override materials and appearance drawing.
 struct IFLAppearance : IDAComponent
 {
-    virtual GENRESULT DACOM_API SetInstanceValue(int Id, void* Value) = 0;
-    virtual GENRESULT DACOM_API GetInstanceValue(int Id, void** Out) = 0;
-    virtual GENRESULT DACOM_API RemoveInstanceValue(int Key) = 0;
+    virtual GENRESULT DACOM_API SetInstanceValue(intptr_t Id, void* Value) = 0;
+    virtual GENRESULT DACOM_API GetInstanceValue(intptr_t Id, void** Out) = 0;
+    virtual GENRESULT DACOM_API RemoveInstanceValue(intptr_t Key) = 0;
     virtual GENRESULT DACOM_API SetDirectionalLight(const float* First, const float* Second) = 0;
     virtual GENRESULT DACOM_API SetDirectionalLightEnabled(unsigned char Flag) = 0;
     virtual GENRESULT DACOM_API GetOverrideMaterial(unsigned long Index, void** Out) = 0;

@@ -316,14 +316,6 @@ inline float CShip_get_cargo_hold_remaining(const FCShip* ship) {
     return total_capacity;
 }
 
-// Safe cast helper: validate object is a CShip (type & 0x503 == 0x503)
-inline FCShip* CastToShip(void* obj) {
-    if (!obj) return nullptr;
-    unsigned int type_flags = *(unsigned int*)((char*)obj + 0x4C);
-    if ((type_flags & 0x503) != 0x503) return nullptr;
-    return (FCShip*)obj;
-}
-
 // Check if object pointer is valid (not sentinel 0xFFFFFFF4)
 inline bool IsValidObjectPtr(void* ptr) {
     return ptr != nullptr && ptr != (void*)0xFFFFFFF4;

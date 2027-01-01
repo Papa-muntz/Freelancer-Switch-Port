@@ -101,7 +101,7 @@ void BaseWatcher::set_pointer(Watchable const* Target)
 #ifdef FL_PORT
         while (*Slot != this)
         {
-            if (*Slot == nullptr || reinterpret_cast<uintptr_t>(*Slot) < 0x100000000ULL)
+            if (*Slot == nullptr || reinterpret_cast<uintptr_t>(*Slot) < 0x10000ULL)
             {
                 static int s_corruptLog = 0;
                 if (s_corruptLog < 10)

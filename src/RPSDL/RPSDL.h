@@ -259,6 +259,14 @@ private:
     int uDiffuseLoc_ = -1;
     int uAlphaTestLoc_ = -1;
     int uAlphaRefLoc_ = -1;
+    int uAlphaFuncLoc_ = -1;
+    int uColorOpLoc_ = -1;
+    int uColorArg1Loc_ = -1;
+    int uColorArg2Loc_ = -1;
+    int uAlphaOpLoc_ = -1;
+    int uAlphaArg1Loc_ = -1;
+    int uAlphaArg2Loc_ = -1;
+    int uTextureFactorLoc_ = -1;
     int uFogEnableLoc_ = -1;
     int uFogColorLoc_ = -1;
     int uFogStartLoc_ = -1;

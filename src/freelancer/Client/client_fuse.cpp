@@ -915,18 +915,15 @@ void ClientIgniteFuseAction::Slot30(ClientIgniteFuseAction const& Other)
 // ClientFuseDB
 // ---------------------------------------------------------------------------
 
-// DAT_00675400. Its dynamic initializer (LAB_0052a510 -> FUN_0052a610 tree ctor, atexit
-// LAB_0052a530 tree dtor) is the std::map's own construction/destruction.
-std::map<unsigned, ClientFuse*> ClientFuseDB::Fuses;
-
 std::map<unsigned, ClientFuse*>& ClientFuseDB::Get()
 {
-    // FUN_0052a680: `MOV EAX,DAT_00675400`.
+    static std::map<unsigned, ClientFuse*> Fuses;
     return Fuses;
 }
 
 ClientFuse* ClientFuseDB::Find(unsigned FuseId)
 {
+    auto& Fuses = Get();
     std::map<unsigned, ClientFuse*>::iterator It = Fuses.find(FuseId);
     if (It == Fuses.end())
         return nullptr;
@@ -936,6 +933,7 @@ ClientFuse* ClientFuseDB::Find(unsigned FuseId)
 void ClientFuseDB::Clear()
 {
     // FUN_0052a690: virtual-delete every non-null prototype, then erase all nodes.
+    auto& Fuses = Get();
     for (std::map<unsigned, ClientFuse*>::iterator It = Fuses.begin(); It != Fuses.end(); ++It)
     {
         if (It->second != nullptr)
@@ -946,9 +944,8 @@ void ClientFuseDB::Clear()
 
 void ClientFuseDB::LoadAll()
 {
-    // FUN_0052a7a0: one FUN_0052a7d0 per path in FuseDB::m_FuseINIFiles (node+0xc = the
-    // TString's characters).
-    for (std::list<TString<260>>::iterator It = m_FuseINIFiles.begin(); It != m_FuseINIFiles.end(); ++It)
+    auto& FuseIniFiles = GetFuseINIFiles();
+    for (std::list<TString<260>>::iterator It = FuseIniFiles.begin(); It != FuseIniFiles.end(); ++It)
         LoadFile(It->Data);
 }
 
@@ -966,7 +963,7 @@ void ClientFuseDB::LoadFile(char const* Path)
             ClientFuse* NewFuse = new ClientFuse(ID_String{CreateID("")}, -1.0f);
             // A failed Read, or a nickname already in the map, leaks NewFuse (retail).
             if (NewFuse->Read(Reader))
-                Fuses.insert(std::map<unsigned, ClientFuse*>::value_type(NewFuse->Name().Id, NewFuse));
+                Get().insert(std::map<unsigned, ClientFuse*>::value_type(NewFuse->Name().Id, NewFuse));
         }
         else
         {

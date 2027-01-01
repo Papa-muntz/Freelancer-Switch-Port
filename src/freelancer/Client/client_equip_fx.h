@@ -57,7 +57,7 @@ struct FEquipFxListNode
 // Key when the query succeeded, released either way; answers whether slot 5 succeeded.
 // Callers: the cloak notify 0x00532037, the equipped object's LOD pick 0x00533847; the cloak
 // destructor FUN_00531f30 inlines the same body.
-bool RemoveAppearanceInstanceValue(int Key);
+bool RemoveAppearanceInstanceValue(intptr_t Key);
 
 // FUN_00533100 (thiscall on the EquippedObj, RET 4) -- the equipment EquipId of the host's
 // CEqObj (narrowed by 0x103, CEquipManager::FindByID with no test of the object), then the

@@ -3737,7 +3737,7 @@ void FGcsDockHailHandler::SuppressHail(unsigned int const* Ship, void* const* Ph
     RecentHails.push_back(std::make_pair(*Phantom, *Ship));
     pub::Controller::TimerExpired Timer;
     Timer.Param1 = GGcsDockHailTimerId;
-    Timer.Param2 = static_cast<unsigned int>(reinterpret_cast<std::uintptr_t>(&RecentHails.back()));
+    Timer.Param2 = 0u;
     pub::SetTimer(GSpaceSupportControllerId, Timer, static_cast<float>(Delay));
 }
 
@@ -3752,7 +3752,7 @@ void FGcsDockHailHandler::HandleMessage(pub::Controller::EMessage MessageId, voi
         // 06ee9c37: our timer drops the oldest recent hail.
         pub::Controller::TimerExpired const* Timer =
             static_cast<pub::Controller::TimerExpired const*>(Parms);
-        if (Timer->Param1 == GGcsDockHailTimerId)
+        if (Timer->Param1 == GGcsDockHailTimerId && !RecentHails.empty())
             RecentHails.erase(RecentHails.begin());
         return;
     }
@@ -3791,7 +3791,7 @@ void FGcsDockHailHandler::HandleMessage(pub::Controller::EMessage MessageId, voi
     RecentHails.push_back(std::make_pair(Touch->Phantom, Touch->Ship));
     pub::Controller::TimerExpired Timer;
     Timer.Param1 = GGcsDockHailTimerId;
-    Timer.Param2 = static_cast<unsigned int>(reinterpret_cast<std::uintptr_t>(&RecentHails.back()));
+    Timer.Param2 = 0u;
     pub::SetTimer(GSpaceSupportControllerId, Timer, 30.0f);
 
     // 06ee9d41-06ee9d9d: only a SpacePop NPC ship outside a formation group is hailed
