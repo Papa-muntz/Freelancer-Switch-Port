@@ -336,6 +336,8 @@ GENRESULT DACOM_API FRPSDL::ShutdownPipeline() {
     transientLockCursor_ = 0;
     scratchIb_.data.clear();
     scratchIb_.capacity = 0;
+    scratchVb_.data.clear();
+    scratchVb_.capacity = 0;
     selectedVb_ = nullptr;
     lastLockedVb_ = nullptr;
     selectedIb_ = nullptr;
@@ -552,16 +554,21 @@ bool FRPSDL::InitGlResources() {
         "uniform vec3 uLightAtten[8];\n"
         "varying vec4 vColor;\n"
         "varying vec2 vUv;\n"
+        "varying vec3 vRefl;\n"
         "varying float vFogDepth;\n"
         "void main() {\n"
         "    gl_Position = uMVP * vec4(aPos, 1.0);\n"
+        "    vec3 posCam = (uMV * vec4(aPos, 1.0)).xyz;\n"
+        "    vec3 nCam = (uMV * vec4(aNormal, 0.0)).xyz;\n"
+        "    float nLen = length(nCam);\n"
+        "    if (nLen > 0.0001) nCam /= nLen;\n"
+        "    float pLen = length(posCam);\n"
+        "    vec3 viewDir = (pLen > 0.0001) ? (posCam / pLen) : vec3(0.0, 0.0, -1.0);\n"
+        "    vec3 rCam = reflect(viewDir, nCam);\n"
+        "    vRefl = vec3(rCam.x, rCam.y, -rCam.z);\n"
         "    if (uLightingEnable > 0.5) {\n"
         "        vec3 matDiff = (uUseVertexDiffuse > 0.5) ? aColor.bgr : uMatDiffuse.rgb;\n"
         "        float matAlpha = (uUseVertexDiffuse > 0.5) ? aColor.a : uMatDiffuse.a;\n"
-        "        vec3 posCam = (uMV * vec4(aPos, 1.0)).xyz;\n"
-        "        vec3 nCam = (uMV * vec4(aNormal, 0.0)).xyz;\n"
-        "        float nLen = length(nCam);\n"
-        "        if (nLen > 0.0001) nCam /= nLen;\n"
         "        vec3 lit = uMatEmissive + uGlobalAmbient * uMatAmbient;\n"
         "        for (int i = 0; i < 8; ++i) {\n"
         "            float lType = uLightPosType[i].w;\n"
@@ -599,8 +606,14 @@ bool FRPSDL::InitGlResources() {
         "precision mediump float;\n"
         "varying vec4 vColor;\n"
         "varying vec2 vUv;\n"
+        "varying vec3 vRefl;\n"
         "varying float vFogDepth;\n"
         "uniform sampler2D uTex;\n"
+        "uniform samplerCube uCube0;\n"
+        "uniform int uStage0IsCube;\n"
+        "uniform sampler2D uTex1;\n"
+        "uniform samplerCube uCube1;\n"
+        "uniform int uStage1Mode;\n"
         "uniform float uAlphaTest;\n"
         "uniform float uAlphaRef;\n"
         "uniform int uAlphaFunc;\n"
@@ -610,19 +623,26 @@ bool FRPSDL::InitGlResources() {
         "uniform int uAlphaOp;\n"
         "uniform int uAlphaArg1;\n"
         "uniform int uAlphaArg2;\n"
+        "uniform int uColorOp1;\n"
+        "uniform int uColorArg1_1;\n"
+        "uniform int uColorArg2_1;\n"
+        "uniform int uAlphaOp1;\n"
+        "uniform int uAlphaArg1_1;\n"
+        "uniform int uAlphaArg2_1;\n"
         "uniform vec4 uTextureFactor;\n"
         "uniform float uFogEnable;\n"
         "uniform vec3 uFogColor;\n"
         "uniform float uFogStart;\n"
         "uniform float uFogEnd;\n"
-        "vec4 evalStageArg(int arg, vec4 tex, vec4 diff, vec4 tfac) {\n"
+        "vec4 evalStageArg(int arg, vec4 tex, vec4 cur, vec4 diff, vec4 tfac) {\n"
         "    bool alphaRep = false;\n"
         "    bool comp = false;\n"
         "    int a = arg;\n"
         "    if (a >= 32) { alphaRep = true; a -= 32; }\n"
         "    if (a >= 16) { comp = true; a -= 16; }\n"
         "    vec4 v = diff;\n"
-        "    if (a == 2) v = tex;\n"
+        "    if (a == 1) v = cur;\n"
+        "    else if (a == 2) v = tex;\n"
         "    else if (a == 3) v = tfac;\n"
         "    if (comp) v = vec4(1.0) - v;\n"
         "    if (alphaRep) v = vec4(v.a);\n"
@@ -657,13 +677,22 @@ bool FRPSDL::InitGlResources() {
         "    return a1 * a2;\n"
         "}\n"
         "void main() {\n"
-        "    vec4 tex = texture2D(uTex, vUv);\n"
-        "    vec4 c1 = evalStageArg(uColorArg1, tex, vColor, uTextureFactor);\n"
-        "    vec4 c2 = evalStageArg(uColorArg2, tex, vColor, uTextureFactor);\n"
-        "    vec4 a1 = evalStageArg(uAlphaArg1, tex, vColor, uTextureFactor);\n"
-        "    vec4 a2 = evalStageArg(uAlphaArg2, tex, vColor, uTextureFactor);\n"
+        "    vec4 tex = (uStage0IsCube != 0) ? textureCube(uCube0, vRefl) : texture2D(uTex, vUv);\n"
+        "    vec4 c1 = evalStageArg(uColorArg1, tex, vColor, vColor, uTextureFactor);\n"
+        "    vec4 c2 = evalStageArg(uColorArg2, tex, vColor, vColor, uTextureFactor);\n"
+        "    vec4 a1 = evalStageArg(uAlphaArg1, tex, vColor, vColor, uTextureFactor);\n"
+        "    vec4 a2 = evalStageArg(uAlphaArg2, tex, vColor, vColor, uTextureFactor);\n"
         "    vec4 col = vec4(evalColorOp(uColorOp, c1.rgb, c2.rgb, tex.a, vColor.a, uTextureFactor.a),\n"
         "                    evalAlphaOp(uAlphaOp, a1.a, a2.a, tex.a, vColor.a, uTextureFactor.a));\n"
+        "    if (uStage1Mode != 0) {\n"
+        "        vec4 tex1 = (uStage1Mode == 2) ? textureCube(uCube1, vRefl) : texture2D(uTex1, vUv);\n"
+        "        vec4 s1c1 = evalStageArg(uColorArg1_1, tex1, col, vColor, uTextureFactor);\n"
+        "        vec4 s1c2 = evalStageArg(uColorArg2_1, tex1, col, vColor, uTextureFactor);\n"
+        "        vec4 s1a1 = evalStageArg(uAlphaArg1_1, tex1, col, vColor, uTextureFactor);\n"
+        "        vec4 s1a2 = evalStageArg(uAlphaArg2_1, tex1, col, vColor, uTextureFactor);\n"
+        "        col = vec4(evalColorOp(uColorOp1, s1c1.rgb, s1c2.rgb, tex1.a, col.a, uTextureFactor.a),\n"
+        "                   evalAlphaOp(uAlphaOp1, s1a1.a, s1a2.a, tex1.a, col.a, uTextureFactor.a));\n"
+        "    }\n"
         "    if (uAlphaTest > 0.5) {\n"
         "        bool pass = true;\n"
         "        if (uAlphaFunc == 1) pass = false;\n"
@@ -715,6 +744,17 @@ bool FRPSDL::InitGlResources() {
     uMvpLoc_ = glGetUniformLocation(prog, "uMVP");
     uMvLoc_ = glGetUniformLocation(prog, "uMV");
     uTexLoc_ = glGetUniformLocation(prog, "uTex");
+    uCube0Loc_ = glGetUniformLocation(prog, "uCube0");
+    uStage0IsCubeLoc_ = glGetUniformLocation(prog, "uStage0IsCube");
+    uTex1Loc_ = glGetUniformLocation(prog, "uTex1");
+    uCube1Loc_ = glGetUniformLocation(prog, "uCube1");
+    uStage1ModeLoc_ = glGetUniformLocation(prog, "uStage1Mode");
+    uColorOp1Loc_ = glGetUniformLocation(prog, "uColorOp1");
+    uColorArg1_1Loc_ = glGetUniformLocation(prog, "uColorArg1_1");
+    uColorArg2_1Loc_ = glGetUniformLocation(prog, "uColorArg2_1");
+    uAlphaOp1Loc_ = glGetUniformLocation(prog, "uAlphaOp1");
+    uAlphaArg1_1Loc_ = glGetUniformLocation(prog, "uAlphaArg1_1");
+    uAlphaArg2_1Loc_ = glGetUniformLocation(prog, "uAlphaArg2_1");
     uDiffuseLoc_ = glGetUniformLocation(prog, "uDiffuse");
     uAlphaTestLoc_ = glGetUniformLocation(prog, "uAlphaTest");
     uAlphaRefLoc_ = glGetUniformLocation(prog, "uAlphaRef");
@@ -764,6 +804,17 @@ bool FRPSDL::InitGlResources() {
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
     glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, 1, 1, 0, GL_RGBA, GL_UNSIGNED_BYTE, &whitePixel);
+
+    glGenTextures(1, &whiteCubeTex_);
+    glBindTexture(GL_TEXTURE_CUBE_MAP, whiteCubeTex_);
+    glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    for (int f = 0; f < 6; ++f) {
+        glTexImage2D(GL_TEXTURE_CUBE_MAP_POSITIVE_X + f, 0, GL_RGBA, 1, 1, 0,
+                     GL_RGBA, GL_UNSIGNED_BYTE, &whitePixel);
+    }
     return true;
 #else
     return false;
@@ -789,6 +840,10 @@ void FRPSDL::ShutdownGlResources() {
             glDeleteBuffers(1, &scratchIb_.glIbo);
             scratchIb_.glIbo = 0;
         }
+        if (scratchVb_.glVbo) {
+            glDeleteBuffers(1, &scratchVb_.glVbo);
+            scratchVb_.glVbo = 0;
+        }
         for (auto& kv : textures_) {
             if (kv.second->glTex) {
                 glDeleteTextures(1, &kv.second->glTex);
@@ -796,6 +851,7 @@ void FRPSDL::ShutdownGlResources() {
             }
         }
         if (whiteTex_) { glDeleteTextures(1, &whiteTex_); whiteTex_ = 0; }
+        if (whiteCubeTex_) { glDeleteTextures(1, &whiteCubeTex_); whiteCubeTex_ = 0; }
         if (dynamicVbo_) { glDeleteBuffers(1, &dynamicVbo_); dynamicVbo_ = 0; }
         if (dynamicIbo_) { glDeleteBuffers(1, &dynamicIbo_); dynamicIbo_ = 0; }
 #if defined(__APPLE__)
@@ -1734,59 +1790,94 @@ void FRPSDL::DrawGl(D3DPRIMITIVETYPE type,
         glUniformMatrix4fv(uTexTransformLoc_, 1, GL_FALSE, tt);
     }
 
-    auto getTss0 = [&](unsigned int state, unsigned int defVal) -> unsigned int {
-        auto it = texStageStates_[0].find(state);
-        return (it != texStageStates_[0].end()) ? it->second : defVal;
+    auto getTss = [&](int stage, unsigned int state, unsigned int defVal) -> unsigned int {
+        auto it = texStageStates_[stage].find(state);
+        return (it != texStageStates_[stage].end()) ? it->second : defVal;
     };
+    auto uploadTex2D = [&](FTextureObj* t, int stage) -> GLuint {
+        if (!t->glTex) glGenTextures(1, &t->glTex);
+        glBindTexture(GL_TEXTURE_2D, t->glTex);
+        const bool isNpot = ((t->width & (t->width - 1)) != 0) || ((t->height & (t->height - 1)) != 0);
+        auto addrU = texStageStates_[stage].find(D3DTSS_ADDRESSU);
+        auto addrV = texStageStates_[stage].find(D3DTSS_ADDRESSV);
+        const GLint wrapS = (isNpot || (addrU != texStageStates_[stage].end() && addrU->second == 3u))
+                                ? GL_CLAMP_TO_EDGE
+                                : GL_REPEAT;
+        const GLint wrapT = (isNpot || (addrV != texStageStates_[stage].end() && addrV->second == 3u))
+                                ? GL_CLAMP_TO_EDGE
+                                : GL_REPEAT;
+        if (t->cachedWrapS != wrapS) {
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, wrapS);
+            t->cachedWrapS = wrapS;
+        }
+        if (t->cachedWrapT != wrapT) {
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, wrapT);
+            t->cachedWrapT = wrapT;
+        }
+        if (t->dirty && !t->rgba.empty()) {
+            if (!t->filterSet) {
+                glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+                glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+                t->filterSet = true;
+            }
+            glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, t->width, t->height, 0,
+                         GL_RGBA, GL_UNSIGNED_BYTE, t->rgba.data());
+            std::vector<uint8_t>().swap(t->rgba);
+            t->dirty = false;
+        }
+        return t->glTex;
+    };
+    auto uploadCubemap = [&](FTextureObj* t) -> GLuint {
+        if (!t->glTex) glGenTextures(1, &t->glTex);
+        glBindTexture(GL_TEXTURE_CUBE_MAP, t->glTex);
+        if (!t->filterSet) {
+            glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+            glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+            glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+            glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+            t->filterSet = true;
+        }
+        if (t->dirty) {
+            for (int f = 0; f < 6; ++f) {
+                if (!t->cubeFaces[f].empty()) {
+                    glTexImage2D(GL_TEXTURE_CUBE_MAP_POSITIVE_X + f, 0, GL_RGBA,
+                                 t->width, t->height, 0, GL_RGBA, GL_UNSIGNED_BYTE,
+                                 t->cubeFaces[f].data());
+                    std::vector<uint8_t>().swap(t->cubeFaces[f]);
+                }
+            }
+            t->dirty = false;
+        }
+        return t->glTex;
+    };
+
     const unsigned int texCount = (fvf & kFvfTexMask) >> 8;
-    const unsigned int rawColorOp = getTss0(1u /*D3DTSS_COLOROP*/, 4u /*MODULATE*/);
-    const unsigned int rawColorArg1 = getTss0(2u /*D3DTSS_COLORARG1*/, 2u /*TEXTURE*/) & 0x3Fu;
-    const unsigned int rawColorArg2 = getTss0(3u /*D3DTSS_COLORARG2*/, 1u /*CURRENT*/) & 0x3Fu;
-    const unsigned int rawAlphaOp = getTss0(4u /*D3DTSS_ALPHAOP*/, 2u /*SELECTARG1*/);
-    const unsigned int rawAlphaArg1 = getTss0(5u /*D3DTSS_ALPHAARG1*/, 2u /*TEXTURE*/) & 0x3Fu;
-    const unsigned int rawAlphaArg2 = getTss0(6u /*D3DTSS_ALPHAARG2*/, 1u /*CURRENT*/) & 0x3Fu;
+    const unsigned int rawColorOp = getTss(0, 1u /*D3DTSS_COLOROP*/, 4u /*MODULATE*/);
+    const unsigned int rawColorArg1 = getTss(0, 2u /*D3DTSS_COLORARG1*/, 2u /*TEXTURE*/) & 0x3Fu;
+    const unsigned int rawColorArg2 = getTss(0, 3u /*D3DTSS_COLORARG2*/, 1u /*CURRENT*/) & 0x3Fu;
+    const unsigned int rawAlphaOp = getTss(0, 4u /*D3DTSS_ALPHAOP*/, 2u /*SELECTARG1*/);
+    const unsigned int rawAlphaArg1 = getTss(0, 5u /*D3DTSS_ALPHAARG1*/, 2u /*TEXTURE*/) & 0x3Fu;
+    const unsigned int rawAlphaArg2 = getTss(0, 6u /*D3DTSS_ALPHAARG2*/, 1u /*CURRENT*/) & 0x3Fu;
     const bool stage0Disabled = (rawColorOp == 1u /*D3DTOP_DISABLE*/);
-    const bool hasStage0Tex = (!stage0Disabled && texCount > 0 && stageTextures_[0] != nullptr);
+
+    FTextureObj* tex0Obj = nullptr;
+    if (stageTextures_[0] != nullptr) {
+        auto tit = textures_.find(stageTextures_[0]);
+        if (tit != textures_.end()) tex0Obj = tit->second;
+    }
+    const bool stage0IsCube = (!stage0Disabled && tex0Obj != nullptr && tex0Obj->isCubemap);
+    const bool hasStage0Tex = (!stage0Disabled && !stage0IsCube && texCount > 0 && tex0Obj != nullptr);
 
     GLuint texId = whiteTex_;
-    if (hasStage0Tex) {
-        auto tit = textures_.find(stageTextures_[0]);
-        if (tit != textures_.end()) {
-            FTextureObj* t = tit->second;
-            if (!t->glTex) glGenTextures(1, &t->glTex);
-            glBindTexture(GL_TEXTURE_2D, t->glTex);
-            const bool isNpot = ((t->width & (t->width - 1)) != 0) || ((t->height & (t->height - 1)) != 0);
-            auto addrU = texStageStates_[0].find(D3DTSS_ADDRESSU);
-            auto addrV = texStageStates_[0].find(D3DTSS_ADDRESSV);
-            const GLint wrapS = (isNpot || (addrU != texStageStates_[0].end() && addrU->second == 3u))
-                                    ? GL_CLAMP_TO_EDGE
-                                    : GL_REPEAT;
-            const GLint wrapT = (isNpot || (addrV != texStageStates_[0].end() && addrV->second == 3u))
-                                    ? GL_CLAMP_TO_EDGE
-                                    : GL_REPEAT;
-            if (t->cachedWrapS != wrapS) {
-                glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, wrapS);
-                t->cachedWrapS = wrapS;
-            }
-            if (t->cachedWrapT != wrapT) {
-                glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, wrapT);
-                t->cachedWrapT = wrapT;
-            }
-            if (t->dirty && !t->rgba.empty()) {
-                if (!t->filterSet) {
-                    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-                    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-                    t->filterSet = true;
-                }
-                glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, t->width, t->height, 0,
-                             GL_RGBA, GL_UNSIGNED_BYTE, t->rgba.data());
-                std::vector<uint8_t>().swap(t->rgba);
-                t->dirty = false;
-            }
-            texId = t->glTex;
-        }
+    GLuint cube0Id = whiteCubeTex_;
+    if (stage0IsCube) {
+        glActiveTexture(GL_TEXTURE2);
+        cube0Id = uploadCubemap(tex0Obj);
+    } else if (hasStage0Tex) {
+        glActiveTexture(GL_TEXTURE0);
+        texId = uploadTex2D(tex0Obj, 0);
     }
-    const bool boundRealTex = (texId != whiteTex_);
+    const bool boundRealTex = stage0IsCube || (texId != whiteTex_);
     unsigned int effColorOp = rawColorOp;
     unsigned int effColorArg1 = rawColorArg1;
     unsigned int effAlphaOp = rawAlphaOp;
@@ -1813,6 +1904,54 @@ void FRPSDL::DrawGl(D3DPRIMITIVETYPE type,
                     static_cast<float>(tf & 0xFFu) / 255.0f,
                     static_cast<float>((tf >> 24) & 0xFFu) / 255.0f);
     }
+
+    // Stage 1 (e.g. envmapglass / envmapbasic reflection over textured base pass)
+    const unsigned int rawColorOp1 = getTss(1, 1u /*D3DTSS_COLOROP*/, 1u /*DISABLE*/);
+    const unsigned int rawColorArg1_1 = getTss(1, 2u, 2u /*TEXTURE*/) & 0x3Fu;
+    const unsigned int rawColorArg2_1 = getTss(1, 3u, 1u /*CURRENT*/) & 0x3Fu;
+    const unsigned int rawAlphaOp1 = getTss(1, 4u /*D3DTSS_ALPHAOP*/, 2u /*SELECTARG1*/);
+    const unsigned int rawAlphaArg1_1 = getTss(1, 5u, 2u /*TEXTURE*/) & 0x3Fu;
+    const unsigned int rawAlphaArg2_1 = getTss(1, 6u, 1u /*CURRENT*/) & 0x3Fu;
+    FTextureObj* tex1Obj = nullptr;
+    if (stageTextures_[1] != nullptr) {
+        auto tit = textures_.find(stageTextures_[1]);
+        if (tit != textures_.end()) tex1Obj = tit->second;
+    }
+    int stage1Mode = 0;
+    GLuint tex1Id = whiteTex_;
+    GLuint cube1Id = whiteCubeTex_;
+    if (rawColorOp1 != 1u /*D3DTOP_DISABLE*/ && tex1Obj != nullptr) {
+        if (tex1Obj->isCubemap) {
+            glActiveTexture(GL_TEXTURE3);
+            cube1Id = uploadCubemap(tex1Obj);
+            stage1Mode = 2;
+        } else if (texCount > 0) {
+            glActiveTexture(GL_TEXTURE1);
+            tex1Id = uploadTex2D(tex1Obj, 1);
+            stage1Mode = 1;
+        }
+    }
+    if (uStage0IsCubeLoc_ >= 0) glUniform1i(uStage0IsCubeLoc_, stage0IsCube ? 1 : 0);
+    if (uStage1ModeLoc_ >= 0) glUniform1i(uStage1ModeLoc_, stage1Mode);
+    if (stage1Mode != 0) {
+        if (uColorOp1Loc_ >= 0) glUniform1i(uColorOp1Loc_, static_cast<int>(rawColorOp1));
+        if (uColorArg1_1Loc_ >= 0) glUniform1i(uColorArg1_1Loc_, static_cast<int>(rawColorArg1_1));
+        if (uColorArg2_1Loc_ >= 0) glUniform1i(uColorArg2_1Loc_, static_cast<int>(rawColorArg2_1));
+        if (uAlphaOp1Loc_ >= 0) glUniform1i(uAlphaOp1Loc_, static_cast<int>(rawAlphaOp1));
+        if (uAlphaArg1_1Loc_ >= 0) glUniform1i(uAlphaArg1_1Loc_, static_cast<int>(rawAlphaArg1_1));
+        if (uAlphaArg2_1Loc_ >= 0) glUniform1i(uAlphaArg2_1Loc_, static_cast<int>(rawAlphaArg2_1));
+    }
+
+    // Bind dedicated texture units (never share sampler2D and samplerCube on one unit in GLES2)
+    glActiveTexture(GL_TEXTURE1);
+    glBindTexture(GL_TEXTURE_2D, tex1Id);
+    if (uTex1Loc_ >= 0) glUniform1i(uTex1Loc_, 1);
+    glActiveTexture(GL_TEXTURE2);
+    glBindTexture(GL_TEXTURE_CUBE_MAP, cube0Id);
+    if (uCube0Loc_ >= 0) glUniform1i(uCube0Loc_, 2);
+    glActiveTexture(GL_TEXTURE3);
+    glBindTexture(GL_TEXTURE_CUBE_MAP, cube1Id);
+    if (uCube1Loc_ >= 0) glUniform1i(uCube1Loc_, 3);
     glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D, texId);
     if (uTexLoc_ >= 0) glUniform1i(uTexLoc_, 0);
@@ -2114,27 +2253,35 @@ FIndexBufferObj* FRPSDL::ResolveIb(void* Handle) {
     return (it != indexBuffers_.end()) ? it->second : nullptr;
 }
 
+FVertexBufferObj* FRPSDL::ResolveVb(void* Handle) {
+    if (Handle == reinterpret_cast<void*>(static_cast<intptr_t>(-1)) ||
+        Handle == reinterpret_cast<void*>(static_cast<uintptr_t>(0xFFFFFFFFu))) {
+        return &scratchVb_;
+    }
+    auto it = vertexBuffers_.find(Handle);
+    return (it != vertexBuffers_.end()) ? it->second : nullptr;
+}
+
 // IRPDraw
 GENRESULT DACOM_API FRPSDL::DrawIndexedPrimitive(unsigned long Prim, unsigned int MinIndex,
                                                  unsigned int NumVertices, unsigned int StartIndex,
                                                  unsigned int Count) {
     void* activeVbHandle = selectedVb_ ? selectedVb_ : lastLockedVb_;
-    auto vit = vertexBuffers_.find(activeVbHandle);
+    FVertexBufferObj* vbo = ResolveVb(activeVbHandle);
     FIndexBufferObj* ibo = ResolveIb(selectedIb_);
-    if (vit == vertexBuffers_.end() || !ibo) {
+    if (!vbo || !ibo) {
         stats_.drawCalls++;
         stats_.vertices += NumVertices;
         stats_.primitives += CountPrimitives(static_cast<D3DPRIMITIVETYPE>(Prim), Count);
         return GR_OK;
     }
-    FVertexBufferObj* vbo = vit->second;
 #if defined(RPSDL_HAVE_OPENGL)
     if (glContext_) {
         if (vbo->dirty && !vbo->data.empty()) {
             if (!vbo->glVbo) glGenBuffers(1, &vbo->glVbo);
             glBindBuffer(GL_ARRAY_BUFFER, vbo->glVbo);
             glBufferData(GL_ARRAY_BUFFER, static_cast<GLsizeiptr>(vbo->data.size()), vbo->data.data(),
-                         (vbo == lastLockedVb_) ? GL_STREAM_DRAW : GL_STATIC_DRAW);
+                         (vbo == lastLockedVb_ || vbo == &scratchVb_) ? GL_STREAM_DRAW : GL_STATIC_DRAW);
             vbo->dirty = false;
         }
         if (ibo->dirty && !ibo->data.empty()) {
@@ -2273,26 +2420,32 @@ GENRESULT DACOM_API FRPSDL::DestroyVb(void** Handle) {
 }
 
 GENRESULT DACOM_API FRPSDL::ResizeVb(void* Handle, unsigned int Fvf, unsigned int Count) {
-    auto it = vertexBuffers_.find(Handle);
-    if (it == vertexBuffers_.end()) return GR_GENERIC;
-    it->second->fvf = Fvf;
-    it->second->capacity = Count;
-    it->second->stride = ComputeFvfStride(Fvf);
-    it->second->data.resize(static_cast<size_t>(Count) * it->second->stride, 0);
-    it->second->dirty = true;
+    FVertexBufferObj* vbo = ResolveVb(Handle);
+    if (!vbo) return GR_GENERIC;
+    vbo->fvf = Fvf;
+    vbo->capacity = Count;
+    vbo->stride = ComputeFvfStride(Fvf);
+    vbo->data.resize(static_cast<size_t>(Count) * vbo->stride, 0);
+    vbo->dirty = true;
     return GR_OK;
 }
 
 GENRESULT DACOM_API FRPSDL::CopyVertices(void* Handle, unsigned int* OutOffset,
                                          const FRpVertexSrcDesc* SrcData,
                                          unsigned int StartVertex, unsigned int Count) {
-    auto it = vertexBuffers_.find(Handle);
-    if (it == vertexBuffers_.end() || !SrcData) return GR_GENERIC;
+    FVertexBufferObj* vbo = ResolveVb(Handle);
+    if (!vbo || !SrcData) return GR_GENERIC;
     unsigned int base = OutOffset ? *OutOffset : 0;
-    FVertexBufferObj* vbo = it->second;
-    if (base + Count > vbo->capacity) {
-        vbo->capacity = base + Count;
-        vbo->data.resize(static_cast<size_t>(vbo->capacity) * vbo->stride, 0);
+    if (vbo == &scratchVb_) {
+        vbo->fvf = SrcData->SrcFvf;
+        vbo->stride = ComputeFvfStride(vbo->fvf);
+        base = 0;
+        if (OutOffset) *OutOffset = 0;
+    }
+    const size_t needBytes = static_cast<size_t>(base + Count) * vbo->stride;
+    if (base + Count > vbo->capacity || vbo->data.size() < needBytes) {
+        if (base + Count > vbo->capacity) vbo->capacity = base + Count;
+        if (vbo->data.size() < needBytes) vbo->data.resize(needBytes, 0);
     }
     if (!CopyVertexDescToBuffer(vbo->data.data(), vbo->fvf, base, SrcData, StartVertex, Count)) {
         return GR_GENERIC;
@@ -2302,9 +2455,8 @@ GENRESULT DACOM_API FRPSDL::CopyVertices(void* Handle, unsigned int* OutOffset,
 }
 
 GENRESULT DACOM_API FRPSDL::LockVb(void* Handle, unsigned int* Offset, void** Out, unsigned int Count) {
-    auto it = vertexBuffers_.find(Handle);
-    if (it == vertexBuffers_.end() || !Out) return GR_GENERIC;
-    FVertexBufferObj* vbo = it->second;
+    FVertexBufferObj* vbo = ResolveVb(Handle);
+    if (!vbo || !Out) return GR_GENERIC;
     if (Count > vbo->capacity) {
         vbo->capacity = Count;
         vbo->data.resize(static_cast<size_t>(Count) * vbo->stride, 0);
@@ -2315,8 +2467,8 @@ GENRESULT DACOM_API FRPSDL::LockVb(void* Handle, unsigned int* Offset, void** Ou
 }
 
 GENRESULT DACOM_API FRPSDL::UnlockVb(void* Handle) {
-    auto it = vertexBuffers_.find(Handle);
-    if (it != vertexBuffers_.end()) it->second->dirty = true;
+    FVertexBufferObj* vbo = ResolveVb(Handle);
+    if (vbo) vbo->dirty = true;
     return GR_OK;
 }
 
@@ -2326,24 +2478,22 @@ GENRESULT DACOM_API FRPSDL::UnsupportedVertexBufferOperation(void* Handle) {
 }
 
 GENRESULT DACOM_API FRPSDL::SelectVb(void* Handle) {
-    if (vertexBuffers_.find(Handle) == vertexBuffers_.end()) return GR_GENERIC;
+    if (!ResolveVb(Handle)) return GR_GENERIC;
     selectedVb_ = Handle;
     return GR_OK;
 }
 
 GENRESULT DACOM_API FRPSDL::GetVbInfo(void* Handle, unsigned int* OutFvf, unsigned int* OutCount) {
-    auto it = vertexBuffers_.find(Handle);
-    if (it == vertexBuffers_.end()) return GR_GENERIC;
-    if (OutFvf) *OutFvf = it->second->fvf;
-    if (OutCount) *OutCount = it->second->capacity;
+    FVertexBufferObj* vbo = ResolveVb(Handle);
+    if (!vbo) return GR_GENERIC;
+    if (OutFvf) *OutFvf = vbo->fvf;
+    if (OutCount) *OutCount = vbo->capacity;
     return GR_OK;
 }
 
 GENRESULT DACOM_API FRPSDL::IsVbValid(void* Handle) {
     // Retail RP8 FDirectX8::IsVbValid returns 1 when valid, GR_OK (0) when invalid.
-    if (!Handle) return GR_OK;
-    if (Handle == reinterpret_cast<void*>(static_cast<intptr_t>(-1))) return static_cast<GENRESULT>(1);
-    return (vertexBuffers_.find(Handle) != vertexBuffers_.end()) ? static_cast<GENRESULT>(1) : GR_OK;
+    return ResolveVb(Handle) ? static_cast<GENRESULT>(1) : GR_OK;
 }
 
 // IGammaControl
@@ -2449,6 +2599,55 @@ GENRESULT DACOM_API FRPSDL::GetImageInfo(_D3DXIMAGE_INFO* OutInfo, unsigned int 
 }
 
 GENRESULT DACOM_API FRPSDL::LoadCubemap(IFileSystem* FileSystem, const char* Path, void** OutHandle) {
+    if (!FileSystem || !Path || !OutHandle) return GR_INVALID_PARMS;
+    *OutHandle = nullptr;
+
+    FFileSystemDesc desc{};
+    desc.Size = 0x34;
+    desc.ComponentName = "FileSystem";
+    desc.Path = Path;
+    desc.Access = 0x80000000u;
+    desc.ShareMode = 1;
+    desc.Creation = 3;
+    desc.Flags = 0x08000080u;
+    desc.Field30 = static_cast<unsigned long>(-1);
+
+    intptr_t file = FileSystem->OpenByDesc(&desc);
+    if (file == -1) return static_cast<GENRESULT>(-7);
+
+    unsigned long fileSize = FileSystem->GetSize(static_cast<unsigned long>(file), nullptr);
+    if (fileSize == 0 || fileSize == static_cast<unsigned long>(-1)) {
+        FileSystem->CloseFile(static_cast<unsigned long>(file));
+        return GR_GENERIC;
+    }
+
+    std::vector<uint8_t> bytes(fileSize);
+    unsigned long bytesRead = 0;
+    int ok = FileSystem->Read(static_cast<unsigned long>(file), bytes.data(), fileSize, &bytesRead, 0);
+    FileSystem->CloseFile(static_cast<unsigned long>(file));
+    if (!ok || bytesRead == 0) return GR_GENERIC;
+
+    DecodedCubemap cube;
+    D3DXIMAGE_INFO info{};
+    if (DecodeDdsCubemap(bytes.data(), bytesRead, &cube, &info)) {
+        unsigned int fmt = info.Format;
+        void* handle = nullptr;
+        if (CreateTexture(static_cast<int>(cube.size), static_cast<int>(cube.size),
+                          &fmt, static_cast<unsigned int>(info.MipLevels), 0, &handle) < 0) {
+            return GR_GENERIC;
+        }
+        auto tit = textures_.find(handle);
+        if (tit == textures_.end()) return GR_GENERIC;
+        FTextureObj* tex = tit->second;
+        tex->isCubemap = true;
+        for (int f = 0; f < 6; ++f) {
+            tex->cubeFaces[f] = std::move(cube.faces[f]);
+        }
+        tex->dirty = true;
+        *OutHandle = handle;
+        return GR_OK;
+    }
+
     return LoadTexture(FileSystem, Path, OutHandle);
 }
 

@@ -674,10 +674,34 @@ inline char* _strlwr(char* s) {
 #define _strdup strdup
 #endif
 #ifndef _itoa
+inline char* FlFormatUnsignedRadix(uint64_t val, char* str, int base) {
+    static constexpr char kDigits[] = "0123456789abcdefghijklmnopqrstuvwxyz";
+    if (base < 2 || base > 36) base = 10;
+    char tmp[65];
+    int i = 0;
+    if (val == 0) {
+        tmp[i++] = '0';
+    } else {
+        const uint64_t ubase = static_cast<uint64_t>(base);
+        while (val != 0) {
+            tmp[i++] = kDigits[val % ubase];
+            val /= ubase;
+        }
+    }
+    int j = 0;
+    while (i > 0) str[j++] = tmp[--i];
+    str[j] = '\0';
+    return str;
+}
 inline char* _itoa(int value, char* str, int base) {
     if (!str) return str;
-    if (base == 16) snprintf(str, 32, "%x", (unsigned int)value);
-    else snprintf(str, 32, "%d", value);
+    if (base < 2 || base > 36) base = 10;
+    if (base == 10 && value < 0) {
+        str[0] = '-';
+        FlFormatUnsignedRadix(static_cast<uint64_t>(-static_cast<int64_t>(value)), str + 1, 10);
+    } else {
+        FlFormatUnsignedRadix(static_cast<uint32_t>(value), str, base);
+    }
     return str;
 }
 #endif
@@ -912,14 +936,18 @@ inline char* _strupr(char* s) {
 }
 inline char* _ultoa(unsigned long value, char* str, int radix) {
     if (!str) return nullptr;
-    if (radix == 16) std::snprintf(str, 32, "%lx", value);
-    else std::snprintf(str, 32, "%lu", value);
+    FlFormatUnsignedRadix(static_cast<uint64_t>(value), str, radix);
     return str;
 }
 inline char* _ltoa(long value, char* str, int radix) {
     if (!str) return nullptr;
-    if (radix == 16) std::snprintf(str, 32, "%lx", value);
-    else std::snprintf(str, 32, "%ld", value);
+    if (radix < 2 || radix > 36) radix = 10;
+    if (radix == 10 && value < 0) {
+        str[0] = '-';
+        FlFormatUnsignedRadix(static_cast<uint64_t>(-(value + 1)) + 1ULL, str + 1, 10);
+    } else {
+        FlFormatUnsignedRadix(static_cast<uint64_t>(value), str, radix);
+    }
     return str;
 }
 #ifndef _TRUNCATE

@@ -641,7 +641,9 @@ namespace
         *reinterpret_cast<float*>(C + 0xf8) = Centre.Y;
         *reinterpret_cast<float*>(C + 0xfc) = Centre.Z;
 
-        unsigned char** const Table = *reinterpret_cast<unsigned char***>(C);
+        unsigned char** const Table = reinterpret_cast<unsigned char**>(Clouds->PuffTable);
+        if (Table == nullptr)
+            return;
 
         // 00550e6f..00550f16: pass 1 over every puff.
         int Active = 0;
@@ -739,7 +741,7 @@ namespace
                 bool bAccept = true;
                 if (!(Visibility >= *reinterpret_cast<float*>(C + 0x10c)))
                 {
-                    Universe::IZoneImmersion const* const Owner = *(Universe::IZoneImmersion const**)(C + 0xc4);
+                    Universe::IZone const* const Owner = Clouds->ZonePtr;
                     if (Owner == nullptr)
                         bAccept = false;
                     else

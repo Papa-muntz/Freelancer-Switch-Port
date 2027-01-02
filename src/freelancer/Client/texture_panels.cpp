@@ -1078,7 +1078,7 @@ void FTexturePanels::Load(char const* IniPath,
                     static_cast<FNebulaClouds*>(operator new(sizeof(FNebulaClouds)));
                 NebulaCloudsConstruct(Clouds);
                 NebulaCloudsParseIni(Clouds, Reader, &Shapes);
-                *reinterpret_cast<FTexturePanels**>(Clouds->Raw + 0xc4) = this;
+                Clouds->ZonePtr = reinterpret_cast<Universe::IZone*>(this);
                 *reinterpret_cast<float*>(Clouds->Raw + 0x104) = 0.5f; // 0x3f000000
                 *reinterpret_cast<float*>(Clouds->Raw + 0x108) = 0.9f; // 0x3f666666
                 *reinterpret_cast<float*>(Clouds->Raw + 0x10c) = 1.1f; // 0x3f8ccccd
@@ -1320,7 +1320,7 @@ void TexturePanelDrawClouds(FNebulaClouds* Clouds, void* Camera, void* Exclusion
         return;
     if (*reinterpret_cast<int*>(B + 0x14) == 0)
         return;
-    if (*reinterpret_cast<FTexShape**>(B + 0x28) == nullptr)
+    if (Clouds->PuffShapes[0] == nullptr)
         return;
 
     // 0x00551565..0x00551593: camera slot 4 (+0x10) -> twelve dwords copied into a local
@@ -1382,7 +1382,7 @@ void TexturePanelDrawClouds(FNebulaClouds* Clouds, void* Camera, void* Exclusion
     // 0x0055173a..0x005517a9: the first shape's alpha probe, cached in its +0x04 while negative.
     // FUN_005b7010(0) seeds the id, TextureLib slot 23 (+0x5c, GetGroupPixelFormat) on the
     // shape's record fills it (result untested), then FUN_00552420, zero-extended into +0x04.
-    FTexShape* const Shape0 = *reinterpret_cast<FTexShape**>(B + 0x28);
+    FTexShape* const Shape0 = Clouds->PuffShapes[0];
     if (Shape0->Field04 < 0)
     {
         int Fmt = PixelFormatFromD3D(0);
@@ -1494,7 +1494,9 @@ void TexturePanelDrawClouds(FNebulaClouds* Clouds, void* Camera, void* Exclusion
     float const InvNear = static_cast<float>(1.0f / (static_cast<double>(NearHi) - NearLo));
 
     FVertexMemoryLock Desc = {}; // [ESP+0xa0]: VB wrapper, FVF, start vertex, bits
-    unsigned char** const Table = *reinterpret_cast<unsigned char***>(B);
+    unsigned char** const Table = reinterpret_cast<unsigned char**>(Clouds->PuffTable);
+    if (Table == nullptr)
+        return;
     // 0x00551b2e..0x00551b57 and 0x005522d8..0x005522f1: the count +0xc is re-read at every
     // iteration's test; the table pointer is read once and stepped.
     for (int I = 0; I < *reinterpret_cast<int*>(B + 0xc); ++I)
@@ -1638,8 +1640,9 @@ void TexturePanelDrawClouds(FNebulaClouds* Clouds, void* Camera, void* Exclusion
         }
 
         // 0x00552014..0x00552021: shape +0x28[puff +0x1c]; a null shape skips the puff.
+        int const ShapeIdx = *reinterpret_cast<int*>(Puff + 0x1c);
         FTexShape const* const Shape =
-            *reinterpret_cast<FTexShape**>(B + 0x28 + *reinterpret_cast<int*>(Puff + 0x1c) * 4);
+            (ShapeIdx >= 0 && ShapeIdx < 8) ? Clouds->PuffShapes[ShapeIdx] : nullptr;
         if (Shape == nullptr)
             continue;
 

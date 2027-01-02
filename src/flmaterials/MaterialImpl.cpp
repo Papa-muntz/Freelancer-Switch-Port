@@ -1494,8 +1494,8 @@ namespace
         FNomadContext* Submit = (FNomadContext*)(Context);
         if ((Flags & 0x100) != 0)
         {
-            const uintptr_t IbBase = *(const uintptr_t*)(
-                (const unsigned char*)(Submit->IbWrapper) + 4);
+            const uintptr_t IbBase = static_cast<uintptr_t>(
+                static_cast<const FIbScratch*>(Submit->IbWrapper)->Bias);
             const GENRESULT Result = RpDrawIndexed(RpDraw, Prim, Start, Count,
                 (const void*)(IbBase + IbStart), IndexSpan);
             if (Result >= 0)
@@ -3921,8 +3921,7 @@ GENRESULT FMaterialImpl::DrawShadow(void* Context, unsigned long Prim, unsigned 
         bool bDrawn = false;
         if ((Flags & 0x100) != 0)
         {
-            const unsigned long IbBase = *(const unsigned long*)(
-                (unsigned char*)(Submit->IbWrapper) + 4);
+            const unsigned long IbBase = static_cast<const FIbScratch*>(Submit->IbWrapper)->Bias;
             Result = RpDraw_->DrawIndexedPrimitive(Prim, Start, Count,
                 IbBase + IbStart, IndexSpan);
             bDrawn = Result >= 0;

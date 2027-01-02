@@ -5,6 +5,32 @@
 
 ---
 
+## Текущий прогресс (`v0.5.137`)
+
+- **Фикс оставшихся сырых чтений `FNebulaClouds::Raw` в `texture_panels.cpp` и очистка логов `[TL]`/`[Maneuver]` (`v0.5.137`):**
+  - `src/freelancer/Client/texture_panels.cpp`: заменены все 5 сырых обращений к `Clouds->Raw` на именованные поля `Clouds->ZonePtr` (строка 1081), `Clouds->PuffShapes[0]` (1323, 1385), `Clouds->PuffTable` с null-guard (1497) и `Clouds->PuffShapes[ShapeIdx]` с проверкой границ `0..7` (1641). Устранён краш в `TexturePanelDrawClouds` (`PC=+0xd4ee4 FAR=0x399999993f93939b`).
+  - Удалены временные диагностические логи `[TL]` / `[Maneuver]` из `tradelane_fx.cpp` и `hud_maneuvers.cpp`: логами `v0.5.136` подтверждено, что для игрока (`ship=0xb`) звук `jump_in.wav` играет ровно **1 раз**, а дополнительные звуки издают входящие одновременно NPC-напарники звена (`0xd`, `0xe`, `0xc`, штатное поведение оригинала).
+
+## Текущий прогресс (`v0.5.136`)
+
+- **Второй фикс краша `LocalNebulaCloudsUpdate` (`Clouds->ZonePtr`, `v0.5.136`):**
+  - `src/freelancer/Client/cli_nebula.cpp:744`: заменён сырой `*(Universe::IZoneImmersion const**)(C + 0xc4)` на именованное поле `Clouds->ZonePtr` (как в строках 919 и 1938). Устранён краш в `v0.5.135` (`PC=+0xcc2a4 FAR=0x5d`). Проверено, что других сырых чтений указателей из `FNebulaClouds::Raw` в `cli_nebula.cpp` не осталось.
+
+## Текущий прогресс (`v0.5.135`)
+
+- **Уменьшенная точка миссии / рамки контактов (`scratchVb_` в `RPSDL`), краш туманностей (`PuffTable`) и диагностика двойного звука торгового пути (`v0.5.135`):**
+  - `src/RPSDL/RPSDL.h`, `src/RPSDL/RPSDL.cpp`: добавлены `scratchVb_` и `ResolveVb()` для sentinel-хэндла `(void*)(intptr_t)-1` в `CopyVertices`, `SelectVb`, `LockVb`, `UnlockVb`, `ResizeVb`, `GetVbInfo`, `IsVbValid` и `DrawIndexedPrimitive` (по аналогии с `scratchIb_` / `ResolveIb()`). Ранее `FlushImmedBatch()` (`Win3DImmedDrawLine`) отбрасывался с `GR_GENERIC`, из-за чего не рисовались уменьшенная точка миссии (`DrawWaypointMarker`), невыделенные рамки контактов (`DrawContactBracket`) и маркеры упреждения (`DrawLeadMarkers`).
+  - `src/freelancer/Client/cli_nebula.cpp`: в `LocalNebulaCloudsUpdate` (строка 644) заменён сырой `*reinterpret_cast<unsigned char***>(C)` на `reinterpret_cast<unsigned char**>(Clouds->PuffTable)` с null-guard — устранён краш после 12м41с в `v0.5.134` (`PC=+0xcbf84 FAR=0xf50464c20`).
+  - `src/freelancer/Client/tradelane_fx.cpp`, `src/freelancer/Client/hud_maneuvers.cpp`: при `bPreservedEnterDone` сохраняется и бит `0x01` (splash) вместе с `0x02` после `&= 0xfau`; добавлены компактные временные логи `[TL]` / `[Maneuver]` для точного определения источника двойного звука при стыковке с торговым путём.
+
+## Текущий прогресс (`v0.5.134`)
+
+- **Ворота док-станции (`_itoa` radix 24), стёкла кораблей (`FIbScratch::Bias` + `RPSDL` cubemap/Stage 1), 3D-маркер миссии и двойной звук торгового пути (`v0.5.134`):**
+  - `src/compat/windows.h`: реализовано полноценное форматирование произвольного основания `2..36` в `_itoa` / `_ltoa` / `_ultoa` через `FlFormatUnsignedRadix`. Ранее `_itoa((int)Id, Phy.Name, 0x18)` печатал десятичный `%d` (10–12 байт), переполняя `PhySys::CreateParms::Name[8]` прямо в `bHasInertia`/`Inertia` (для `CSolar` давало `+INF`/`NaN` инерцию и ломало позы всех 4 подвижных створок `dock1a/2a/1b/2b_lod1`).
+  - `src/flmaterials/MaterialImpl.cpp`: в `FlmMeshDrawPass` (строка 1498) и `FMaterialImpl::DrawShadow` (строка 3924) заменено сырое `+ 4` на `static_cast<const FIbScratch*>(Submit->IbWrapper)->Bias` (на LP64 `Bias` лежит на `+8`). Чинит битую геометрию стёкол (`KindGlass`/`KindEnvMap`), `KindColorize` (3D фиолетовый маркер миссии `3dnavpoint.3db`), `KindHudIcon`, `KindHudAnim`, `KindEngineGlow`, `KindPlanetWater` и `DrawShadow`.
+  - `src/RPSDL/TexDecode.*`, `src/RPSDL/RPSDL.*`: добавлено декодирование 6-гранных DDS cubemap (`DecodeDdsCubemap`), `GL_TEXTURE_CUBE_MAP` в `FRPSDL::LoadCubemap` + резервный `whiteCubeTex_`, расчёт `vRefl` в вершинном шейдере, и поддержка **Stage 1** (2D и cubemap на отдельных texture unit `GL_TEXTURE0..3`).
+  - `src/freelancer/Client/tradelane_fx.cpp`: в `TradeLaneRingSideCommand` добавлена проверка `traverse_rings` (с инверсией `bDirection` при отсутствии кольца, как в `ResolveLaneStart`); в `TradeLaneStartCommand` сохраняется бит `TlShipFlags185 & 2u` при переключении `Old != NewRing` на том же кольце — устранён повторный запуск `basic_tl_ship_enter` (`jump_in.wav`).
+
 ## Текущий прогресс (`v0.5.133`)
 
 - **Фикс ложного порога указателя `< 0x100000000ULL` в `Watchable` / `BaseWatcher` (`BUG-012`, `v0.5.133`):**

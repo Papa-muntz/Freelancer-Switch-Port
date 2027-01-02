@@ -42,6 +42,8 @@ struct FTextureObj {
     int cachedWrapS = -1;
     int cachedWrapT = -1;
     bool filterSet = false;
+    bool isCubemap = false;
+    std::vector<uint8_t> cubeFaces[6];
     bool dirty = false;
     bool valid = true;
 };
@@ -227,6 +229,7 @@ private:
     bool InitGlResources();
     void ShutdownGlResources();
     FIndexBufferObj* ResolveIb(void* Handle);
+    FVertexBufferObj* ResolveVb(void* Handle);
     void ApplyGlRenderStates();
     void DrawGl(D3DPRIMITIVETYPE type,
                 unsigned int fvf,
@@ -254,8 +257,20 @@ private:
     size_t dynamicIboCapacity_ = 0;
     uint32_t vao_ = 0;
     uint32_t whiteTex_ = 0;
+    uint32_t whiteCubeTex_ = 0;
     int uMvpLoc_ = -1;
     int uTexLoc_ = -1;
+    int uCube0Loc_ = -1;
+    int uStage0IsCubeLoc_ = -1;
+    int uTex1Loc_ = -1;
+    int uCube1Loc_ = -1;
+    int uStage1ModeLoc_ = -1;
+    int uColorOp1Loc_ = -1;
+    int uColorArg1_1Loc_ = -1;
+    int uColorArg2_1Loc_ = -1;
+    int uAlphaOp1Loc_ = -1;
+    int uAlphaArg1_1Loc_ = -1;
+    int uAlphaArg2_1Loc_ = -1;
     int uDiffuseLoc_ = -1;
     int uAlphaTestLoc_ = -1;
     int uAlphaRefLoc_ = -1;
@@ -333,6 +348,7 @@ private:
     std::vector<FVertexBufferObj*> transientLocks_;
     size_t transientLockCursor_ = 0;
     FIndexBufferObj scratchIb_;
+    FVertexBufferObj scratchVb_;
     void* selectedVb_ = nullptr;
     void* lastLockedVb_ = nullptr;
     void* selectedIb_ = nullptr;

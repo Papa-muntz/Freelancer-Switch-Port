@@ -149,3 +149,40 @@
 - **Причина:** ASLR на Switch может размещать кучу ниже 4 ГБ (`0x65f14000`, `0x6db6aed0`); эвристика `< 0x100000000ULL` в `Watchable::unwatch()` и `BaseWatcher::set_pointer()` преждевременно прерывала отвязку `BaseWatcher`, оставляя висячий `Node->Watched` на освобождённую и переиспользованную память (`0x3f80000000000000` в `Head`).
 - **Файлы:** `src/Common/common_watchable.cpp`, `src/Common/common_basewatcher.cpp`
 - **Решение (`v0.5.133`):** порог снижен до `< 0x10000ULL`.
+
+### BUG-013 — Переполнение `PhySys::CreateParms::Name[8]` из-за `_itoa(..., 0x18)`
+- **Статус:** `fixed` (`v0.5.134`)
+- **Симптом:** Сломанные ворота стыковочных колец (`dock1a/2a/1b/2b_lod1` повёрнуты/смещены и торчат из колец).
+- **Причина:** `CSolar::init_physics` (`src/Common/common_csolar.cpp:399`) и ещё 8 вызовов в `Common` передают в `_itoa(..., Phy.Name, 0x18)` основание `24` (7 цифр + `\0` = 8 байт для любого 32-битного ID). Шим `_itoa` в `src/compat/windows.h` поддерживал только `base == 16`, а для `24` писал `%d` (10–12 байт), переполняя `Name[8]` в `bHasInertia`/`Inertia` → `InvRotInertia = +INF`/`NaN` → `FLControllerGolem` ломал позы подвижных створок.
+- **Файлы:** `src/compat/windows.h`
+- **Решение (`v0.5.134`):** добавлен `FlFormatUnsignedRadix` (`base` `2..36`) для `_itoa`, `_ltoa` и `_ultoa` (знаковый вывод только при `base == 10`).
+
+### BUG-014 — Сырое смещение `+ 4` в `FIbScratch` (`FlmMeshDrawPass` / `DrawShadow`) и отсутствие cubemap/Stage 1 в `RPSDL`
+- **Статус:** `fixed` (`v0.5.134`)
+- **Симптом:** Сломанные/чёрные стёкла у кораблей (`HighGlassMaterial` / `EnvMapMaterial`), сломанная отрисовка 3D-маркера миссии (`3dnavpoint.3db` / `KindColorize`), `KindHudIcon`, `KindHudAnim`, `KindEngineGlow`.
+- **Причина:**
+  1. `FlmMeshDrawPass` (`src/flmaterials/MaterialImpl.cpp:1498`) и `FMaterialImpl::DrawShadow` (`:3924`) читали `*(uintptr_t*)(IbWrapper + 4)` вместо `FIbScratch::Bias` (`+8` на LP64), беря старшие 32 бита указателя `IndexBuffer` как `StartIndex`.
+  2. `RPSDL::LoadCubemap` загружал только 1-ю грань DDS cubemap как 2D-текстуру, шейдер не считал `reflect()` для `D3DTSS_TCI_CAMERASPACEREFLECTIONVECTOR` (`0x30000`) и игнорировал Stage 1.
+- **Файлы:** `src/flmaterials/MaterialImpl.cpp`, `src/RPSDL/TexDecode.h`, `src/RPSDL/TexDecode.cpp`, `src/RPSDL/RPSDL.h`, `src/RPSDL/RPSDL.cpp`
+- **Решение (`v0.5.134`):** переход на `FIbScratch::Bias`; добавлены `DecodeDdsCubemap`, `GL_TEXTURE_CUBE_MAP`, `whiteCubeTex_`, `vRefl` и Stage 1 (на отдельных texture unit `GL_TEXTURE0..3`).
+
+### BUG-015 — Двойной звук стыковки с торговым путём (`jump_in.wav`)
+- **Статус:** `fixed` (`v0.5.134`)
+- **Симптом:** При стыковке с торговым путём звук входа `basic_tl_ship_enter` (`jump_in.wav`) проигрывается дважды.
+- **Причина:** `TradeLaneRingSideCommand` выбирал `bDirection` только по `get_lane_direction` без проверки `traverse_rings`, привязывая корабль к `Old` с неверным `SideKey`. При подлёте `TlRingUpdateShips(Old)` проигрывал `jump_in.wav` (#1) и ставил `TlShipFlags185 |= 2u`. Затем `TradeLaneStartCommand` находил истинный `LaneSide` (`Old != NewRing`), вызывал `TlShipLeaveRingEffects(Old, Ship)` → `TlShipClearFlags` (стирая бит `2u`), и на следующем кадре `TlRingUpdateShips(NewRing)` проигрывал `jump_in.wav` (#2).
+- **Файлы:** `src/freelancer/Client/tradelane_fx.cpp`
+- **Решение (`v0.5.134`–`v0.5.135`):** проверка `traverse_rings` в `TradeLaneRingSideCommand` и сохранение битов `TlShipFlags185 & 3u` в `TradeLaneStartCommand` при `Old != NewRing` на том же `Anchor`. Логи `v0.5.136` подтвердили, что для игрока (`ship=0xb`) звук `jump_in.wav` играет ровно 1 раз; слышимое «удвоение» при полёте в строю вызывают входящие в то же кольцо NPC-напарники (`0xd`, `0xe`, `0xc`, штатное поведение оригинала).
+
+### BUG-016 — Краш в `LocalNebulaCloudsUpdate` / `TexturePanelDrawClouds` (сырые чтения `FNebulaClouds::Raw`)
+- **Статус:** `fixed` (`v0.5.135`–`v0.5.137`)
+- **Симптом:** Краш в `v0.5.134` (`PC=+0xcbf84 FAR=0xf50464c20`), `v0.5.135` (`PC=+0xcc2a4 FAR=0x5d`) и `v0.5.136` (`PC=+0xd4ee4 FAR=0x399999993f93939b`).
+- **Причина:** В `cli_nebula.cpp` (644, 744) и `texture_panels.cpp` (1081, 1323, 1385, 1497, 1641) читались/писались сырые указатели из `FNebulaClouds::Raw` вместо именованных полей `Clouds->PuffTable`, `Clouds->ZonePtr` и `Clouds->PuffShapes`.
+- **Файлы:** `src/freelancer/Client/cli_nebula.cpp`, `src/freelancer/Client/texture_panels.cpp`
+- **Решение (`v0.5.135`–`v0.5.137`):** все 7 обращений переведены на `Clouds->PuffTable`, `Clouds->ZonePtr` и `Clouds->PuffShapes` (с null- и bounds-проверками).
+
+### BUG-017 — `FRPSDL` отбрасывает sentinel-VB `(void*)(intptr_t)-1` (`Win3DImmedDrawLine`)
+- **Статус:** `fixed` (`v0.5.135`)
+- **Симптом:** Не рисуется уменьшенная точка миссии до выбора (`DrawWaypointMarker`), а также невыделенные рамки контактов, маркеры упреждения и проволочные контролы (`FlushImmedBatch`).
+- **Причина:** В `FRPSDL` поддерживался `(void*)-1` для индексных буферов (`scratchIb_` / `ResolveIb()`), но отсутствовали `scratchVb_` / `ResolveVb()` для вершинных буферов в `CopyVertices`, `SelectVb` и `DrawIndexedPrimitive`.
+- **Файлы:** `src/RPSDL/RPSDL.h`, `src/RPSDL/RPSDL.cpp`
+- **Решение (`v0.5.135`):** добавлены `scratchVb_` и `ResolveVb()` во все методы `IRPVertexBuffer` и `DrawIndexedPrimitive`.

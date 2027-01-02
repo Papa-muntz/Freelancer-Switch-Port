@@ -594,4 +594,65 @@ bool ConvertPixelsToRgba8(uint32_t rawFmt,
     return true;
 }
 
+namespace {
+
+size_t DdsLevelByteSize(uint32_t fmt, uint32_t w, uint32_t h) {
+    if (w == 0) w = 1;
+    if (h == 0) h = 1;
+    if (fmt == kFourCcDxt1) {
+        return static_cast<size_t>((w + 3) / 4) * ((h + 3) / 4) * 8;
+    }
+    if (fmt == kFourCcDxt2 || fmt == kFourCcDxt3 || fmt == kFourCcDxt4 || fmt == kFourCcDxt5) {
+        return static_cast<size_t>((w + 3) / 4) * ((h + 3) / 4) * 16;
+    }
+    if (fmt == kD3dFmtA8R8G8B8 || fmt == kD3dFmtX8R8G8B8) return static_cast<size_t>(w) * h * 4;
+    if (fmt == kD3dFmtR8G8B8) return static_cast<size_t>(w) * h * 3;
+    if (fmt == kD3dFmtR5G6B5 || fmt == kD3dFmtX1R5G5B5 || fmt == kD3dFmtA1R5G5B5 ||
+        fmt == kD3dFmtA4R4G4B4 || fmt == kD3dFmtA8L8) {
+        return static_cast<size_t>(w) * h * 2;
+    }
+    if (fmt == kD3dFmtP8 || fmt == kD3dFmtL8 || fmt == kD3dFmtA8) return static_cast<size_t>(w) * h;
+    return static_cast<size_t>(w) * h * 4;
+}
+
+} // namespace
+
+bool DecodeDdsCubemap(const void* data, size_t size, DecodedCubemap* outCube, D3DXIMAGE_INFO* outInfo) {
+    if (!data || !outCube || size < 128) return false;
+    const auto* bytes = static_cast<const uint8_t*>(data);
+    D3DXIMAGE_INFO info{};
+    if (!InspectDds(bytes, size, &info)) return false;
+
+    const uint32_t caps2 = ReadU32(bytes + 112);
+    if ((caps2 & 0x200u /*DDSCAPS2_CUBEMAP*/) == 0) return false;
+    if (info.Width == 0 || info.Width != info.Height) return false;
+
+    const uint32_t faceSize = info.Width;
+    const uint32_t mips = (info.MipLevels > 0) ? info.MipLevels : 1u;
+    const size_t mip0Bytes = DdsLevelByteSize(info.Format, faceSize, faceSize);
+    size_t faceChainBytes = 0;
+    uint32_t lw = faceSize;
+    uint32_t lh = faceSize;
+    for (uint32_t m = 0; m < mips; ++m) {
+        faceChainBytes += DdsLevelByteSize(info.Format, lw, lh);
+        lw = (lw > 1u) ? (lw >> 1) : 1u;
+        lh = (lh > 1u) ? (lh >> 1) : 1u;
+    }
+
+    size_t offset = 128;
+    outCube->size = faceSize;
+    for (int f = 0; f < 6; ++f) {
+        if (offset + mip0Bytes > size) return false;
+        if (!ConvertPixelsToRgba8(info.Format, faceSize, faceSize, 0, bytes + offset, &outCube->faces[f])) {
+            return false;
+        }
+        offset += faceChainBytes;
+    }
+    if (outInfo) {
+        *outInfo = info;
+        outInfo->ResourceType = 4; // D3DRTYPE_CUBETEXTURE
+    }
+    return true;
+}
+
 } // namespace rpsdl

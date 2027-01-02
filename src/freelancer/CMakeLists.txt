@@ -1,4 +1,4 @@
-set(FL_SWITCH_VERSION "0.5.133")
+set(FL_SWITCH_VERSION "0.5.137")
 
 add_library(freelancer_client STATIC
     Client/client_state.cpp

@@ -1158,6 +1158,9 @@ bool TradeLaneStartCommand(FClientGameobj* EntranceRing, FClientGameobj* ExitRin
     FTradeLaneRingRuntime* const NewRing = TradeLaneRingFindOrCreate(Anchor, LaneSide, true);
 
     FTradeLaneRingRuntime* Old = TlShipRingPtr(Ship);
+    bool const bPreservedEnterDone =
+        (Old != nullptr && TlWatchedGameobj(Old) == Anchor &&
+         (TlShipFlags185(Ship) & 2u) != 0);
     if (Old != nullptr && Old != NewRing)
     {
         TradeLaneRingFindOrCreate(Anchor, LaneSide, true); // 0x0051595b, result unused
@@ -1189,7 +1192,7 @@ bool TradeLaneStartCommand(FClientGameobj* EntranceRing, FClientGameobj* ExitRin
     Flags = static_cast<unsigned char>((((SideBit ^ Flags) & 2u) ^ Flags) | 0x80u);
     Flags = static_cast<unsigned char>(((NewRing->SideKey ^ Flags) & 1u) ^ Flags);
     TlShipFlags184(Ship) = Flags;
-    if (SideByte != 0)
+    if (SideByte != 0 || bPreservedEnterDone)
         TlShipFlags185(Ship) = static_cast<unsigned char>(TlShipFlags185(Ship) | 2u);
 
     FTradeLaneRingRuntime* const Current = TlShipRingPtr(Ship);
@@ -1206,6 +1209,8 @@ bool TradeLaneStartCommand(FClientGameobj* EntranceRing, FClientGameobj* ExitRin
 
     TlShipRingPtr(Ship) = NewRing;
     TlShipFlags185(Ship) = static_cast<unsigned char>(TlShipFlags185(Ship) & 0xfau);
+    if (bPreservedEnterDone)
+        TlShipFlags185(Ship) = static_cast<unsigned char>(TlShipFlags185(Ship) | 3u);
     if ((TlShipFlags184(Ship) & 0x80u) != 0)
         TlOneshot14750(NewRing, Ship);
     TlShipListPushBack(NewRing, Ship->get_id());
@@ -1382,6 +1387,13 @@ void TradeLaneRingSideCommand(FClientGameobj* RingGameobj, unsigned ShipId, bool
         FDUMP(0x100002, "%s(%d) : *** WARNING: %s", kTradeLaneCpp, 0x42d,
               " couldnt find lane direction for activation effect. ignoring. ");
         return;
+    }
+    unsigned NextId = 0;
+    if (RingGameobj->traverse_rings(NextId, bDirection) < 0)
+    {
+        unsigned AltId = 0;
+        if (RingGameobj->traverse_rings(AltId, !bDirection) >= 0)
+            bDirection = !bDirection;
     }
     FTradeLaneRingRuntime* const NewRing =
         TradeLaneRingFindOrCreate(RingGameobj, static_cast<unsigned char>(bDirection ? 1u : 0u),
